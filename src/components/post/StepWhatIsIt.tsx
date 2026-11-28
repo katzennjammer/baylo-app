@@ -222,6 +222,17 @@ export function StepWhatIsIt({
                 </View>
               </View>
 
+              {/* The system's category guess, with its confidence and the next
+                  two, as one-tap choices (29 Nov 2026). The right category is
+                  in the top three about 85% of the time. */}
+              {phase !== "detecting" && state.detection.original?.categoryTop3?.length ? (
+                <CategoryGuesses
+                  top3={state.detection.original.categoryTop3}
+                  selected={state.category}
+                  onPick={chooseCategory}
+                />
+              ) : null}
+
               {/* All the photos, not just the one we read (16 Nov 2026), so a
                   wrong photo mixed in is seen now; each can be removed. */}
               {postable.length > 1 ? (
@@ -1066,6 +1077,56 @@ function SummaryRow({
         {summary}
       </Text>
       <SmallTextButton label="Change" onPress={onChange} style={{ minHeight: 44 }} />
+    </View>
+  );
+}
+
+/* ────────────────────────── the category guesses ────────────────────── */
+
+/**
+ * "Photo check: Electronics 62%", then the next two guesses as chips. Tapping
+ * one sets the category, exactly as the full picker below does.
+ */
+function CategoryGuesses({
+  top3,
+  selected,
+  onPick,
+}: {
+  top3: { category: Category; confidence: number }[];
+  selected: Category | null;
+  onPick: (c: Category) => void;
+}) {
+  return (
+    <View style={{ marginTop: 12, gap: 8 }}>
+      <Text style={[textStyle(postType.helper), { color: postColor.inkSecondary }]}>
+        {`Baylo's photo check: ${CATEGORY_LABELS[top3[0].category]}, ${top3[0].confidence}% sure. Tap to change:`}
+      </Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {top3.map((g) => {
+          const on = selected === g.category;
+          return (
+            <Pressable
+              key={g.category}
+              onPress={() => onPick(g.category)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={`${CATEGORY_LABELS[g.category]}, ${g.confidence} percent`}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 7,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: on ? postColor.ink : postColor.divider,
+                backgroundColor: on ? postColor.ink : "transparent",
+              }}
+            >
+              <Text style={[textStyle(postType.helper), { color: on ? postColor.surface : postColor.ink }]}>
+                {`${CATEGORY_LABELS[g.category]} ${g.confidence}%`}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
