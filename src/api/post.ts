@@ -327,6 +327,10 @@ export interface IdentifyResult {
   /** For a perishable: how many / how much the photo shows, when it can tell. */
   quantity?: number | null;
   unit?: "PCS" | "KG" | "LITERS" | null;
+  /** 0..100 for `category` (Baylo's own model, 29 Nov 2026). Absent on older servers. */
+  categoryConfidence?: number;
+  /** The model's three best categories with their confidence, best first. */
+  categoryTop3?: { category: Category; confidence: number }[];
 }
 
 /**
