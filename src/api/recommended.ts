@@ -15,7 +15,7 @@ import type { Item } from "./types";
  * Each item carries `recommendation.reasonLabel`, the server's one line on
  * why it is here. The client shows it as given.
  */
-export type RecommendationReason = "CATEGORY" | "POPULAR" | "NEW";
+export type RecommendationReason = "CATEGORY" | "POPULAR" | "NEW" | "KNOWN";
 
 export type RecommendedItem = Item & {
   recommendation: {
