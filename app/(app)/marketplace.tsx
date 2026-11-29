@@ -28,17 +28,11 @@ import {
 } from "../../src/api/browse";
 import {
   BusinessCategoryRail,
-  CategoryRail,
-  FilterButton,
-  SearchField,
-  SearchModeToggle,
   SortToggle,
-  ViewToggle,
   type BrowseSort,
   type BrowseView,
   type SearchMode,
 } from "../../src/components/marketplace/BrowseControls";
-import { useUserSearch, userSearchErrorPresentation } from "../../src/api/users";
 import { useHubs } from "../../src/api/hubs";
 import { HubMap } from "../../src/components/map/HubMap";
 import { MapErrorBoundary } from "../../src/components/map/MapErrorBoundary";
@@ -55,10 +49,7 @@ import {
   BrowseNoMatches,
   BrowseSkeleton,
 } from "../../src/components/marketplace/BrowseStates";
-import { GridTile } from "../../src/components/marketplace/GridTile";
-import { PeopleResults } from "../../src/components/marketplace/PeopleResults";
 import { ItemSearchSuggestions } from "../../src/components/marketplace/ItemSearchSuggestions";
-import { OrgMatches } from "../../src/components/marketplace/OrgMatches";
 import { useReach, tileOutOfReach } from "../../src/api/offer";
 import { useSession } from "../../src/auth/session";
 import { HowTradingWorks } from "../../src/components/market/HowTradingWorks";
@@ -75,7 +66,7 @@ import { hasSeenReachExplainer, markReachExplainerSeen } from "../../src/lib/rea
 import { usePullToRefresh } from "../../src/lib/pull-to-refresh";
 import { useRefetchOnFocus } from "../../src/lib/refetch-on-focus";
 import { withTimeout } from "../../src/lib/with-timeout";
-import { border, color, icon, radius, size, space, textStyle, type } from "../../src/theme/tokens";
+import { border, color, icon, radius, space, textStyle, type } from "../../src/theme/tokens";
 import { ArrowUpRightIcon, ChevronRightIcon } from "../../src/components/icons";
 import { openDirections } from "../../src/components/map/directions";
 import type { Item, SafeZoneHub } from "../../src/api/types";
@@ -203,33 +194,9 @@ export default function MarketplaceScreen() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [searchMode, setSearchMode] = useState<SearchMode>("items");
   const [debouncedItemQuery, setDebouncedItemQuery] = useState("");
-  const [debouncedPeopleQuery, setDebouncedPeopleQuery] = useState("");
 
   /** Grid or map. See the note in the header on why this is a mode, not a skin. */
   const [view, setView] = useState<BrowseView>("grid");
-  const peopleQuery = searchMode === "people" ? draftQuery.trim().replace(/^@/, "").trim() : "";
-
-  useEffect(() => {
-    if (searchMode !== "people" || peopleQuery.length < 2) {
-      setDebouncedPeopleQuery("");
-      return;
-    }
-
-    const timer = setTimeout(() => setDebouncedPeopleQuery(peopleQuery), 300);
-    return () => clearTimeout(timer);
-  }, [peopleQuery, searchMode]);
-
-  const isPeopleDebouncing =
-    searchMode === "people" &&
-    peopleQuery.length >= 2 &&
-    peopleQuery !== debouncedPeopleQuery;
-  const userSearch = useUserSearch(
-    debouncedPeopleQuery,
-    searchMode === "people" &&
-      peopleQuery.length >= 2 &&
-      peopleQuery === debouncedPeopleQuery,
-  );
-  const people = userSearch.data?.pages.flatMap((page) => page.users) ?? [];
   const itemQuery = draftQuery.trim();
   const showItemSuggestions =
     searchMode === "items" &&
@@ -257,15 +224,6 @@ export default function MarketplaceScreen() {
   const isItemSuggestionLoading =
     showItemSuggestions &&
     (itemQuery !== debouncedItemQuery || itemSuggestions.isPending);
-
-  const changeSearchMode = useCallback((nextMode: SearchMode) => {
-    setSearchMode(nextMode);
-    if (nextMode === "people") {
-      setView("grid");
-      return;
-    }
-    setDraftQuery((current) => (current.startsWith("@") ? current.slice(1) : current));
-  }, []);
 
   // Market searches listings only (redesign phase 2): people, shops and
   // hubs are found from the top bar's magnifier, so "@" is just a character.
@@ -606,11 +564,6 @@ export default function MarketplaceScreen() {
     );
   }, [hubsQuery.data?.hubs, locationIsReady, userLocation]);
 
-  const nearbyHubs = useMemo(() => {
-    if (!locationIsReady || !userLocation) return [];
-    return orderedHubs.filter((hub) => hub.isActive).slice(0, NEARBY_HUB_LIMIT);
-  }, [locationIsReady, orderedHubs, userLocation]);
-
   const visibleHubs = useMemo(() => {
     const needle = hubSearch.trim().toLowerCase();
     return orderedHubs.filter(
@@ -658,7 +611,6 @@ export default function MarketplaceScreen() {
     items,
     facets,
     businessFacets,
-    orgMatches,
     isPending,
     isError,
     error,
@@ -701,11 +653,6 @@ export default function MarketplaceScreen() {
       if (current.length === 1 && current[0] === category) return { ...f, categories: undefined };
       return { ...f, categories: [category] };
     });
-  }, []);
-
-  /** The "All" chip. Undefined, not [], for the same cache-key reason as below. */
-  const clearCategories = useCallback(() => {
-    setFilters((f) => (f.categories?.length ? { ...f, categories: undefined } : f));
   }, []);
 
   /**
@@ -786,19 +733,6 @@ export default function MarketplaceScreen() {
     // list renders one page twice.
     if (hasNextPage && !isFetchingNextPage) fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
-
-  const renderItem = useCallback(
-    ({ item }: { item: Item }) => (
-      <GridTile
-        item={item}
-        width={tileWidth}
-        onPress={openItem}
-        reach={reach}
-        viewerId={viewerId}
-      />
-    ),
-    [tileWidth, openItem, reach, viewerId],
-  );
 
   /*
    * The one-time `How trading works` sheet.
