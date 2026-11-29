@@ -254,7 +254,9 @@ export function AppHeader({
                 label="Search"
                 count={0}
                 tight={tight}
-                onPress={() => router.push({ pathname: "/marketplace", params: { focus: "search" } })}
+                // The full search page (boards 1c/1d/1j, phase 2): listings,
+                // people, shops and hubs in one box.
+                onPress={() => router.push("/search")}
               >
                 <SearchIcon
                   size={icon.headerAction.size}

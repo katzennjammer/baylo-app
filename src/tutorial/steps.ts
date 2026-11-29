@@ -68,7 +68,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     shape: "circle",
     pose: "up",
     title: "Find what you need",
-    body: "Search for an item, a shop, a hub, or type @ to find a trader.",
+    body: "Search for an item, a trader, a shop or a Safe Hub, all in one box.",
   },
   {
     id: "tabs",
