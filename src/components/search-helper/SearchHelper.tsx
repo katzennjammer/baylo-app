@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
+  Keyboard,
   Modal,
   Platform,
   Pressable,
@@ -31,6 +31,7 @@ import { sizedImage } from "../../media/image-url";
 import {
   chipsOf,
   matchSearch,
+  talkReply,
   toBrowseFilters,
   valueChipLabel,
   withoutChip,
@@ -73,26 +74,73 @@ export function SearchHelper({
   collapsed?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // Just Chiggy until tapped (29 Nov 2026): the first tap shows "Need
+  // help?", a second tap on either opens the chat. The label hides again
+  // after a few seconds so it never sits over the feed while you scroll.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), ARMED_MS);
+    return () => clearTimeout(t);
+  }, [armed]);
+  const openPanel = useCallback(() => {
+    setArmed(false);
+    setOpen(true);
+  }, []);
   return (
     <>
-      <Tappable
-        onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel="Need help finding something?"
-        accessibilityHint="Opens Help me find. Type what you're looking for in simple words"
-        style={s.fabWrap}
-        pressedStyle={{ opacity: 0.85 }}
-      >
-        <View style={s.fabLabel}>
-          <Text style={s.fabLabelText}>Need help?</Text>
+      {/* Hidden while the panel is up: the panel draws its own × here. */}
+      {!open ? (
+        <View style={s.fabWrap} pointerEvents="box-none">
+          {armed ? (
+            <Tappable
+              onPress={openPanel}
+              accessibilityRole="button"
+              accessibilityLabel="Need help? Open Help me find"
+              style={s.fabLabel}
+              pressedStyle={{ opacity: 0.85 }}
+            >
+              <Text style={s.fabLabelText}>Need help?</Text>
+            </Tappable>
+          ) : null}
+          <Tappable
+            onPress={() => (armed ? openPanel() : setArmed(true))}
+            onLongPress={openPanel}
+            accessibilityRole="button"
+            accessibilityLabel="Chiggy, help me find something"
+            accessibilityHint={armed ? "Opens Help me find" : "Tap again to open Help me find"}
+            style={s.fab}
+            pressedStyle={{ opacity: 0.85 }}
+          >
+            <Image source={MASCOT.search} contentFit="contain" style={s.fabDuck} accessible={false} />
+          </Tappable>
         </View>
-        <View style={s.fab}>
-          <Image source={MASCOT.search} contentFit="contain" style={s.fabDuck} accessible={false} />
-        </View>
-      </Tappable>
+      ) : null}
       {open ? <HelperPanel onClose={() => setOpen(false)} onSeeAll={onSeeAll} /> : null}
     </>
   );
+}
+
+const ARMED_MS = 4000;
+
+/**
+ * The keyboard's height, 0 when it is down. The panel is placed from this
+ * itself rather than through KeyboardAvoidingView: on Android a fixed-height
+ * panel inside a shrinking view was pushed up past the top of the screen.
+ */
+function useKeyboardHeight(): number {
+  const [h, setH] = useState(0);
+  useEffect(() => {
+    const showEvt = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvt = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const a = Keyboard.addListener(showEvt, (e) => setH(e.endCoordinates.height));
+    const b = Keyboard.addListener(hideEvt, () => setH(0));
+    return () => {
+      a.remove();
+      b.remove();
+    };
+  }, []);
+  return h;
 }
 
 const QUICK: readonly { label: string; query: string }[] = [
@@ -159,20 +207,33 @@ function HelperPanel({ onClose, onSeeAll }: { onClose: () => void; onSeeAll?: (f
 
   const match = last.match;
   const chips = match ? chipsOf(match.filters) : [];
+  const keyboard = useKeyboardHeight();
   const bottom = 22 + insets.bottom;
-  const panelHeight = Math.min(560, height - insets.top - bottom - 58 - 40);
+  // Keyboard up: sit just above it and shrink to fit under the status bar.
+  // Keyboard down: sit above the × as on the board.
+  //
+  // Whether Android also shrinks the window for the keyboard differs by
+  // device and setting, so measure: whatever the window already gave up is
+  // not counted twice.
+  const [box, setBox] = useState({ h: height, full: height });
+  const overlap = Math.max(0, keyboard - (box.full - box.h));
+  const panelBottom = keyboard > 0 ? overlap + 8 : bottom + 58 + 16;
+  const panelHeight = Math.max(200, Math.min(560, box.h - insets.top - 12 - panelBottom));
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close Help me find" />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      <View
         style={StyleSheet.absoluteFill}
         pointerEvents="box-none"
+        onLayout={(e) => {
+          const h = e.nativeEvent.layout.height;
+          setBox((b) => ({ h, full: Math.max(b.full === height && b.h === height ? h : b.full, h) }));
+        }}
       >
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <View
-            style={[s.panel, { bottom: bottom + 58 + 16, height: panelHeight }]}
+            style={[s.panel, { bottom: panelBottom, height: panelHeight }]}
             accessibilityViewIsModal
             accessibilityLabel="Help me find"
           >
@@ -204,11 +265,16 @@ function HelperPanel({ onClose, onSeeAll }: { onClose: () => void; onSeeAll?: (f
                   <View style={s.me}>
                     <Text style={s.meText}>{last.text}</Text>
                   </View>
-                  {!match.understood ? (
+                  {match.talk ? (
+                    <Bot>
+                      <Text style={s.botText}>{talkReply(match.talk)}</Text>
+                    </Bot>
+                  ) : !match.understood ? (
                     <Bot>
                       <Text style={s.botText}>
-                        I couldn&apos;t pick out anything to search by. I understand a kind of item, a bracket, a
-                        condition, &quot;from shops&quot; or &quot;fresh&quot;. Try a chip below.
+                        Hmm, I&apos;m not sure what to look for there. Try the name of a thing, like &quot;bike&quot; or
+                        &quot;rice cooker&quot;, or add &quot;cheap&quot;, &quot;like new&quot; or &quot;from shops&quot;. Or tap
+                        a chip below.
                       </Text>
                     </Bot>
                   ) : chips.length === 0 ? (
@@ -290,18 +356,21 @@ function HelperPanel({ onClose, onSeeAll }: { onClose: () => void; onSeeAll?: (f
             </View>
           </View>
         </View>
-      </KeyboardAvoidingView>
+      </View>
 
-      {/* The button, now showing close. */}
-      <Tappable
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel="Close helper"
-        style={[s.closeFab, { bottom }]}
-        pressedStyle={{ opacity: 0.85 }}
-      >
-        <RdClose size={22} color={rd.white} w={2.6} />
-      </Tappable>
+      {/* The button, now showing close. Under the keyboard it would be
+          hidden anyway; the panel's own × still closes. */}
+      {keyboard === 0 ? (
+        <Tappable
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close helper"
+          style={[s.closeFab, { bottom }]}
+          pressedStyle={{ opacity: 0.85 }}
+        >
+          <RdClose size={22} color={rd.white} w={2.6} />
+        </Tappable>
+      ) : null}
     </Modal>
   );
 }
@@ -360,7 +429,14 @@ function Results({
     );
   }
   if (items.length === 0) {
-    return <Text style={s.botText}>Nothing matches that yet. Tap × on a chip to widen it.</Text>;
+    const onlyWord = filters.q !== null && chipsOf(filters).length === 1;
+    return (
+      <Text style={s.botText}>
+        {onlyWord
+          ? `No listings mention "${filters.q}" yet. Try a broader word, like "shoes" or "kitchen", or a chip below.`
+          : "Nothing matches all of that yet. Tap × on a chip to widen it."}
+      </Text>
+    );
   }
   const beyond = (i: Item) =>
     gridReach != null && i.valueLeaves !== null && i.owner.id !== viewerId
