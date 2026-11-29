@@ -107,6 +107,8 @@ export default function TradeScreen() {
     listing?: string;
     /** And the inbox's order, comma-separated offer ids, for "Next offer". */
     order?: string;
+    /** "1" from the Trades tab's I'm here button: ask "Are you at <hub>?" at once. */
+    here?: string;
   }>();
   const tradeId = params.id;
   const offerId = params.offer;
@@ -210,6 +212,17 @@ export default function TradeScreen() {
     askedNearHub.add(autoAskTradeId);
     askAtHubRef.current?.(autoAskHub, nearKm);
   }, [nearKm, autoAskHub, autoAskTradeId]);
+
+  // Opened from the Trades tab's "I'm here": the same question, asked once.
+  const askedFromParam = useRef(false);
+  useEffect(() => {
+    if (params.here !== "1" || askedFromParam.current || !autoAskHub || !autoAskTradeId) return;
+    askedFromParam.current = true;
+    askedNearHub.add(autoAskTradeId);
+    // After the first paint, so askAtHubRef holds this render's function.
+    const t = setTimeout(() => askAtHubRef.current?.(autoAskHub, null), 0);
+    return () => clearTimeout(t);
+  }, [params.here, autoAskHub, autoAskTradeId]);
 
   const apiError = active.error instanceof ApiError ? active.error : null;
   if (apiError?.code === "UNAUTHENTICATED") return <Splash waitingOn="Signing you back in" />;
