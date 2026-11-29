@@ -693,7 +693,7 @@ export default function TradeScreen() {
       </ScrollView>
 
       {/* The chat is its own screen; this bar opens it. */}
-      {keyboardUp || atHubPanel ? null : (
+      {keyboardUp || atHubPanel || handoff ? null : (
         <View style={s.composer}>
           <Tappable
             onPress={openChat}

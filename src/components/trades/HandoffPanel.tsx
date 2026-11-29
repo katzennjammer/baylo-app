@@ -16,12 +16,14 @@ import {
 } from "../../api/trades";
 import type { ActiveTrade } from "../../api/types";
 import { openMailApp } from "../../lib/open-mail";
-import { CardLink } from "./TradeCard";
 import { CodeCounter, CodeEntry, type CodeEntryState } from "./code";
 import * as copy from "./copy";
-import { StepHeading, TradeButton } from "./trade-ui";
-import { color, size, space, textStyle, type } from "../../theme/tokens";
-import { offerType, textStyle as offerTextStyle } from "../../theme/offer-tokens";
+import * as present from "./present";
+import { Image } from "expo-image";
+import { MASCOT } from "../../media/mascots";
+import { Tappable } from "../Tappable";
+import { CheckIcon } from "../icons";
+import { rd, rf } from "../../theme/redesign";
 import { FailurePopup } from "../FailurePopup";
 
 /**
@@ -137,83 +139,66 @@ export function HandoffPanel({
   // again" with no button. confirm/start re-issues once they have expired.
   const expiresAt = status.data?.expiresAt ? Date.parse(status.data.expiresAt) : null;
   const expired = !!status.data?.started && expiresAt !== null && expiresAt < Date.now() && !sides.iSubmitted;
-  const hubAgreed = !!trade.meetup?.agreedAt || !!trade.safeZoneHub;
+
+  const theirs = present.tradeSides(trade).get.title.split(/[,(]/)[0]!.trim();
+  const busy = submit.isPending;
 
   /*
-   * ONE TREE. Under the keyboard, step 1 drops out as `null` in a slot that
-   * stays, and step 2 — which holds the field — never moves index. See "ONE
-   * TREE, NOT TWO" in the old `app/trade-code.tsx`: a moved TextInput is an
-   * unmounted one, and the keyboard closes with it.
+   * ONE TREE. Under the keyboard, the top cards drop out as `null` in slots
+   * that stay, and the code field never moves index. See "ONE TREE, NOT TWO"
+   * in the old `app/trade-code.tsx`: a moved TextInput is an unmounted one,
+   * and the keyboard closes with it. Board 12's layout (Nov 2026).
    */
   return (
-    <View style={{ gap: space.home.sectionTop - 4 }}>
+    <View style={{ gap: 14 }}>
       {keyboardUp ? null : (
-        <View style={{ gap: space.home.tileBody }}>
-          <StepHeading n={1}>{copy.handoff.step1(partner)}</StepHeading>
+        <View style={s.cheer}>
+          <Image source={MASCOT.celebrateTrimmed} contentFit="contain" style={{ width: 64, height: 64 }} accessible={false} />
+          <Text style={s.cheerText}>
+            <Text style={{ fontFamily: rf.bold }}>{`You and ${partner} are both here.`}</Text>
+            {` Check the ${theirs.toLowerCase()} first, then swap codes out loud.`}
+          </Text>
+        </View>
+      )}
 
+      {keyboardUp ? null : (
+        <View style={s.codeCard}>
+          <Text style={s.codeLabel}>{`Your code · read it to ${partner}`}</Text>
           {myCode ? (
             <>
               <Text
-                style={[offerTextStyle(offerType.codeDigits), { color: color.ink }]}
+                style={s.codeDigits}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.6}
                 maxFontSizeMultiplier={1.2}
-                accessibilityLabel={
-                  revealed ? `Your code is ${myCode.split("").join(" ")}` : "Your code, hidden"
-                }
+                accessibilityLabel={revealed ? `Your code is ${myCode.split("").join(" ")}` : "Your code, hidden"}
               >
                 {revealed ? myCode : "•".repeat(CODE_LENGTH)}
               </Text>
-              <View style={s.wrapRow}>
-                <CardLink
-                  label={revealed ? copy.handoff.hide : copy.handoff.show}
-                  onPress={() => setRevealed((r) => !r)}
-                />
-                <Text style={[textStyle(type.metadata), { color: color.inkMuted, flexShrink: 1 }]}>
-                  {copy.handoff.hiddenNote}
-                </Text>
-              </View>
-              <View style={s.wrapRow}>
-                <Text style={[textStyle(type.metadata), { color: color.inkSecondary, flexShrink: 1 }]}>
-                  {copy.handoff.alsoInEmail}
-                </Text>
-                <CardLink
-                  label={copy.handoff.openEmail}
-                  tone="secondary"
-                  onPress={() => void openEmail()}
-                />
-              </View>
+              <Tappable onPress={() => setRevealed((r) => !r)} accessibilityRole="button" hitSlop={8}>
+                <Text style={s.codeLink}>{revealed ? "Hide my code" : copy.handoff.show}</Text>
+              </Tappable>
+              <Text style={s.codeNote}>
+                {revealed ? "Also sent to your email · valid for 15 minutes" : copy.handoff.hiddenNote}
+              </Text>
             </>
           ) : (
             <>
-              <Text style={[textStyle(type.detailBody), { color: color.inkSecondary }]}>
-                {copy.handoff.step1Body}
-              </Text>
-              <TradeButton
-                label={copy.handoff.openEmail}
-                tone="outline"
-                onPress={() => void openEmail()}
-                style={{ alignSelf: "flex-start" }}
-              />
+              <Text style={[s.codeNote, { textAlign: "center" }]}>{copy.handoff.step1Body}</Text>
+              <Tappable onPress={() => void openEmail()} accessibilityRole="button" hitSlop={8}>
+                <Text style={s.codeLink}>{copy.handoff.openEmail}</Text>
+              </Tappable>
             </>
           )}
-
-          {sides.theySubmitted ? (
-            <Text style={[textStyle(type.metadata), { color: color.inkSecondary }]}>
-              {copy.handoff.theyTypedYours(partner)}
-            </Text>
-          ) : null}
+          {sides.theySubmitted ? <Text style={[s.codeNote, { color: rd.green }]}>{copy.handoff.theyTypedYours(partner)}</Text> : null}
         </View>
       )}
 
-      <View style={{ gap: space.home.tileBody }}>
-        <StepHeading n={2}>{copy.handoff.step2(partner)}</StepHeading>
-
+      <View style={{ gap: 8 }}>
+        <Text style={s.h2}>{copy.handoff.step2(partner)}</Text>
         {sides.iSubmitted ? (
-          <Text style={[textStyle(type.detailBody), { color: color.inkSecondary }]}>
-            {copy.code.notYetTyped(partner)}
-          </Text>
+          <Text style={s.body}>{copy.code.notYetTyped(partner)}</Text>
         ) : (
           <>
             <CodeEntry
@@ -224,54 +209,103 @@ export function HandoffPanel({
               compact
             />
             {rejection ? <CodeCounter remaining={rejection.remaining} /> : null}
-            <Text style={[textStyle(type.metadata), { color: color.inkMuted }]}>
+            <Text style={s.hint}>
               {rejection
                 ? copy.handoff.readAgain(partner)
-                : hubAgreed
-                  ? copy.handoff.refreshAtHub
-                  : copy.handoff.refresh}
+                : "5 tries. When both codes match, the trade completes. Codes last 15 minutes."}
             </Text>
           </>
         )}
-
         <FailurePopup message={failure} />
+      </View>
 
-        {expired && !burned ? (
-          <>
-            <Text style={[textStyle(type.detailBody), { color: color.inkSecondary }]}>{copy.handoff.expired}</Text>
-            <TradeButton label={copy.handoff.newCodes} tone="outline" onPress={reissue} disabled={start.isPending} />
-          </>
-        ) : null}
+      {keyboardUp || sides.iSubmitted ? null : (
+        <View style={s.checks}>
+          <Text style={s.h2}>Before you type</Text>
+          <Check label={`The ${theirs.toLowerCase()} matches the photos`} />
+          <Check label="Everything in the listing is included" />
+        </View>
+      )}
 
+      {expired && !burned ? (
+        <View style={{ gap: 8 }}>
+          <Text style={s.body}>{copy.handoff.expired}</Text>
+          <Tappable onPress={reissue} disabled={start.isPending} accessibilityRole="button" style={s.greyBtn} pressedStyle={{ opacity: 0.85 }}>
+            <Text style={s.greyBtnText}>{copy.handoff.newCodes}</Text>
+          </Tappable>
+        </View>
+      ) : null}
+
+      <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: rd.line, paddingTop: 12 }}>
         {burned ? (
-          <TradeButton label={copy.code.readItAgainButton(partner)} tone="outline" onPress={reissue} />
+          <Tappable onPress={reissue} accessibilityRole="button" style={s.greyBtn} pressedStyle={{ opacity: 0.85 }}>
+            <Text style={s.greyBtnText}>{copy.code.readItAgainButton(partner)}</Text>
+          </Tappable>
         ) : sides.iSubmitted || expired ? null : (
-          <TradeButton
-            label={copy.code.typeTheirs}
+          <Tappable
             onPress={send}
-            disabled={!entry.complete || submit.isPending}
+            disabled={!entry.complete || busy}
+            accessibilityRole="button"
             accessibilityLabel={`Submit ${partner}'s code`}
             accessibilityHint={entry.complete ? undefined : `Type all ${CODE_LENGTH} digits first`}
-          />
+            style={[s.confirm, (!entry.complete || busy) && { opacity: 0.5 }]}
+            pressedStyle={{ opacity: 0.85 }}
+          >
+            <Text style={s.confirmText}>{busy ? "Checking…" : "Confirm swap"}</Text>
+          </Tappable>
         )}
-
-        <View style={{ alignItems: "center", minHeight: size.control.social, justifyContent: "center" }}>
-          <CardLink
-            label={copy.handoff.somethingWrong}
-            tone="secondary"
-            onPress={onSomethingWrong}
-          />
-        </View>
+        <Tappable onPress={onSomethingWrong} accessibilityRole="button" style={{ alignItems: "center", padding: 6 }}>
+          <Text style={s.wrong}>Something's wrong, don't swap</Text>
+        </Tappable>
       </View>
     </View>
   );
 }
 
+/** One "Before you type" line: a reminder you tick, never a gate. */
+function Check({ label }: { label: string }) {
+  const [on, setOn] = useState(false);
+  return (
+    <Tappable
+      onPress={() => setOn((v) => !v)}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: on }}
+      style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32 }}
+    >
+      <View style={[s.box, on ? { backgroundColor: rd.green, borderColor: rd.green } : null]}>
+        {on ? <CheckIcon size={14} stroke={3} color={rd.white} /> : null}
+      </View>
+      <Text style={[s.body, { flex: 1, color: rd.ink }]}>{label}</Text>
+    </Tappable>
+  );
+}
+
 const s = StyleSheet.create({
-  wrapRow: {
+  cheer: {
     flexDirection: "row",
-    flexWrap: "wrap",
     alignItems: "center",
-    columnGap: space.home.tileBody,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: rd.line,
+    borderRadius: 14,
+    paddingVertical: 8,
+    paddingLeft: 4,
+    paddingRight: 12,
   },
+  cheerText: { flex: 1, fontFamily: rf.regular, fontSize: 14, lineHeight: 19, color: rd.ink },
+  codeCard: { borderWidth: 1, borderColor: rd.line, borderRadius: 16, padding: 16, alignItems: "center", gap: 6 },
+  codeLabel: { fontFamily: rf.semi, fontSize: 13, color: rd.muted, textTransform: "uppercase", letterSpacing: 0.6, textAlign: "center" },
+  codeDigits: { fontFamily: rf.bold, fontSize: 44, letterSpacing: 10, color: rd.ink, fontVariant: ["tabular-nums"] },
+  codeLink: { fontFamily: rf.bold, fontSize: 14, color: rd.green },
+  codeNote: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  h2: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  body: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2 },
+  hint: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  checks: { gap: 8, borderTopWidth: 1, borderTopColor: rd.line, paddingTop: 12 },
+  box: { width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: "#b9c2b3", alignItems: "center", justifyContent: "center" },
+  confirm: { backgroundColor: rd.green, borderRadius: 12, padding: 14, alignItems: "center" },
+  confirmText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
+  wrong: { fontFamily: rf.semi, fontSize: 14, color: "#a32d16" },
+  greyBtn: { backgroundColor: rd.control, borderRadius: 10, padding: 12, alignItems: "center" },
+  greyBtnText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
 });
