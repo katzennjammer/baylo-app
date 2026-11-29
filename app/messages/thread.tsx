@@ -28,6 +28,8 @@ import { collapseSystemPairs } from "../../src/lib/system-pairs";
 import { useActiveTrades, useTradeHistory } from "../../src/api/trades";
 import type { ActiveTrade } from "../../src/api/types";
 import { PinnedTrade } from "../../src/components/messages/PinnedTrade";
+import { RdBack } from "../../src/components/market/glyphs";
+import { rf } from "../../src/theme/redesign";
 import { QuotedReply, SwipeToReply } from "../../src/components/messages/SwipeToReply";
 import { useBlockUser } from "../../src/api/item";
 import { uploadPhoto } from "../../src/api/post";
@@ -37,7 +39,7 @@ import { useSession } from "../../src/auth/session";
 import { clearActiveConversationPartnerId, setActiveConversationPartnerId } from "../../src/notifications/active-conversation";
 import { dismissNotificationsForPartner } from "../../src/notifications/conversation-notifications";
 import { Ionicons } from "@expo/vector-icons";
-import { BlockIcon, ChevronLeftIcon, ChevronRightIcon, PersonIcon } from "../../src/components/icons";
+import { BlockIcon, ChevronRightIcon, PersonIcon } from "../../src/components/icons";
 import { useKeyboardState } from "../../src/components/auth-sheet";
 import { Tappable } from "../../src/components/Tappable";
 import { SheetRow, SheetRows, SheetShell } from "../../src/components/sheet-ui";
@@ -614,7 +616,7 @@ export default function MessagesThreadScreen() {
     <View style={[styles.screen, { backgroundColor: palette.surface, paddingBottom: Math.max(insets.bottom, 8) }]}>
       <View style={[styles.header, { paddingTop: insets.top, height: insets.top + HEADER_HEIGHT, backgroundColor: palette.surface, borderBottomColor: palette.divider }]}>
         <Tappable onPress={() => router.back()} style={styles.iconButton} pressedStyle={{ backgroundColor: palette.control }} accessibilityLabel="Go back">
-          <ChevronLeftIcon size={24} stroke={2} color={palette.forest} />
+          <RdBack size={22} color={palette.ink} />
         </Tappable>
         <Tappable
           onPress={openProfile}
@@ -623,7 +625,7 @@ export default function MessagesThreadScreen() {
           accessibilityRole="button"
           accessibilityLabel={`View ${otherName}'s profile`}
         >
-          {avatarNode(36)}
+          {avatarNode(40)}
           <View style={styles.identityText}>
             <PremiumName premium={partnerProfile.data?.user.premium === true} style={[styles.title, { color: palette.ink }]}>{otherName}</PremiumName>
             {typingName ? (
@@ -646,7 +648,7 @@ export default function MessagesThreadScreen() {
           pressedStyle={{ backgroundColor: palette.control }}
           accessibilityLabel="Chat info"
         >
-          <Ionicons name="information-circle-outline" size={24} color={palette.forest} />
+          <Text style={{ fontFamily: rf.bold, fontSize: 18, letterSpacing: 1, color: palette.ink }}>···</Text>
         </Tappable>
       </View>
 
@@ -947,7 +949,7 @@ export default function MessagesThreadScreen() {
                 if (toolsOpen) setToolsOpen(false);
                 notifyTyping(value);
               }}
-              placeholder="Message"
+              placeholder={`Message ${otherFirst}`}
               multiline
               style={[styles.input, { backgroundColor: palette.control, color: palette.ink }]}
               placeholderTextColor={palette.inkSecondary}

@@ -378,8 +378,8 @@ function formatDuration(seconds: number) {
 const styles = StyleSheet.create({
   text: {
     fontFamily: font.sans,
-    fontSize: 15,
-    lineHeight: 21,
+    fontSize: 14.5,
+    lineHeight: 20,
   },
   mineText: {
     color: color.surface,

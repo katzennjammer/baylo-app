@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
 import { color, type } from "../../theme/tokens";
+import { rd } from "../../theme/redesign";
 
 /**
  * One chat message's row: the avatar (received only) and the bubble. Times are
@@ -167,10 +168,10 @@ const s = StyleSheet.create({
     borderWidth: BUBBLE_BORDER,
   },
   bubbleMine: {
-    backgroundColor: color.forest,
+    backgroundColor: rd.green,
   },
   bubbleTheir: {
-    backgroundColor: color.control,
+    backgroundColor: "#eef1ec",
   },
   footer: {
     ...type.gridMeta,
