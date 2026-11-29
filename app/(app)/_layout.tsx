@@ -154,6 +154,8 @@ export default function AppLayout() {
           2026) — it only repeated this tab's label. Every other tab keeps the
           wordmark, the Leaves pill and the two icons. */}
       <Tabs.Screen name="trades" options={{ title: "Trades", headerShown: false }} />
+      {/* The bell: notifications inline under the tab row (Nov 2026). */}
+      <Tabs.Screen name="alerts" options={{ title: "Alerts" }} />
       <Tabs.Screen name="profile" options={{ title: "Profile" }} />
 
       {/* THE OFFER FLOW IS NOT HERE ANY MORE. It lives at `app/offer.tsx`, a

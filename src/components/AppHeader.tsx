@@ -274,7 +274,7 @@ export function AppHeader({
               // client while the badge beside it reported a real, accurate,
               // unreachable number — see the note at the top of
               // `app/notifications.tsx`.
-              onPress={() => router.push("/notifications")}
+              onPress={() => router.navigate("/(app)/alerts")}
             >
               <BellIcon
                 size={icon.headerAction.size}

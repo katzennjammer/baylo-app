@@ -155,7 +155,7 @@ export default function TradesScreen() {
         <Text style={s.h1} accessibilityRole="header">
           Trades
         </Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.pills} accessibilityRole="tablist">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={s.pills} accessibilityRole="tablist">
           {TABS.map((x) => {
             const on = tab === x.id;
             return (
@@ -499,7 +499,7 @@ function EndOfList({ title, body }: { title: string; body: string }) {
 const s = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 40, gap: 14, flexGrow: 1 },
   h1: { fontFamily: rf.display, fontSize: 24, color: rd.ink },
-  pills: { gap: 8 },
+  pills: { gap: 8, alignItems: "center" },
   pill: { backgroundColor: rd.control, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   pillOn: { backgroundColor: rd.field },
   pillText: { fontFamily: rf.semi, fontSize: 14, color: rd.ink },

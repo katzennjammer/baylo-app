@@ -128,7 +128,7 @@ export function HomePinnedHeader({ scrollY }: { scrollY: Animated.Value }) {
           <HomeHeaderButton
             label="Notifications"
             count={home.unread?.notifications ?? 0}
-            onPress={() => router.push("/notifications")}
+            onPress={() => router.navigate("/(app)/alerts")}
           >
             <BellIcon size={icon.headerAction.size} stroke={icon.headerAction.stroke} color={color.homeOnGreen} />
           </HomeHeaderButton>

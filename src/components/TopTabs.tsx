@@ -19,7 +19,7 @@ import type { TabBarProps } from "./TabBar";
  *   People  → `people`       follow requests and who you follow
  *   Market  → `marketplace`  board 2: search listings, chips, the grid (phase 2)
  *   Trades  → `trades`       with the "needs you today" count
- *   Alerts  → /notifications a pushed screen, not a tab; carries the unread count
+ *   Alerts  → `alerts`       notifications under the tab row; carries the unread count
  *   Menu    → `profile`
  *
  * Drawn by the navigator's `tabBar` prop with `tabBarPosition: "top"`, so it
@@ -36,7 +36,7 @@ const TABS: Tab[] = [
   { key: "people", label: "People", Glyph: CommunityIcon, route: "people" },
   { key: "market", label: "Market", Glyph: StoreIcon, route: "marketplace" },
   { key: "trades", label: "Trades", Glyph: SwapIcon, route: "trades" },
-  { key: "alerts", label: "Alerts", Glyph: BellIcon, push: "/notifications" },
+  { key: "alerts", label: "Alerts", Glyph: BellIcon, route: "alerts" },
   { key: "menu", label: "Menu", Glyph: MoreIcon, route: "profile" },
 ];
 

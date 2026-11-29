@@ -75,7 +75,11 @@ import {
  * is lied about: the dot means "this was unread when you walked in", which is
  * exactly what it looks like it means.
  */
-export default function NotificationsScreen() {
+/**
+ * `embedded`: drawn as the Alerts tab, under the top bar and the tab row
+ * (like Facebook's bell), so no status-bar inset and no back arrow.
+ */
+export default function NotificationsScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<Filter>("all");
@@ -148,11 +152,13 @@ export default function NotificationsScreen() {
   const showMarkAll = !allMarked && ((unreadOnEntry.current?.size ?? 0) > 0 || (list.data?.unreadCount ?? 0) > 0);
 
   return (
-    <View style={[st.screen, { paddingTop: insets.top }]}>
-      <View style={st.head}>
-        <Tappable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={st.back}>
-          <RdBack size={22} color={rd.ink} />
-        </Tappable>
+    <View style={[st.screen, { paddingTop: embedded ? 0 : insets.top }]}>
+      <View style={[st.head, embedded && { paddingLeft: 16, paddingTop: 12 }]}>
+        {embedded ? null : (
+          <Tappable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={st.back}>
+            <RdBack size={22} color={rd.ink} />
+          </Tappable>
+        )}
         <Text style={st.h1} accessibilityRole="header">
           Notifications
         </Text>
