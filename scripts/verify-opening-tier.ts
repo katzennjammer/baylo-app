@@ -86,7 +86,7 @@ for (const c of combos) {
     : c.isLoading
       ? "splash"
       : c.signedIn
-        ? "/(app)/home"
+        ? "/(app)"
         : "/(auth)/login";
   check(`before: video=${c.videoAvailable} loading=${c.isLoading} signedIn=${c.signedIn}`, r, expected);
 }
@@ -94,7 +94,7 @@ for (const c of combos) {
 // Once per install and per tier change (7 Nov 2026): a film already seen for
 // this tier is skipped, and the splash holds while that is being read.
 check("seen for this tier: straight in (signed in)",
-  bootRoute({ introPending: true, videoAvailable: true, isLoading: false, signedIn: true, introNeeded: false }), "/(app)/home");
+  bootRoute({ introPending: true, videoAvailable: true, isLoading: false, signedIn: true, introNeeded: false }), "/(app)");
 check("seen for this tier: straight in (signed out)",
   bootRoute({ introPending: true, videoAvailable: true, isLoading: false, signedIn: false, introNeeded: false }), "/(auth)/login");
 check("not seen for this tier: the film",
@@ -116,7 +116,7 @@ check("marking twice keeps it played", introPending(), false);
 check(
   "after, signed in and loaded -> home",
   bootRoute({ introPending: introPending(), videoAvailable: true, isLoading: false, signedIn: true }),
-  "/(app)/home",
+  "/(app)",
 );
 check(
   "after, signed out and loaded -> login",

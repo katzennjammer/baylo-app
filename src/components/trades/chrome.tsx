@@ -1,5 +1,6 @@
 import { Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useUnderTopChrome } from "../../lib/top-chrome";
 
 import { Tappable } from "../Tappable";
 import { ChevronLeftIcon } from "../icons";
@@ -70,6 +71,7 @@ export function TradesHost({
   children: React.ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const underChrome = useUnderTopChrome();
 
   return (
     <View
@@ -78,7 +80,8 @@ export function TradesHost({
         backgroundColor: offerColor.paper,
         // §3.1's 44 is the canvas's status bar. A real inset wins where it is
         // larger (a notch); the 44 holds where the device reports none.
-        paddingTop: Math.max(insets.top, offerSpace.statusBar),
+        // Under the top chrome (the Trades tab) the bar above already padded.
+        paddingTop: underChrome ? 0 : Math.max(insets.top, offerSpace.statusBar),
         marginBottom: imeInset,
       }}
     >

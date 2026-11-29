@@ -13,6 +13,8 @@ import { FeedError } from "../../src/components/home/FeedError";
 import { FeedSkeleton } from "../../src/components/home/FeedSkeleton";
 import { ListingMenu } from "../../src/components/home/ListingMenu";
 import { StoriesRow } from "../../src/components/home/StoriesRow";
+import { Composer } from "../../src/components/home/Composer";
+import { useTutorialAutoStart } from "../../src/tutorial/store";
 import { VerifyEmailBar } from "../../src/components/home/VerifyEmailBar";
 import { color, space } from "../../src/theme/tokens";
 import { useHome } from "../../src/api/home";
@@ -133,6 +135,10 @@ export default function HomeScreen() {
     hasNextPage,
     isFetchingNextPage,
   } = useHome();
+
+  // The first-time tour starts on this feed since the top chrome (29 Nov
+  // 2026): the composer it points at is here. Once the first load settled.
+  useTutorialAutoStart(viewer?.id ?? null, !isPending);
 
   // Another device's post shows up here when this tab is returned to. Ours is
   // already here — the post mutation invalidated this query before it closed.
@@ -296,6 +302,11 @@ export default function HomeScreen() {
               the offline bar — see VerifyEmailBar for why.
             */}
             {viewer && !viewer.isVerified ? <VerifyEmailBar viewerId={viewer.id} /> : null}
+            <Composer
+              name={acting?.name ?? viewer?.name}
+              avatar={viewer?.avatar ?? null}
+            />
+            <Divider />
             <StoriesRow viewer={viewer} actingAsShop={acting !== null} />
           </>
         }

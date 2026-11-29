@@ -26,9 +26,11 @@ console.log("steps");
   check("every step in between points at something", TOUR_STEPS.slice(1, -1).every((s) => s.targets.length > 0));
   check("ids are unique", new Set(TOUR_STEPS.map((s) => s.id)).size === TOUR_STEPS.length);
   check("every step has words", TOUR_STEPS.every((s) => s.title.trim() !== "" && s.body.trim() !== ""));
-  check("seven steps, Categories straight after search", TOUR_STEPS.length === 7 && TOUR_STEPS[2].id === "categories");
-  check("only the Post step is a circle", TOUR_STEPS.filter((s) => s.shape === "circle").map((s) => s.id).join() === "post");
-  check("targets above use the up pose, targets in the tab bar the down pose", TOUR_STEPS.filter((s) => s.pose === "up").map((s) => s.id).join() === "browse,leaves" && TOUR_STEPS.filter((s) => s.pose === "down").map((s) => s.id).join() === "categories,post,trades");
+  // Top-chrome tour (29 Nov 2026): search, the tab row, the composer and
+  // the points pill are all at the top, so every pointing step points up.
+  check("six steps: welcome, search, tabs, post, leaves, done", TOUR_STEPS.map((s) => s.id).join() === "welcome,browse,tabs,post,leaves,done");
+  check("only the header Search step is a circle", TOUR_STEPS.filter((s) => s.shape === "circle").map((s) => s.id).join() === "browse");
+  check("every target is above the mascot: up pose, none down", TOUR_STEPS.filter((s) => s.pose === "up").map((s) => s.id).join() === "browse,tabs,post,leaves" && !TOUR_STEPS.some((s) => s.pose === "down"));
 }
 
 console.log("usable targets");

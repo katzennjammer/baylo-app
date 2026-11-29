@@ -102,7 +102,7 @@ export function markIntroPlayed(): void {
   played = true;
 }
 
-export type BootRoute = "/intro" | "splash" | "/(app)/home" | "/(auth)/login";
+export type BootRoute = "/intro" | "splash" | "/(app)" | "/(auth)/login";
 
 /**
  * The "/" fork, as a pure function of what it reads, so the loop guard can be
@@ -132,6 +132,6 @@ export function bootRoute(state: {
     if (state.introNeeded !== false) return "/intro";
   }
   if (state.isLoading) return "splash";
-  if (state.signedIn) return "/(app)/home";
+  if (state.signedIn) return "/(app)";
   return "/(auth)/login";
 }

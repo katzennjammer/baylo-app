@@ -16,7 +16,7 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "../api/client";
 import { getActingOrgId } from "../api/org-context";
-import { BellIcon, LeafIcon, MessageIcon, QuestIcon } from "./icons";
+import { BellIcon, LeafIcon, MessageIcon, QuestIcon, SearchIcon } from "./icons";
 import { Divider } from "./Divider";
 import { OfflineBar } from "./home/OfflineBar";
 import { formatBadge, formatLeaves } from "../lib/format";
@@ -37,6 +37,7 @@ import { useQuests } from "../api/quests";
 import { subscribeToUserChannel } from "../api/pusher";
 import { useSession } from "../auth/session";
 import { showDialog } from "./dialog";
+import { tourTarget } from "../tutorial/store";
 
 /**
  * The header on every tab: wordmark, Leaves balance, notifications, messages
@@ -78,7 +79,18 @@ import { showDialog } from "./dialog";
  * finishing quests does. It comes from the server per person, so every
  * account shows its own number.
  */
-export function AppHeader({ showQuests = false }: { showQuests?: boolean } = {}) {
+export function AppHeader({
+  showQuests = false,
+  topTabs = false,
+}: {
+  showQuests?: boolean;
+  /**
+   * Drawn as part of the top chrome (redesign phase 1, 29 Nov 2026): the bell
+   * moves to the Alerts tab in the row under this bar, and a Search button
+   * takes its place.
+   */
+  topTabs?: boolean;
+} = {}) {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const router = useRouter();
@@ -207,6 +219,7 @@ export function AppHeader({ showQuests = false }: { showQuests?: boolean } = {})
           </Text>
 
           <View style={[s.actions, { gap: tight ? space.header.gapTight : space.header.gap }]}>
+            <View ref={topTabs ? tourTarget("leaves") : undefined} collapsable={false}>
             <LeavesPill
               // A dash, not 0. Before the first response lands the balance is
               // unknown, and 0 is a number someone might act on. The same dash
@@ -216,8 +229,10 @@ export function AppHeader({ showQuests = false }: { showQuests?: boolean } = {})
               stale={offline}
               tight={tight}
             />
+            </View>
 
             {showQuests ? (
+              <View ref={topTabs ? tourTarget("quests") : undefined} collapsable={false}>
               <HeaderIconButton
                 label="Quests"
                 count={questBadge}
@@ -230,8 +245,25 @@ export function AppHeader({ showQuests = false }: { showQuests?: boolean } = {})
                   color={color.ink}
                 />
               </HeaderIconButton>
+              </View>
             ) : null}
 
+            {topTabs ? (
+              <View ref={tourTarget("headerSearch")} collapsable={false}>
+              <HeaderIconButton
+                label="Search"
+                count={0}
+                tight={tight}
+                onPress={() => router.push({ pathname: "/marketplace", params: { focus: "search" } })}
+              >
+                <SearchIcon
+                  size={icon.headerAction.size}
+                  stroke={icon.headerAction.stroke}
+                  color={color.ink}
+                />
+              </HeaderIconButton>
+              </View>
+            ) : (
             <HeaderIconButton
               label="Notifications"
               count={unread?.notifications ?? 0}
@@ -248,6 +280,7 @@ export function AppHeader({ showQuests = false }: { showQuests?: boolean } = {})
                 color={color.ink}
               />
             </HeaderIconButton>
+            )}
 
             <HeaderIconButton
               label="Messages"

@@ -18,7 +18,7 @@ export default function AuthLayout() {
   // tone="boot": this is the initial session read, on the cold-start path.
   if (isLoading) return <Splash tone="boot" />;
   // HOME REDESIGN (preview): land on the new Home, as "/" does.
-  if (session) return <Redirect href="/(app)/home" />;
+  if (session) return <Redirect href="/(app)" />;
 
   return <Stack screenOptions={{ headerShown: false }} />;
 }

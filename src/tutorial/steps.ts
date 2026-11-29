@@ -19,7 +19,13 @@ export type TourTargetId =
   | "post"
   | "trades"
   | "leaves"
-  | "quests";
+  | "quests"
+  /** The Search button in the top bar (top chrome, 29 Nov 2026). */
+  | "headerSearch"
+  /** The row of six icon tabs under the top bar. */
+  | "tabRow"
+  /** Home's "What are you trading today?" composer. */
+  | "composer";
 
 /**
  * `up` and `down` are the two pointing poses: one finger straight up, for a
@@ -42,50 +48,43 @@ export interface TourStep {
   body: string;
 }
 
+/**
+ * THE TOUR FOR THE TOP-CHROME LAYOUT (29 Nov 2026): no bottom bar and no
+ * category circles on Home any more, so it points at the top bar's Search,
+ * the six-tab row, the composer and the points pill.
+ */
 export const TOUR_STEPS: readonly TourStep[] = [
   {
     id: "welcome",
     targets: [],
     shape: "rect",
     pose: "wave",
-    title: "Welcome to Baylo!",
-    body: "Baylo is where you trade things you have for things you need. Want a quick look around?",
+    title: "Hi, I'm Chiggy!",
+    body: "Baylo is where you trade things you have for things you need. Want a 60-second look around?",
   },
   {
     id: "browse",
-    targets: ["search"],
-    shape: "pill",
+    targets: ["headerSearch"],
+    shape: "circle",
     pose: "up",
     title: "Find what you need",
-    body: "Looking for something specific? Search for an item here, or type @ to find a trader.",
+    body: "Search for an item, a shop, a hub, or type @ to find a trader.",
   },
   {
-    // The way into the Marketplace: there is no tab for it, so the tour shows
-    // the row that opens it. Heading + first tile, spotlit as one hole, is the
-    // heading and the first row of tiles — the second row can sit behind the
-    // tab bar on a short phone and is left out on purpose.
-    id: "categories",
-    targets: ["categories", "categoryTile"],
+    id: "tabs",
+    targets: ["tabRow"],
     shape: "rect",
-    pose: "down",
-    title: "Browse by category",
-    body: "Not sure what you want yet? Tap a category to see everything on offer in it, or See all for the full marketplace.",
+    pose: "up",
+    title: "Everything is one tap away",
+    body: "Home, People, Market, Trades, Alerts and Menu. A number on Trades means a trade is waiting for you.",
   },
   {
     id: "post",
-    targets: ["post"],
-    shape: "circle",
-    pose: "down",
-    title: "Post something to trade",
-    body: "Have something you no longer need? Tap the green button, add a few photos, and say what you’d like in return.",
-  },
-  {
-    id: "trades",
-    targets: ["trades"],
+    targets: ["composer"],
     shape: "rect",
-    pose: "down",
-    title: "Keep track of your trades",
-    body: "Offers you send and receive show up here. A number on this tab means a trade is waiting for you.",
+    pose: "up",
+    title: "Post something to trade",
+    body: "Tap here to post something you don't need. Chiggy checks the photo and suggests a value.",
   },
   {
     id: "leaves",
@@ -93,14 +92,14 @@ export const TOUR_STEPS: readonly TourStep[] = [
     shape: "pill",
     pose: "up",
     title: "Earn points with daily quests",
-    body: "This is your points balance. Tap the target beside it to see today’s quests and earn more.",
+    body: "This is your points balance. Tap the target beside it to see today's quests and earn more.",
   },
   {
     id: "done",
     targets: [],
     shape: "rect",
     pose: "cheer",
-    title: "You’re all set!",
+    title: "You're all set!",
     body: "Post something you no longer need, or see what others are offering.",
   },
 ];

@@ -5,7 +5,9 @@ import { useTradeRealtime } from "../../src/api/trade-realtime";
 import { useActingShopUserId } from "../../src/api/home";
 import { AppHeader } from "../../src/components/AppHeader";
 import { Splash } from "../../src/components/Splash";
-import { TabBar, type TabBarProps } from "../../src/components/TabBar";
+import { type TabBarProps } from "../../src/components/TabBar";
+import { TopChrome } from "../../src/components/TopTabs";
+import { TopChromeContext } from "../../src/lib/top-chrome";
 import { TutorialOverlay } from "../../src/components/tutorial/TutorialOverlay";
 import { useSession } from "../../src/auth/session";
 import { useAdoptShopOnSignIn } from "../../src/auth/adopt-shop";
@@ -67,7 +69,11 @@ import { usePushNotifications } from "../../src/notifications/push";
  * Defined once at module scope so the three entries share one function rather
  * than three identical inline lambdas.
  */
-const questsHeader = () => <AppHeader showQuests />;
+/**
+ * Quests and Messages are reached from the top bar and draw no tab row
+ * (CHROMELESS_ROUTES), so they keep the plain app header of their own.
+ */
+const plainHeader = { headerShown: true, header: () => <AppHeader /> };
 
 export default function AppLayout() {
   const { session, isLoading } = useSession();
@@ -100,8 +106,13 @@ export default function AppLayout() {
     // tab bar, both of which live inside <Tabs>, so it is a sibling AFTER the
     // navigator rather than a child of any screen. See TutorialOverlay.
     <View style={{ flex: 1 }}>
+    <TopChromeContext.Provider value>
     <Tabs
-      screenOptions={{ header: () => <AppHeader /> }}
+      // THE TOP CHROME (redesign phase 1, 29 Nov 2026): the header and the
+      // six-tab row are drawn ONCE, above every tab screen, by the tab bar
+      // itself at the top. Screens therefore draw no header of their own
+      // and no status-bar inset (see useUnderTopChrome). See TopTabs.tsx.
+      screenOptions={{ headerShown: false, tabBarPosition: "top" }}
       // "history", not the navigator's default "firstRoute". The hidden routes
       // below (item, user, hubs, hub, messages) are TABS, and router.back() on
       // a tab asks this navigator, not a stack, where to go. Under "firstRoute"
@@ -118,7 +129,7 @@ export default function AppLayout() {
       // structurally contains all four — the cast is asserting that and nothing
       // more. Same reasoning as the tabBarButton props in the previous version
       // of this file.
-      tabBar={(props) => <TabBar {...(props as unknown as TabBarProps)} />}
+      tabBar={(props) => <TopChrome {...(props as unknown as TabBarProps)} />}
     >
       {/* HOME REDESIGN (preview branch). The old feed keeps its route (`index`)
           and is labelled Community on the bar. Marketplace leaves the bar to
@@ -128,8 +139,10 @@ export default function AppLayout() {
 
             HOME DRAWS ITS OWN PINNED HEADER. Its safe-area inset and status-bar
             style belong to the Home screen; other tabs keep AppHeader unchanged. */}
-          <Tabs.Screen name="home" options={{ title: "Home", headerShown: false }} />
-      <Tabs.Screen name="index" options={{ title: "Community", header: questsHeader }} />
+      {/* The browse screen keeps its route name and is the Market tab now. */}
+      <Tabs.Screen name="home" options={{ title: "Market" }} />
+      <Tabs.Screen name="index" options={{ title: "Home" }} />
+      <Tabs.Screen name="people" options={{ title: "People" }} />
       <Tabs.Screen name="post" options={{ title: "Post" }} />
       {/* THE ONLY TAB THAT DRAWS ITS OWN BAR.
 
@@ -161,13 +174,13 @@ export default function AppLayout() {
           cannot break on a patch release. */}
       <Tabs.Screen
         name="marketplace"
-        options={{ href: null, title: "Marketplace", header: questsHeader }}
+        options={{ href: null, title: "Marketplace" }}
       />
       {/* Quests is off the bar (five slots, Post centred) and reached from the
           header icon on Home, Community and Marketplace — see `questsHeader`.
           Refetches on focus; see the note in quests.tsx. */}
-      <Tabs.Screen name="quests" options={{ href: null, title: "Quests" }} />
-      <Tabs.Screen name="messages" options={{ href: null, title: "Messages" }} />
+      <Tabs.Screen name="quests" options={{ href: null, title: "Quests", ...plainHeader }} />
+      <Tabs.Screen name="messages" options={{ href: null, title: "Messages", ...plainHeader }} />
       <Tabs.Screen name="item" options={{ href: null, title: "Item", headerShown: false }} />
       <Tabs.Screen name="user" options={{ href: null, title: "Profile", headerShown: false }} />
       <Tabs.Screen name="connections" options={{ href: null, title: "Connections", headerShown: false }} />
@@ -177,6 +190,7 @@ export default function AppLayout() {
       {/* No app header on one hub's page: its map strip runs to the top edge. */}
       <Tabs.Screen name="hub" options={{ href: null, title: "Safe hub", headerShown: false }} />
     </Tabs>
+    </TopChromeContext.Provider>
     <TutorialOverlay />
     </View>
   );

@@ -156,7 +156,7 @@ export default function SettingsScreen() {
   // root route on top of them: leave first, land on Home, then start it.
   function replayTutorial() {
     if (router.canDismiss()) router.dismissAll();
-    router.navigate("/(app)/home");
+    router.navigate("/(app)");
     startTour();
   }
 
