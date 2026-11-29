@@ -19,7 +19,12 @@ import { MASCOT } from "../media/mascots";
 import { showDialog } from "./dialog";
 import { offerType, textStyle } from "../theme/offer-tokens";
 import { offerColor } from "../theme/offer-tokens";
-import { font } from "../theme/tokens";
+import { StyleSheet } from "react-native";
+import { sizedImage } from "../media/image-url";
+import { SwapIcon } from "./icons";
+import { RdBack } from "./market/glyphs";
+import { tradeSides } from "./trades/present";
+import { rd, rf } from "../theme/redesign";
 
 const labels = ["", "Poor", "Fair", "Good", "Great", "Excellent"];
 
@@ -32,6 +37,7 @@ export default function RateTradeScreen() {
   const submit = useSubmitTradeReview();
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState(false);
   const [checkedMissingTradeId, setCheckedMissingTradeId] = useState<string | null>(null);
@@ -96,7 +102,7 @@ export default function RateTradeScreen() {
     }
     setError(null);
     submit.mutate(
-      { tradeId: id, stars, comment },
+      { tradeId: id, stars, comment: [tags.join(" · "), comment.trim()].filter(Boolean).join(". ").slice(0, 400) },
       {
         onSuccess: () =>
           showDialog(
@@ -146,127 +152,171 @@ export default function RateTradeScreen() {
   }
 
   const alreadyRated = duplicate || !!trade?.myReview;
+  const first = partnerName.split(/\s+/)[0] || partnerName;
+  const sides = tradeSides(trade);
+  const short = (t: string) => t.split(/[,(]/)[0]!.trim();
+  const hub = trade.safeZoneHub?.name ?? trade.meetup?.hub.name ?? null;
+  const doneAt = new Date(trade.codesMatchedAt ?? trade.updatedAt);
+  const today = new Date().toDateString() === doneAt.toDateString();
+  const shown = trade.myReview?.rating ?? stars;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
-      <Header title="Rate trade" onBack={goBack} colors={colors} />
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingBottom: 28 }}
-      >
-        <View style={{ paddingHorizontal: 20, paddingTop: 28, gap: 10 }}>
-          <Image
-            source={MASCOT.celebrateTrimmed}
-            contentFit="contain"
-            style={{ width: 140, height: 140, alignSelf: "center" }}
-            accessible={false}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          />
-          <Text accessibilityRole="header" style={[textStyle(offerType.screenHeading), { color: colors.ink }]}>
-            {alreadyRated ? "You’ve already reviewed this trade." : `How was trading with ${partnerName}?`}
-          </Text>
-          <Text style={[textStyle(offerType.body), { color: colors.secondary }]}>
-            {alreadyRated
-              ? trade.myReview
-                ? `You rated ${partnerName} ${trade.myReview.rating}/5.`
-                : "This trade has already been reviewed."
-              : "Your review helps keep Baylo trustworthy."}
-          </Text>
-        </View>
-
-        <View style={{ alignItems: "center", paddingTop: 28, paddingBottom: 20 }}>
-          <View style={{ flexDirection: "row", gap: 4 }}>
-            {[1, 2, 3, 4, 5].map((value) => (
-              <Pressable
-                key={value}
-                onPress={() => { setStars(value); setError(null); }}
-                disabled={alreadyRated}
-                accessibilityRole="button"
-                accessibilityLabel={`${value} star${value === 1 ? "" : "s"}`}
-                style={{ width: 52, height: 52, alignItems: "center", justifyContent: "center" }}
-              >
-                <Ionicons
-                  name={value <= (trade?.myReview?.rating ?? stars) ? "star" : "star-outline"}
-                  size={38}
-                  color={value <= (trade?.myReview?.rating ?? stars) ? colors.gold : colors.disabled}
-                />
-              </Pressable>
-            ))}
+    <View style={{ flex: 1, backgroundColor: rd.white, paddingTop: insets.top }}>
+      {/* Board C3: the chat's header, then the finished deal. */}
+      <View style={r.top}>
+        <Pressable onPress={goBack} style={r.back} accessibilityRole="button" accessibilityLabel="Back">
+          <RdBack size={22} color={rd.ink} />
+        </Pressable>
+        {trade.counterparty.avatar ? (
+          <Image source={{ uri: sizedImage(trade.counterparty.avatar, "thumb") }} contentFit="cover" style={r.avatar} />
+        ) : (
+          <View style={[r.avatar, { backgroundColor: rd.yellow, alignItems: "center", justifyContent: "center" }]}>
+            <Text style={r.avatarText}>{partnerName.trim().charAt(0).toUpperCase()}</Text>
           </View>
-          <Text style={[textStyle(offerType.buttonSecondary), { color: colors.gold, minHeight: 22, marginTop: 8 }]}>
-            {trade.myReview?.rating
-              ? `${trade.myReview.rating} stars`
-              : alreadyRated
-                ? "Already reviewed"
-                : stars
-                  ? labels[stars]
-                  : "Select a rating"}
+        )}
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={r.name} numberOfLines={1}>{partnerName}</Text>
+          <Text style={r.sub} numberOfLines={1}>
+            {today ? "Trade completed today" : `Trade completed ${doneAt.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`}
           </Text>
         </View>
+      </View>
+      <View style={r.deal}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={r.thumb}>
+            {sides.give.image ? <Image source={{ uri: sizedImage(sides.give.image, "thumb") }} contentFit="cover" style={{ width: "100%", height: "100%" }} /> : null}
+          </View>
+          <SwapIcon size={16} stroke={2} color={rd.muted} />
+          <View style={r.thumb}>
+            {sides.get.image ? <Image source={{ uri: sizedImage(sides.get.image, "thumb") }} contentFit="cover" style={{ width: "100%", height: "100%" }} /> : null}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={r.dealTitle} numberOfLines={1}>{`${short(sides.give.title)} for ${short(sides.get.title)}`}</Text>
+            <Text style={r.sub} numberOfLines={1}>{hub ? `Swapped at ${hub}` : "Swapped"}</Text>
+          </View>
+        </View>
+        <View style={{ flexDirection: "row", gap: 6 }}>
+          {["Offer", "Accepted", "Meetup set", "Swapped"].map((label) => (
+            <View key={label} style={{ flex: 1, gap: 4 }}>
+              <View style={{ height: 4, borderRadius: 2, backgroundColor: rd.green }} />
+              <Text style={r.step} numberOfLines={1}>{label}</Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingTop: 18, paddingHorizontal: 20, paddingBottom: 28, alignItems: "center", gap: 12 }}>
+        <Text accessibilityRole="header" style={r.h}>
+          {alreadyRated ? "You've already reviewed this trade." : `How was trading with ${first}?`}
+        </Text>
+        <View style={{ flexDirection: "row", gap: 6 }}>
+          {[1, 2, 3, 4, 5].map((value) => (
+            <Pressable
+              key={value}
+              onPress={() => { setStars(value); setError(null); }}
+              disabled={alreadyRated}
+              accessibilityRole="button"
+              accessibilityLabel={`${value} star${value === 1 ? "" : "s"}`}
+              style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+            >
+              <Ionicons name={value <= shown ? "star" : "star-outline"} size={36} color={value <= shown ? rd.gold : "#c9d1c3"} />
+            </Pressable>
+          ))}
+        </View>
+        <Text style={r.word}>
+          {trade.myReview?.rating ? `${trade.myReview.rating} stars` : alreadyRated ? "Already reviewed" : stars ? labels[stars] : "Tap a star"}
+        </Text>
 
         {!alreadyRated ? (
-          <View style={{ paddingHorizontal: 20, gap: 8 }}>
-            <Text style={[textStyle(offerType.buttonTertiary), { color: colors.ink }]}>Comment <Text style={{ color: colors.tertiary }}>(optional)</Text></Text>
-            <TextInput
-              value={comment}
-              onChangeText={setComment}
-              maxLength={400}
-              multiline
-              numberOfLines={4}
-              placeholder="Describe your experience"
-              placeholderTextColor={colors.tertiary}
-              textAlignVertical="top"
-              style={{
-                minHeight: 112,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: 12,
-                backgroundColor: colors.field,
-                color: colors.ink,
-                padding: 14,
-                fontFamily: font.sans,
-                fontSize: 15,
-                lineHeight: 22,
-              }}
-            />
-            <Text style={[textStyle(offerType.helper), { color: colors.tertiary, textAlign: "right" }]}>{comment.length}/400</Text>
-          </View>
+          <>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>
+              {TAGS.map((tag) => {
+                const on = tags.includes(tag);
+                return (
+                  <Pressable
+                    key={tag}
+                    onPress={() => setTags((t) => (on ? t.filter((x) => x !== tag) : [...t, tag]))}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on }}
+                    style={[r.tag, on ? r.tagOn : null]}
+                  >
+                    <Text style={[r.tagText, on ? { color: rd.white } : null]}>{tag}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={{ alignSelf: "stretch", gap: 5 }}>
+              <Text style={r.label}>
+                Describe your experience <Text style={{ fontFamily: rf.regular, color: rd.muted }}>optional</Text>
+              </Text>
+              <TextInput
+                value={comment}
+                onChangeText={setComment}
+                maxLength={400}
+                multiline
+                placeholder="How did the swap go?"
+                placeholderTextColor="#8a8f85"
+                textAlignVertical="top"
+                style={r.field}
+              />
+            </View>
+            <Text style={r.foot}>Your review helps keep Baylo trustworthy.</Text>
+          </>
+        ) : trade.myReview ? (
+          <Text style={r.foot}>{`You rated ${first} ${trade.myReview.rating}/5.`}</Text>
         ) : null}
 
-        {error ? (
-          <Text accessibilityLiveRegion="polite" style={[textStyle(offerType.errorText), { color: colors.gold, paddingHorizontal: 20, paddingTop: 18 }]}>{error}</Text>
-        ) : null}
-
-        {history.isError ? (
-          <Text style={[textStyle(offerType.errorText), { color: colors.gold, paddingHorizontal: 20, paddingTop: 18 }]}>Could not load this trade. Try again from Trades history.</Text>
-        ) : null}
+        {error ? <Text accessibilityLiveRegion="polite" style={r.error}>{error}</Text> : null}
+        {history.isError ? <Text style={r.error}>Could not load this trade. Try again from Trades history.</Text> : null}
       </ScrollView>
 
-      <View style={{ backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 16), gap: 8 }}>
+      <View style={[r.bar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         {alreadyRated ? (
-          <Pressable onPress={goBack} style={{ minHeight: 52, borderRadius: 12, backgroundColor: colors.gold, alignItems: "center", justifyContent: "center" }} accessibilityRole="button">
-            <Text style={[textStyle(offerType.buttonPrimary), { color: colors.onGold }]}>Back to trades</Text>
+          <Pressable onPress={goBack} style={[r.btn, { backgroundColor: rd.control }]} accessibilityRole="button">
+            <Text style={[r.btnText, { color: rd.ink }]}>Back</Text>
           </Pressable>
         ) : (
-          <>
-            <Pressable
-              onPress={submitReview}
-              disabled={submit.isPending || stars === 0}
-              style={{ minHeight: 52, borderRadius: 12, backgroundColor: stars > 0 ? colors.gold : colors.disabled, alignItems: "center", justifyContent: "center" }}
-              accessibilityRole="button"
-            >
-              <Text style={[textStyle(offerType.buttonPrimary), { color: colors.onGold }]}>{submit.isPending ? "Submitting" : "Submit review"}</Text>
-            </Pressable>
-            <Pressable onPress={goBack} disabled={submit.isPending} style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }} accessibilityRole="button">
-              <Text style={[textStyle(offerType.buttonSecondary), { color: colors.secondary }]}>Skip</Text>
-            </Pressable>
-          </>
+          <Pressable
+            onPress={submitReview}
+            disabled={submit.isPending || stars === 0}
+            style={[r.btn, { backgroundColor: rd.green, opacity: stars > 0 ? 1 : 0.5 }]}
+            accessibilityRole="button"
+          >
+            <Text style={[r.btnText, { color: rd.white }]}>{submit.isPending ? "Sending…" : "Submit review"}</Text>
+          </Pressable>
         )}
       </View>
     </View>
   );
 }
+
+/** Board C3's quick tags. They go in front of the comment, so they need no new field. */
+const TAGS = ["On time", "Item as described", "Friendly", "Easy to talk to"] as const;
+
+const r = StyleSheet.create({
+  top: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingLeft: 4, paddingRight: 10, borderBottomWidth: 1, borderBottomColor: rd.line },
+  back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  avatar: { width: 40, height: 40, borderRadius: 20, overflow: "hidden" },
+  avatarText: { fontFamily: rf.bold, fontSize: 16, color: rd.ink },
+  name: { fontFamily: rf.bold, fontSize: 16, color: rd.ink },
+  sub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  deal: { paddingVertical: 10, paddingHorizontal: 12, backgroundColor: "#f7f9f5", borderBottomWidth: 1, borderBottomColor: rd.line, gap: 10 },
+  thumb: { width: 46, height: 46, borderRadius: 8, overflow: "hidden", backgroundColor: rd.field },
+  dealTitle: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  step: { fontFamily: rf.semi, fontSize: 11.5, color: rd.ink, textAlign: "center" },
+  h: { fontFamily: rf.bold, fontSize: 19, color: rd.ink, textAlign: "center" },
+  word: { fontFamily: rf.bold, fontSize: 15, color: "#b8860b", marginTop: -4 },
+  tag: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12 },
+  tagOn: { backgroundColor: rd.ink, borderColor: rd.ink },
+  tagText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
+  label: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  field: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 10, padding: 12, minHeight: 64, fontFamily: rf.regular, fontSize: 14.5, color: rd.ink },
+  foot: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, textAlign: "center" },
+  error: { fontFamily: rf.semi, fontSize: 13.5, color: rd.red, textAlign: "center" },
+  bar: { paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: rd.line, gap: 8 },
+  btn: { borderRadius: 12, padding: 14, alignItems: "center" },
+  btnText: { fontFamily: rf.bold, fontSize: 15.5 },
+});
 
 function TradeLookupState({
   variant,
