@@ -1,110 +1,233 @@
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo } from "react";
-import { ScrollView, StyleSheet, Text } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { buildTradesModel, useActiveTrades } from "../src/api/trades";
-import { SectionHeader } from "../src/components/home-redesign/SectionHeader";
-import { OfferScreenHost } from "../src/components/offer/chrome";
-import { Gutter, TradesBackTitle } from "../src/components/trades/chrome";
-import * as copy from "../src/components/trades/copy";
-import { TradesErrorPanel } from "../src/components/trades/states";
-import { CardLink } from "../src/components/trades/TradeCard";
-import { WaitingList } from "../src/components/trades/WaitingContent";
+import { buildTradesModel, meetupState, useActiveTrades, type NeedsItem, type WaitingItem } from "../src/api/trades";
+import type { ActiveTrade, LiveOffer } from "../src/api/types";
+import { FailurePopup } from "../src/components/FailurePopup";
+import { MascotEmptyState } from "../src/components/MascotEmptyState";
+import { OFFER_REPLY_DAYS } from "../src/components/offer/copy";
+import { DealRow, dealSides, shortTitle, stepsDone } from "../src/components/trades/DealRow";
+import { RdScreenHead } from "../src/components/trades/RdScreenHead";
+import { firstName, offerHref, tradeHref } from "../src/components/trades/present";
+import { TradesErrorPanel, TradesSkeleton } from "../src/components/trades/states";
 import { useWithdraw } from "../src/components/trades/useWithdraw";
 import { useTradeLiveness } from "../src/lib/trade-liveness";
-import { color, space, textStyle as baseTextStyle, type } from "../src/theme/tokens";
+import { rd, rf } from "../src/theme/redesign";
 
 /**
- * "Waiting on them", in full (1 Oct 2026 redesign).
+ * Board C6: trades that need a step. "Your move" first, then "Waiting on
+ * them". Both lists come from `buildTradesModel()`, the same one the Trades
+ * tab counts, so the two can't disagree.
  *
- * ══ THE SAME GROUPING AS THE TAB, OR THE TWO DISAGREE ═══════════════════════
- *
- * This screen used to draw its own blocks — offers to you, offers you sent,
- * every ACCEPTED trade — so the tab could say "Waiting on them · 1" over a
- * screen listing four. It now reads `buildTradesModel().waiting`, the exact
- * list the tab counts, and the two cannot drift: whatever is the viewer's move
- * is on the tab under "Your move", and only what is the other person's is here.
- *
- * ══ QUIET LINKS, NO GREEN BUTTONS ═══════════════════════════════════════════
- *
- * Nothing here is the viewer's to do, so nothing is a filled control. A card
- * says what the viewer did and whose move it is; under it, text links only:
- * "Change suggestion" where a suggestion is theirs to change, "Withdraw" where
- * they can still take back what they sent — behind a confirmation.
- *
- * EVERY CARD OPENS THE TRADE SCREEN (`app/trade.tsx`, Round 2). The codes
- * are reached from there — on an accepted trade with no hub agreed, through
- * "Meet now and get codes" in its menu — so the loop to a completed trade is
- * still one screen away.
- *
- * ══ `?answer=` ══════════════════════════════════════════════════════════════
- *
- * The old link for a swap request addressed to the viewer. It redirects to
- * that request's trade screen, where the Decline / Accept pair now lives.
+ * `?answer=` is the old link for a swap request addressed to the viewer. It
+ * redirects to that request's trade screen.
  */
 export default function TradesWaitingScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { answer } = useLocalSearchParams<{ answer?: string }>();
   const active = useActiveTrades();
-
-  // Every card here is a plan or an offer the OTHER person can move. The push
-  // channel invalidates the list on their move; this is the net under it.
   useTradeLiveness(active.refetch);
-
   const withdraw = useWithdraw();
 
-  const model = useMemo(
-    () => buildTradesModel({ active: active.data, history: undefined }),
-    [active.data],
-  );
-  const waiting = model.waiting;
-  const needYou = model.needsToday.length;
+  const model = useMemo(() => buildTradesModel({ active: active.data, history: undefined }), [active.data]);
 
-  // The old `?answer=<tradeId>` link: the request is answered on its own
-  // trade screen now.
   if (answer) return <Redirect href={`/trade?id=${encodeURIComponent(answer)}`} />;
 
+  const head = <RdScreenHead title="Waiting" sub="Trades that need a step" onBack={() => router.back()} />;
+  if (active.isPending && !active.data) {
+    return (
+      <View style={s.screen}>
+        {head}
+        <TradesSkeleton />
+      </View>
+    );
+  }
+
+  const open = (href: string) => router.push(href as never);
+  const message = (c: { id: string; name: string; avatar: string | null }) =>
+    router.push({ pathname: "/messages/thread", params: { partner: c.id, partnerName: c.name, partnerAvatar: c.avatar ?? "" } });
+
+  const mine = model.needsToday;
+  const theirs = model.waiting;
+
   return (
-    <OfferScreenHost imeInset={0} dimmed={withdraw.busy}>
-      <TradesBackTitle title="" onBack={() => router.back()} />
-
-      <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
-        <SectionHeader
-          accent={copy.tradeCard.waitingOnThem}
-          count={active.data ? waiting.length : undefined}
-          subtitle={copy.tradeCard.waitingSubtitle}
-          top={0}
-        />
-
+    <View style={[s.screen, withdraw.busy && { opacity: 0.6 }]}>
+      {head}
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24, flexGrow: 1 }}
+        refreshControl={<RefreshControl refreshing={active.isRefetching} onRefresh={() => void active.refetch()} tintColor={rd.green} />}
+      >
         {active.isError ? <TradesErrorPanel onRetry={() => void active.refetch()} /> : null}
+        <FailurePopup message={withdraw.failure} />
 
-        <WaitingList
-          waiting={waiting}
-          withdraw={withdraw}
-          loaded={!!active.data && !active.isError}
-        />
+        {mine.length > 0 ? <Text style={s.section}>{`Your move · ${mine.length}`}</Text> : null}
+        {mine.map((item) => (
+          <YourMoveRow key={item.key} item={item} open={open} message={message} />
+        ))}
 
-        {needYou > 0 ? (
-          <Gutter style={s.needYou}>
-            <Text style={[baseTextStyle(type.heroSubhead), { color: color.inkSecondary }]}>
-              {copy.tradeCard.needYou(needYou)}{" "}
-            </Text>
-            <CardLink
-              label={copy.tradeCard.goToYourMove}
-              onPress={() => router.navigate("/(app)/trades")}
-            />
-          </Gutter>
+        {theirs.length > 0 ? <Text style={s.section}>{`Waiting on them · ${theirs.length}`}</Text> : null}
+        {theirs.map((item) => (
+          <TheirMoveRow
+            key={item.key}
+            item={item}
+            open={open}
+            message={message}
+            withdrawOffer={(o) => withdraw.offer(o)}
+            withdrawRequest={(t) => withdraw.request(t)}
+          />
+        ))}
+
+        {mine.length === 0 && theirs.length === 0 && !active.isError ? (
+          <View style={{ paddingTop: 48 }}>
+            <MascotEmptyState pose="box" size={110} title="Nothing waiting" message="Trades that need a step from you or the other person show up here." />
+          </View>
         ) : null}
       </ScrollView>
-    </OfferScreenHost>
+    </View>
+  );
+}
+
+type Open = (href: string) => void;
+type Message = (c: { id: string; name: string; avatar: string | null }) => void;
+
+function when(iso: string): string {
+  const d = new Date(iso);
+  const today = new Date().toDateString() === d.toDateString();
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "");
+  return today ? `today at ${time}` : `${d.toLocaleDateString("en-US", { weekday: "short" })} ${time}`;
+}
+
+function offerRow(offer: LiveOffer) {
+  const give = offer.direction === "sent" ? offer.offeredItems[0] : offer.post;
+  const get = offer.direction === "sent" ? offer.post : offer.offeredItems[0];
+  return { give, get };
+}
+
+function YourMoveRow({ item, open, message }: { item: NeedsItem; open: Open; message: Message }) {
+  if (item.kind === "offer") {
+    const o = item.offer;
+    const { give, get } = offerRow(o);
+    const p = firstName(o.counterparty.name);
+    return (
+      <DealRow
+        give={give?.image}
+        get={get?.image}
+        title={`${p} sent an offer`}
+        sub={`${shortTitle(get?.title)} for your ${shortTitle(give?.title)}`}
+        done={0}
+        primary={{ label: "Review offer", onPress: () => open(offerHref(o.id)) }}
+        secondary={{ label: "Message", onPress: () => message(o.counterparty) }}
+        onPress={() => open(offerHref(o.id))}
+      />
+    );
+  }
+  const t = item.trade;
+  const { give, get } = dealSides(t);
+  const p = firstName(t.counterparty.name);
+  const deal = `${shortTitle(give?.title ?? "Your item")} for ${shortTitle(get?.title ?? "their item")}`;
+  const href = tradeHref(t.id);
+  const chat = { label: "Message", onPress: () => message(t.counterparty) };
+
+  let title: string;
+  let sub = deal;
+  let primary: { label: string; onPress: () => void };
+  let secondary: { label: string; onPress: () => void } = chat;
+
+  if (item.kind === "trade-request") {
+    title = `${p} wants to swap`;
+    primary = { label: "Review", onPress: () => open(href) };
+  } else if (item.kind === "code") {
+    title = `Swap codes with ${p}`;
+    primary = { label: "Show code", onPress: () => open(href) };
+  } else {
+    const state = meetupState(t);
+    const plan = t.meetup;
+    if (state === "yours-to-answer" && plan) {
+      title = `${p} suggested ${shortTitle(plan.hub.name)}, ${when(plan.at)}`;
+      primary = { label: "Agree", onPress: () => open(href) };
+      secondary = { label: "Change suggestion", onPress: () => open(`/trade-meetup?id=${encodeURIComponent(t.id)}`) };
+    } else if (state === "agreed" && plan) {
+      title = `Meetup is ${when(plan.at)}`;
+      sub = `${deal} · with ${p}`;
+      primary = { label: "Meet now and get codes", onPress: () => open(`${href}&here=1`) };
+    } else {
+      title = `Plan where to meet ${p}`;
+      primary = { label: "Plan meetup", onPress: () => open(`/trade-meetup?id=${encodeURIComponent(t.id)}`) };
+    }
+  }
+
+  return (
+    <DealRow
+      give={give?.image}
+      get={get?.image}
+      title={title}
+      sub={sub}
+      done={stepsDone(t)}
+      primary={primary}
+      secondary={secondary}
+      onPress={() => open(href)}
+    />
+  );
+}
+
+function TheirMoveRow({
+  item,
+  open,
+  message,
+  withdrawOffer,
+  withdrawRequest,
+}: {
+  item: WaitingItem;
+  open: Open;
+  message: Message;
+  withdrawOffer: (o: LiveOffer) => void;
+  withdrawRequest: (t: ActiveTrade) => void;
+}) {
+  if (item.kind === "sent-offer") {
+    const o = item.offer;
+    const { give, get } = offerRow(o);
+    const p = firstName(o.counterparty.name);
+    const left = Math.max(0, Math.ceil(OFFER_REPLY_DAYS - (Date.now() - Date.parse(o.createdAt)) / 86_400_000));
+    return (
+      <DealRow
+        give={give?.image}
+        get={get?.image}
+        title={`Waiting for ${p} to answer`}
+        sub={`Your ${shortTitle(give?.title).toLowerCase()} for their ${shortTitle(get?.title).toLowerCase()} · ${left === 1 ? "1 day left" : `${left} days left`}`}
+        done={0}
+        primary={{ label: "Message", onPress: () => message(o.counterparty) }}
+        secondary={{ label: "Withdraw", onPress: () => withdrawOffer(o) }}
+        onPress={() => open(offerHref(o.id))}
+      />
+    );
+  }
+  const t = item.trade;
+  const { give, get } = dealSides(t);
+  const p = firstName(t.counterparty.name);
+  const deal = `${shortTitle(give?.title ?? "Your item")} for ${shortTitle(get?.title ?? "their item")}`;
+  const pending = t.status === "PENDING";
+  return (
+    <DealRow
+      give={give?.image}
+      get={get?.image}
+      title={pending ? `Waiting for ${p} to answer` : t.meetup ? `You suggested ${shortTitle(t.meetup.hub.name)}` : `Waiting for ${p}`}
+      sub={pending ? deal : t.meetup ? `${deal} · ${when(t.meetup.at)}` : deal}
+      done={stepsDone(t)}
+      primary={{ label: "Message", onPress: () => message(t.counterparty) }}
+      secondary={
+        pending
+          ? { label: "Withdraw", onPress: () => withdrawRequest(t) }
+          : { label: "Change suggestion", onPress: () => open(`/trade-meetup?id=${encodeURIComponent(t.id)}`) }
+      }
+      onPress={() => open(tradeHref(t.id))}
+    />
   );
 }
 
 const s = StyleSheet.create({
-  needYou: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "baseline",
-    paddingTop: space.home.sectionTop,
-  },
+  screen: { flex: 1, backgroundColor: rd.white },
+  section: { paddingTop: 12, paddingHorizontal: 16, paddingBottom: 2, fontFamily: rf.bold, fontSize: 13, color: rd.muted },
 });
