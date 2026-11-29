@@ -16,29 +16,24 @@ import {
 import type { MeetupPlan, SafeZoneHub } from "../src/api/types";
 import { Splash } from "../src/components/Splash";
 import { Tappable } from "../src/components/Tappable";
-import { ChevronRightIcon, PinIcon } from "../src/components/icons";
-import { OfferBottomBar, OfferScreenHost } from "../src/components/offer/chrome";
+import { OfferScreenHost } from "../src/components/offer/chrome";
 import { firstName } from "../src/components/offer/copy";
-import { CalendarIcon } from "../src/components/offer/icons";
-import { ClockIcon } from "../src/components/post/post-icons";
 import {
   HubPickerSheet,
-  RewardChip,
   SafeHubRewardSheet,
-  SuggestedChip,
-  hubMeta,
 } from "../src/components/trades/MeetupSheets";
 import { SuggestionCard } from "../src/components/trades/TradePanels";
 import { Gutter, TradesBackTitle } from "../src/components/trades/chrome";
 import * as copy from "../src/components/trades/copy";
 import { TradesErrorPanel, TradesSkeleton } from "../src/components/trades/states";
-import { StepHeading, TradeButton } from "../src/components/trades/trade-ui";
 import { meetupWhen, shortDate } from "../src/lib/gap";
-import { distanceKm, useLastKnownLocation } from "../src/lib/hub-distance";
+import { distanceKm, formatDistanceKm, useLastKnownLocation } from "../src/lib/hub-distance";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { RdClose } from "../src/components/market/glyphs";
+import { rd, rf } from "../src/theme/redesign";
 import {
   MEETUP_MAX_DAYS_AHEAD,
   addDays,
-  clock,
   combine,
   fullWhen,
   meetupGap,
@@ -48,8 +43,7 @@ import {
   type MeetupGap,
 } from "../src/lib/meetup-when";
 import { useTradeLiveness } from "../src/lib/trade-liveness";
-import { border, color, radius, size, space, textStyle, type } from "../src/theme/tokens";
-import { offerBorder } from "../src/theme/offer-tokens";
+import { color, space, textStyle, type } from "../src/theme/tokens";
 import { MascotEmptyState } from "../src/components/MascotEmptyState";
 
 /**
@@ -97,6 +91,7 @@ import { MascotEmptyState } from "../src/components/MascotEmptyState";
  */
 export default function TradeMeetupScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id?: string }>();
 
   const active = useActiveTrades();
@@ -323,7 +318,6 @@ export default function TradeMeetupScreen() {
 
   const gap = gapNow();
   const whenProblem = gap === "past" || gap === "tooFar" ? gapLabel(gap) : null;
-  const whenDone = !!chosenDay && !!chosenTime && !whenProblem;
 
   const onPicked = (e: DateTimePickerEvent, picked?: Date) => {
     const mode = picking;
@@ -339,66 +333,113 @@ export default function TradeMeetupScreen() {
     setDay(d);
   };
 
-  return (
-    <OfferScreenHost imeInset={0} dimmed={propose.isPending}>
-      <TradesBackTitle title={title} onBack={() => router.back()} />
+  // Board 11e's hub list: the chosen one, then shared hubs, then nearest; three rows.
+  const hubRows = (() => {
+    const pool = hubs.filter((h) => h.isActive || h.id === chosenHub?.id);
+    const rank = (h: SafeZoneHub) =>
+      (h.id === chosenHub?.id ? 0 : 4) + (shared.has(h.id) ? 0 : 2) + (h.id === theirSuggestion ? 0 : 1);
+    return [...pool]
+      .sort((a, b) => rank(a) - rank(b) || (kmTo ? kmTo(a) - kmTo(b) : 0))
+      .slice(0, 3);
+  })();
+  const isTime = (h: number) => !!chosenTime && chosenTime.h === h && chosenTime.m === 0;
+  const otherTime = !!chosenTime && !QUICK_TIMES.some((q) => isTime(q.h));
+  const maxSuggestions = counterInfo?.max ?? 3;
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+  return (
+    <View style={[ms.screen, { paddingTop: insets.top }]} pointerEvents={propose.isPending ? "none" : "auto"}>
+      <View style={ms.grip} />
+      <View style={ms.head}>
+        <Text style={ms.h1} accessibilityRole="header">{`Plan your meetup with ${partner}`}</Text>
+        <Tappable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" style={ms.close}>
+          <RdClose size={13} color={rd.ink} w={2.6} />
+        </Tappable>
+      </View>
+
+      <ScrollView contentContainerStyle={ms.body} keyboardShouldPersistTaps="handled">
         {options.isError ? <TradesErrorPanel onRetry={() => void options.refetch()} /> : null}
 
-        {/* ── 1 Where ── */}
-        <Gutter style={{ paddingTop: space.home.tileBody, gap: space.home.tileBody }}>
-          <StepHeading n={1} done={!!chosenHub}>
-            {copy.picker.stepWhere}
-          </StepHeading>
-          {limitReached ? (
-            <CounterLimitCard
-              partner={partner}
-              max={counterInfo?.max ?? 3}
-              fair={fair}
-              cancelling={cancel.isPending}
-              onCancel={confirmCancel}
-            />
-          ) : null}
-          <WhereCard
-            hub={chosenHub}
-            km={chosenHub && kmTo ? kmTo(chosenHub) : null}
-            reward={!!chosenHub && shared.has(chosenHub.id)}
-            suggestedBy={chosenHub && chosenHub.id === theirSuggestion ? partner : null}
-            onPress={() => (limitReached ? undefined : setSheet("hubs"))}
-            onReward={() => setRewardOpen(true)}
-          />
-          {isCounter && counterInfo && !limitReached ? (
-            <Text style={[textStyle(type.metadata), { color: color.inkSecondary }]}>
-              {counterInfo.yoursLeft === 1
-                ? "This is your last chance to suggest another place; after it, Baylo picks the fairest hub for you both."
-                : `You can suggest another place ${counterInfo.yoursLeft} more times.`}
-            </Text>
-          ) : null}
-        </Gutter>
+        <Text style={ms.label}>Where</Text>
+        {limitReached ? (
+          <CounterLimitCard partner={partner} max={maxSuggestions} fair={fair} cancelling={cancel.isPending} onCancel={confirmCancel} />
+        ) : null}
+        {(limitReached && chosenHub ? [chosenHub] : hubRows).map((h) => {
+          const on = chosenHub?.id === h.id;
+          const km = kmTo ? kmTo(h) : null;
+          const whose = shared.has(h.id) ? "on both your listings" : h.id === theirSuggestion ? `${partner} suggested it` : null;
+          return (
+            <Tappable
+              key={h.id}
+              onPress={limitReached ? undefined : () => {
+                setFailure(null);
+                setHubId(h.id);
+              }}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              accessibilityLabel={`${h.name}. ${[h.typeLabel, whose, km !== null ? formatDistanceKm(km) : null].filter(Boolean).join(", ")}`}
+              style={[ms.hub, on && ms.hubOn]}
+            >
+              <View style={[ms.radio, on && ms.radioOn]} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
+                  <Text style={[ms.hubName, !h.isActive && { textDecorationLine: "line-through" }]}>{h.name}</Text>
+                  {shared.has(h.id) ? (
+                    <Tappable onPress={() => setRewardOpen(true)} accessibilityRole="button" accessibilityLabel="What is the Safe hub reward?" hitSlop={6} style={ms.reward}>
+                      <Text style={ms.rewardText}>Safe hub reward</Text>
+                    </Tappable>
+                  ) : null}
+                </View>
+                <Text style={ms.hubSub} numberOfLines={1}>
+                  {[h.typeLabel, whose, km !== null ? formatDistanceKm(km) : null].filter(Boolean).join(" · ")}
+                </Text>
+              </View>
+            </Tappable>
+          );
+        })}
+        {!limitReached ? (
+          <Tappable onPress={() => setSheet("hubs")} accessibilityRole="button" hitSlop={6} style={{ alignSelf: "flex-start" }}>
+            <Text style={ms.link}>Choose another hub</Text>
+          </Tappable>
+        ) : null}
+        {isCounter && counterInfo && !limitReached ? (
+          <Text style={ms.small}>
+            {counterInfo.yoursLeft === 1
+              ? "This is your last chance to suggest another place; after it, Baylo picks the fairest hub for you both."
+              : `You can suggest another place ${counterInfo.yoursLeft} more times.`}
+          </Text>
+        ) : null}
 
-        {/* ── 2 When ── */}
-        <Gutter style={{ paddingTop: space.home.sectionTop, gap: space.home.tileBody }}>
-          <StepHeading n={2} done={whenDone}>
-            {copy.picker.stepWhen}
-          </StepHeading>
-          <View style={s.chips} accessibilityRole="radiogroup">
-            <Chip label={copy.picker.today} on={isToday} onPress={() => pickDay(today)} />
-            <Chip label={copy.picker.tomorrow} on={isTomorrow} onPress={() => pickDay(tomorrow)} />
-            <Chip
-              label={otherDay ? shortDate(chosenDay!) : copy.picker.pickDate}
-              on={otherDay}
-              icon={<CalendarIcon size={15} stroke={1.7} color={otherDay ? color.forest : color.ink} />}
-              onPress={() => setPicking("date")}
+        <Text style={[ms.label, { marginTop: 2 }]}>When</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} accessibilityRole="radiogroup">
+          <Pick label={copy.picker.today} on={isToday} onPress={() => pickDay(today)} />
+          <Pick label={copy.picker.tomorrow} on={isTomorrow} onPress={() => pickDay(tomorrow)} />
+          {otherDay ? <Pick label={shortDate(chosenDay!)} on onPress={() => setPicking("date")} /> : null}
+          <Pick label="Pick a date" on={false} onPress={() => setPicking("date")} />
+        </ScrollView>
+        <View style={{ flexDirection: "row", gap: 6 }} accessibilityRole="radiogroup">
+          {QUICK_TIMES.map((q) => (
+            <Pick
+              key={q.label}
+              label={q.label}
+              on={isTime(q.h)}
+              grow
+              onPress={() => {
+                setFailure(null);
+                setTime({ h: q.h, m: 0 });
+              }}
             />
-          </View>
-          <TimeRow time={chosenTime} problem={!!whenProblem} onPress={() => setPicking("time")} />
-          {whenProblem ? (
-            <Text accessibilityLiveRegion="polite" style={[textStyle(type.metadata), { color: color.urgent }]}>
-              {whenProblem}
-            </Text>
-          ) : null}
-        </Gutter>
+          ))}
+        </View>
+        <Pick
+          label={otherTime ? `Other time: ${twelve(chosenTime!)}` : "Other time"}
+          on={otherTime}
+          onPress={() => setPicking("time")}
+        />
+        {whenProblem ? (
+          <Text accessibilityLiveRegion="polite" style={[ms.small, { color: rd.red }]}>
+            {whenProblem}
+          </Text>
+        ) : null}
 
         {picking ? (
           <DateTimePicker
@@ -411,52 +452,40 @@ export default function TradeMeetupScreen() {
           />
         ) : null}
 
-        {/* ── 3 Note ── */}
-        <Gutter style={{ paddingTop: space.home.sectionTop, gap: space.home.tileBody }}>
-          <StepHeading n={3} done={note.trim().length > 0}>
-            {copy.picker.stepNote}
-          </StepHeading>
-          <TextInput
-            value={note}
-            onChangeText={setNote}
-            multiline
-            maxLength={200}
-            placeholder={copy.picker.notePlaceholder}
-            placeholderTextColor={color.inkMuted}
-            textAlignVertical="top"
-            style={[textStyle(type.detailBody), s.note]}
-            cursorColor={color.forest}
-            selectionColor={color.green}
-            accessibilityLabel={copy.picker.stepNote}
-          />
-        </Gutter>
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          maxLength={200}
+          placeholder="Note (optional), e.g. I'll wear a green cap"
+          placeholderTextColor={rd.muted}
+          style={ms.note}
+          cursorColor={rd.green}
+          accessibilityLabel="Note, optional"
+        />
       </ScrollView>
 
-      <OfferBottomBar
-        above={
-          failure || (!gap && chosenHub && chosenWhen) ? (
-            <View style={{ gap: 4, marginBottom: space.browse.searchGap }}>
-              {failure ? (
-                <Text accessibilityLiveRegion="polite" style={[textStyle(type.detailBody), { color: color.urgent }]}>
-                  {failure}
-                </Text>
-              ) : null}
-              {!gap && chosenHub && chosenWhen ? (
-                <Text style={[textStyle(type.detailBody), { color: color.ink }]}>
-                  {copy.picker.summary(fullWhen(chosenWhen), chosenHub.name)}
-                </Text>
-              ) : null}
-            </View>
-          ) : undefined
-        }
-      >
-        <TradeButton
-          label={gap ? gapLabel(gap) : copy.picker.submit(partner)}
+      <View style={[ms.bar, { paddingBottom: Math.max(16, insets.bottom) }]}>
+        {failure ? (
+          <Text accessibilityLiveRegion="polite" style={[ms.small, { color: rd.red, textAlign: "center" }]}>
+            {failure}
+          </Text>
+        ) : !gap && chosenHub && chosenWhen ? (
+          <Text style={[ms.small, { color: rd.ink, textAlign: "center" }]}>{copy.picker.summary(fullWhen(chosenWhen), chosenHub.name)}</Text>
+        ) : null}
+        <Tappable
           onPress={send}
           disabled={!!gap || propose.isPending}
-          disabledInk={gap ? "readable" : "muted"}
-        />
-      </OfferBottomBar>
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !!gap || propose.isPending }}
+          style={[ms.send, (!!gap || propose.isPending) && { opacity: 0.5 }]}
+          pressedStyle={{ opacity: 0.85 }}
+        >
+          <Text style={ms.sendText}>{propose.isPending ? "Sending…" : gap ? gapLabel(gap) : `Suggest to ${partner}`}</Text>
+        </Tappable>
+        <Text style={[ms.small, { textAlign: "center" }]}>
+          {`${partner} can agree or suggest another. You each get ${maxSuggestions} suggestions; after that Baylo picks a fair hub between you.`}
+        </Text>
+      </View>
 
       {sheet === "hubs" ? (
         <HubPickerSheet
@@ -477,9 +506,66 @@ export default function TradeMeetupScreen() {
         />
       ) : null}
       {rewardOpen ? <SafeHubRewardSheet onClose={() => setRewardOpen(false)} /> : null}
-    </OfferScreenHost>
+    </View>
   );
 }
+
+const QUICK_TIMES = [
+  { label: "10:00 AM", h: 10 },
+  { label: "1:00 PM", h: 13 },
+  { label: "3:00 PM", h: 15 },
+  { label: "5:00 PM", h: 17 },
+] as const;
+
+/** "6:30 PM". */
+function twelve(t: ClockTime): string {
+  const h = t.h % 12 || 12;
+  return `${h}:${String(t.m).padStart(2, "0")} ${t.h >= 12 ? "PM" : "AM"}`;
+}
+
+function Pick({ label, on, grow, onPress }: { label: string; on: boolean; grow?: boolean; onPress: () => void }) {
+  return (
+    <Tappable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={label}
+      style={[ms.pick, on && ms.pickOn, grow && { flex: 1, paddingHorizontal: 4, alignItems: "center" }]}
+      pressedStyle={{ opacity: 0.8 }}
+    >
+      <Text style={[ms.pickText, on && { color: rd.white }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Tappable>
+  );
+}
+
+const ms = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: rd.white },
+  grip: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: rd.chipLine, marginTop: 8 },
+  head: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingTop: 10 },
+  h1: { flex: 1, fontFamily: rf.bold, fontSize: 19, color: rd.ink },
+  close: { width: 32, height: 32, borderRadius: 16, backgroundColor: rd.field, alignItems: "center", justifyContent: "center" },
+  body: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 16, gap: 10 },
+  label: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  hub: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderColor: rd.line, borderRadius: 12, paddingVertical: 9, paddingHorizontal: 10 },
+  hubOn: { borderWidth: 2, borderColor: rd.green },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: "#b9c2b3" },
+  radioOn: { borderWidth: 7, borderColor: rd.green },
+  hubName: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  hubSub: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
+  reward: { backgroundColor: rd.yellow, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 1 },
+  rewardText: { fontFamily: rf.bold, fontSize: 10.5, color: rd.ink },
+  link: { fontFamily: rf.bold, fontSize: 13.5, color: rd.green },
+  small: { fontFamily: rf.regular, fontSize: 12, lineHeight: 17, color: rd.muted },
+  pick: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, alignSelf: "flex-start" },
+  pickOn: { backgroundColor: rd.ink, borderColor: rd.ink },
+  pickText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
+  note: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, fontFamily: rf.regular, fontSize: 14, color: rd.ink },
+  bar: { paddingHorizontal: 16, paddingTop: 10, gap: 6, borderTopWidth: 1, borderTopColor: rd.line, backgroundColor: rd.white },
+  send: { backgroundColor: rd.green, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
+  sendText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
+});
 
 /* ─────────────────────────────── pieces ─────────────────────────────── */
 
@@ -539,185 +625,3 @@ function gapLabel(gap: MeetupGap): string {
   }
 }
 
-/**
- * Step 1's one card: the chosen hub with "Tap to change", or "Choose a hub".
- * Either way the whole card opens the hub sheet.
- */
-function WhereCard({
-  hub,
-  km,
-  reward,
-  suggestedBy,
-  onPress,
-  onReward,
-}: {
-  hub: SafeZoneHub | null;
-  km: number | null;
-  reward: boolean;
-  suggestedBy: string | null;
-  onPress: () => void;
-  onReward: () => void;
-}) {
-  const meta = hub ? hubMeta(hub, km) : null;
-  return (
-    <Tappable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={
-        hub ? `${hub.name}, ${meta}. ${copy.picker.tapToChange}` : `${copy.picker.chooseHub}. ${copy.picker.chooseHubHint}`
-      }
-      style={[s.card, hub ? s.cardChosen : null]}
-      pressedStyle={{ backgroundColor: color.inset }}
-    >
-      <PinIcon size={22} stroke={1.7} color={hub ? color.forest : color.inkSecondary} />
-      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-        {hub ? (
-          <>
-            <Text style={[textStyle(type.username), { color: color.ink }]} numberOfLines={2}>
-              {hub.name}
-            </Text>
-            <Text style={[textStyle(type.metadata), { color: color.inkSecondary }]} numberOfLines={2}>
-              {meta}
-            </Text>
-            {reward || suggestedBy ? (
-              <View style={s.rowChips}>
-                {reward ? <RewardChip onPress={onReward} /> : null}
-                {suggestedBy ? <SuggestedChip partner={suggestedBy} /> : null}
-              </View>
-            ) : null}
-            <Text style={[textStyle(type.metadata), { color: color.forest, marginTop: 4 }]}>
-              {copy.picker.tapToChange}
-            </Text>
-          </>
-        ) : (
-          <>
-            <Text style={[textStyle(type.username), { color: color.ink }]}>{copy.picker.chooseHub}</Text>
-            <Text style={[textStyle(type.metadata), { color: color.inkSecondary }]}>
-              {copy.picker.chooseHubHint}
-            </Text>
-          </>
-        )}
-      </View>
-      <ChevronRightIcon size={18} stroke={1.7} color={color.inkSecondary} />
-    </Tappable>
-  );
-}
-
-/** Step 2's time: a full-width row that opens the native time picker. */
-function TimeRow({ time, problem, onPress }: { time: ClockTime | null; problem: boolean; onPress: () => void }) {
-  return (
-    <Tappable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={time ? `Time, ${clock(time)}. ${copy.picker.changeTime}` : copy.picker.chooseTime}
-      style={[
-        s.timeRow,
-        problem
-          ? { borderWidth: offerBorder.selected, borderColor: color.urgent }
-          : time
-            ? { borderWidth: offerBorder.selected, borderColor: color.forest }
-            : { borderWidth: offerBorder.rule, borderColor: color.controlLine },
-      ]}
-      pressedStyle={{ backgroundColor: color.inset }}
-    >
-      <ClockIcon size={18} stroke={1.7} color={time ? color.forest : color.inkSecondary} />
-      <Text
-        style={[textStyle(type.username), { color: time ? color.ink : color.inkSecondary, flex: 1 }]}
-        maxFontSizeMultiplier={size.home.headingMaxFontScale}
-      >
-        {time ? clock(time) : copy.picker.chooseTime}
-      </Text>
-      {time ? (
-        <Text
-          style={[textStyle(type.metadata), { color: color.forest }]}
-          maxFontSizeMultiplier={size.home.headingMaxFontScale}
-        >
-          {copy.picker.changeTime}
-        </Text>
-      ) : null}
-      <ChevronRightIcon size={18} stroke={1.7} color={color.inkSecondary} />
-    </Tappable>
-  );
-}
-
-function Chip({
-  label,
-  on,
-  icon,
-  onPress,
-}: {
-  label: string;
-  on: boolean;
-  icon?: React.ReactNode;
-  onPress: () => void;
-}) {
-  return (
-    <Tappable
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ selected: on }}
-      accessibilityLabel={label}
-      // The chip is 36 tall; the slop takes the target to 44.
-      hitSlop={{ top: 4, bottom: 4 }}
-      style={[
-        s.chip,
-        on
-          ? { borderWidth: offerBorder.selected, borderColor: color.forest, backgroundColor: color.greenWash }
-          : { borderWidth: border.chip, borderColor: color.controlLine, backgroundColor: color.surface },
-      ]}
-      pressedStyle={{ opacity: 0.75 }}
-    >
-      {icon ?? null}
-      <Text
-        style={[textStyle(type.trendingChip), { color: on ? color.forest : color.ink }]}
-        maxFontSizeMultiplier={size.home.headingMaxFontScale}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
-    </Tappable>
-  );
-}
-
-const s = StyleSheet.create({
-  card: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.home.tileBody,
-    minHeight: size.control.primaryButton + 16,
-    padding: space.home.tileBody,
-    borderRadius: radius.hubRow,
-    borderWidth: offerBorder.rule,
-    borderColor: color.controlLine,
-    backgroundColor: color.surface,
-  },
-  cardChosen: { borderWidth: offerBorder.selected, borderColor: color.forest },
-  rowChips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: space.browse.searchGap },
-  chip: {
-    flexDirection: "row",
-    gap: 6,
-    minHeight: size.browse.chip,
-    paddingHorizontal: size.browse.chipX,
-    borderRadius: radius.trendingChip,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  timeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.browse.searchGap,
-    minHeight: size.control.primaryButton,
-    paddingHorizontal: space.home.tileBody,
-    borderRadius: radius.hubRow,
-    backgroundColor: color.surface,
-  },
-  note: {
-    color: color.ink,
-    minHeight: 72,
-    padding: space.home.tileBody,
-    borderRadius: radius.hubRow,
-    borderWidth: offerBorder.rule,
-    borderColor: color.controlLine,
-  },
-});
