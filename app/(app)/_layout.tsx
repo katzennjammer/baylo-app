@@ -179,7 +179,7 @@ export default function AppLayout() {
           header icon on Home, Community and Marketplace — see `questsHeader`.
           Refetches on focus; see the note in quests.tsx. */}
       <Tabs.Screen name="quests" options={{ href: null, title: "Quests", ...plainHeader }} />
-      <Tabs.Screen name="messages" options={{ href: null, title: "Messages", ...plainHeader }} />
+      <Tabs.Screen name="messages" options={{ href: null, title: "Messages", headerShown: false }} />
       <Tabs.Screen name="item" options={{ href: null, title: "Item", headerShown: false }} />
       <Tabs.Screen name="user" options={{ href: null, title: "Profile", headerShown: false }} />
       <Tabs.Screen name="connections" options={{ href: null, title: "Connections", headerShown: false }} />
