@@ -1,0 +1,163 @@
+import { forwardRef } from "react";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+
+import { rd, rf } from "../../theme/redesign";
+import { Tappable } from "../Tappable";
+import { RdClose, RdFilterLines, RdGrid, RdMap, RdSearch } from "./glyphs";
+
+/**
+ * Board 2's one toolbar row: the "Search listings" pill with the filter
+ * button at its end (a red dot while a filter is on), and the Grid | Map
+ * switch beside it. Market searches LISTINGS only; people, shops and hubs are
+ * found from the magnifier in the top bar (comment on 2e, 29 Nov 2026).
+ */
+export const MarketSearchRow = forwardRef<
+  TextInput,
+  {
+    value: string;
+    onChange: (next: string) => void;
+    onSubmit: () => void;
+    onClear: () => void;
+    placeholder?: string;
+    filterActive?: boolean;
+    onFilter?: () => void;
+    view: "grid" | "map";
+    onView: (next: "grid" | "map") => void;
+  }
+>(function MarketSearchRow(
+  { value, onChange, onSubmit, onClear, placeholder = "Search listings", filterActive, onFilter, view, onView },
+  ref,
+) {
+  return (
+    <View style={s.row}>
+      <View style={s.field}>
+        <RdSearch size={18} color={rd.muted} />
+        <TextInput
+          ref={ref}
+          value={value}
+          onChangeText={onChange}
+          onSubmitEditing={onSubmit}
+          returnKeyType="search"
+          placeholder={placeholder}
+          placeholderTextColor={rd.muted}
+          autoCorrect={false}
+          maxLength={100}
+          style={s.input}
+          accessibilityLabel={placeholder}
+        />
+        {value.length > 0 ? (
+          <Tappable onPress={onClear} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8} style={s.clear}>
+            <RdClose size={16} color={rd.muted} />
+          </Tappable>
+        ) : null}
+        {onFilter ? (
+          <Tappable
+            onPress={onFilter}
+            accessibilityRole="button"
+            accessibilityLabel={filterActive ? "Filters, on" : "Filters"}
+            style={s.filter}
+            pressedStyle={s.pressed}
+          >
+            <RdFilterLines size={18} color={rd.ink} />
+            {filterActive ? <View style={s.dot} /> : null}
+          </Tappable>
+        ) : null}
+      </View>
+      <View style={s.toggle} accessibilityRole="radiogroup" accessibilityLabel="View">
+        <Tappable
+          onPress={() => onView("grid")}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: view === "grid" }}
+          accessibilityLabel="Grid view"
+          style={[s.seg, view === "grid" && s.segOn]}
+        >
+          <RdGrid size={18} color={view === "grid" ? rd.ink : rd.muted} />
+        </Tappable>
+        <Tappable
+          onPress={() => onView("map")}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: view === "map" }}
+          accessibilityLabel="Map view: Safe Hubs"
+          style={[s.seg, view === "map" && s.segOn]}
+        >
+          <RdMap size={18} color={view === "map" ? rd.ink : rd.muted} />
+        </Tappable>
+      </View>
+    </View>
+  );
+});
+
+export type MarketChip = { key: string; label: string; selected: boolean; onPress: () => void };
+
+/** The chip rail: dark when on, a hairline outline when off. */
+export function MarketChips({ chips }: { chips: MarketChip[] }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
+      {chips.map((c) => (
+        <Tappable
+          key={c.key}
+          onPress={c.onPress}
+          accessibilityRole="button"
+          accessibilityState={{ selected: c.selected }}
+          style={[s.chip, c.selected ? s.chipOn : s.chipOff]}
+          pressedStyle={s.pressed}
+        >
+          <Text style={[s.chipText, c.selected && { color: rd.white }]}>{c.label}</Text>
+        </Tappable>
+      ))}
+    </ScrollView>
+  );
+}
+
+const s = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", gap: 8 },
+  field: {
+    flex: 1,
+    minWidth: 0,
+    height: 42,
+    borderRadius: 999,
+    backgroundColor: rd.field,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingLeft: 12,
+    paddingRight: 6,
+  },
+  input: { flex: 1, minWidth: 0, fontFamily: rf.regular, fontSize: 14.5, color: rd.ink, paddingVertical: 0 },
+  clear: { width: 24, height: 24, alignItems: "center", justifyContent: "center" },
+  filter: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: rd.white,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  dot: {
+    position: "absolute",
+    top: 3,
+    right: 3,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: rd.red,
+    borderWidth: 1.5,
+    borderColor: rd.white,
+  },
+  pressed: { opacity: 0.7 },
+  toggle: { flexDirection: "row", backgroundColor: rd.field, borderRadius: 999, padding: 3 },
+  seg: { width: 40, height: 36, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  segOn: {
+    backgroundColor: rd.white,
+    shadowColor: rd.ink,
+    shadowOpacity: 0.12,
+    shadowRadius: 2,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
+  },
+  chips: { gap: 8, paddingHorizontal: 14 },
+  chip: { borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7, borderWidth: 1 },
+  chipOn: { backgroundColor: rd.ink, borderColor: rd.ink },
+  chipOff: { borderColor: rd.chipLine },
+  chipText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
+});

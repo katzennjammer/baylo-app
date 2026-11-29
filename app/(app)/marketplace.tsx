@@ -61,7 +61,16 @@ import { ItemSearchSuggestions } from "../../src/components/marketplace/ItemSear
 import { OrgMatches } from "../../src/components/marketplace/OrgMatches";
 import { useReach, tileOutOfReach } from "../../src/api/offer";
 import { useSession } from "../../src/auth/session";
-import { HowTradingWorksSheet } from "../../src/components/offer/OfferSheet";
+import { HowTradingWorks } from "../../src/components/market/HowTradingWorks";
+import { MarketChips, MarketSearchRow, type MarketChip } from "../../src/components/market/MarketControls";
+import { MarketTile } from "../../src/components/market/MarketTile";
+import { FoodNote, FoodRow } from "../../src/components/market/food";
+import { RdPin } from "../../src/components/market/glyphs";
+import { useHome } from "../../src/api/home";
+import { useRecommended } from "../../src/api/recommended";
+import { MASCOT } from "../../src/media/mascots";
+import { rd, rf } from "../../src/theme/redesign";
+import { Image } from "expo-image";
 import { hasSeenReachExplainer, markReachExplainerSeen } from "../../src/lib/reach-flag";
 import { usePullToRefresh } from "../../src/lib/pull-to-refresh";
 import { useRefetchOnFocus } from "../../src/lib/refetch-on-focus";
@@ -75,6 +84,13 @@ import { distanceKm, formatDistanceKm } from "../../src/lib/hub-distance";
 
 /** How many nearest active hubs get the map glow and the strip under the status. */
 const NEARBY_HUB_LIMIT = 3;
+
+/** The category whose chip opens board 2e's food list. */
+const FOOD_CATEGORY = "FOOD";
+
+/** Board 2's grid: 14 at the sides, 10 between the columns. */
+const GRID_X = 14;
+const GRID_GAP = 10;
 
 /**
  * How long to wait for a live GPS fix before falling back to showing all hubs.
@@ -251,13 +267,10 @@ export default function MarketplaceScreen() {
     setDraftQuery((current) => (current.startsWith("@") ? current.slice(1) : current));
   }, []);
 
+  // Market searches listings only (redesign phase 2): people, shops and
+  // hubs are found from the top bar's magnifier, so "@" is just a character.
   const changeSearchText = useCallback((next: string) => {
-    const value = next.slice(0, next.startsWith("@") ? 101 : 100);
-    setDraftQuery(value);
-    if (value.startsWith("@")) {
-      setSearchMode("people");
-      setView("grid");
-    }
+    setDraftQuery(next.slice(0, 100));
   }, []);
 
   // ── Arriving from Home ────────────────────────────────────────────────────
@@ -322,15 +335,15 @@ export default function MarketplaceScreen() {
     if (whole) {
       setFilters(whole);
       setDraftQuery(whole.q ?? "");
-      setSearchMode(whole.q?.trim().startsWith("@") ? "people" : "items");
+      setSearchMode("items");
       setView("grid");
       return;
     }
     const known = (CATEGORIES as readonly string[]).includes(arrivingCategory ?? "");
-    const q = arrivingQuery?.trim().slice(0, 100) || undefined;
+    const q = arrivingQuery?.trim().replace(/^@+/, "").slice(0, 100) || undefined;
     setFilters({ ...(known ? { categories: [arrivingCategory!] } : {}), ...(q ? { q } : {}) });
     setDraftQuery(q ?? "");
-    setSearchMode(q?.startsWith("@") ? "people" : "items");
+    setSearchMode("items");
     setView("grid");
     // The arriving params are read with the nonce they came with, never on their own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -669,7 +682,7 @@ export default function MarketplaceScreen() {
    * width means the arithmetic is stated once and cannot disagree with the gap.
    */
   const tileWidth = useMemo(
-    () => Math.floor((width - space.browse.gridX * 2 - space.browse.gridGap) / 2),
+    () => Math.floor((width - GRID_X * 2 - GRID_GAP) / 2),
     [width],
   );
 
@@ -860,26 +873,88 @@ export default function MarketplaceScreen() {
    */
   const countLabel = `${items.length}${hasNextPage ? "+" : ""} ${items.length === 1 && !hasNextPage ? "item" : "items"}`;
 
-  /** The controls stay mounted in every state — they are how you leave one. */
+  // ── Board 2: the redesigned header ──────────────────────────────────────
+  const home = useHome();
+  const where = (home.acting ? null : home.viewer?.location?.trim()) || null;
+
+  /** Food mode (board 2e): the Food chip, or perishables only, as a list. */
+  const foodMode =
+    filters.perishable === true ||
+    (filters.categories?.length === 1 && filters.categories[0] === FOOD_CATEGORY);
+  const forYou = !filtering;
+
+  /**
+   * "Picked for you": on the unfiltered grid the server's recommendations go
+   * first, each with its own reason ("From a trader you know", "Popular right
+   * now", "New on Baylo"), then everything else in the browse order. Nothing
+   * is listed twice.
+   */
+  const recommended = useRecommended();
+  const gridItems = useMemo(() => {
+    if (!forYou) return items;
+    const picked = recommended.data?.items ?? [];
+    if (picked.length === 0) return items;
+    const seen = new Set(picked.map((i) => i.id));
+    return [...picked, ...items.filter((i) => !seen.has(i.id))];
+  }, [forYou, items, recommended.data]);
+  const reasons = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const i of recommended.data?.items ?? []) m.set(i.id, i.recommendation.reasonLabel);
+    return m;
+  }, [recommended.data]);
+
+  const selectedCategories = filters.categories ?? [];
+  const chips: MarketChip[] = [
+    { key: "for-you", label: "For you", selected: forYou, onPress: clearEverything },
+    // A chosen category sits right after "For you", as on board 2e.
+    ...facets
+      .filter((f) => selectedCategories.includes(f.category))
+      .map((f) => ({
+        key: f.category,
+        label: `${f.label} ${f.count}`,
+        selected: true,
+        onPress: () => toggleCategory(f.category),
+      })),
+    { key: "shops", label: "Shops only", selected: filters.orgsOnly ?? false, onPress: toggleOrgsOnly },
+    ...facets
+      .filter((f) => !selectedCategories.includes(f.category))
+      .map((f) => ({
+        key: f.category,
+        label: `${f.label} ${f.count}`,
+        selected: false,
+        onPress: () => toggleCategory(f.category),
+      })),
+  ];
+
   const header = (
-    <View>
-      <View style={s.searchRow}>
-        <SearchField
+    <View style={s.head}>
+      <View style={s.titleRow}>
+        <Text style={s.h1} accessibilityRole="header">
+          Market
+        </Text>
+        {where ? (
+          <View style={s.where}>
+            <RdPin size={16} color={rd.green} w={2} />
+            <Text style={s.whereText} numberOfLines={1}>
+              {where}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={s.pad}>
+        <MarketSearchRow
           value={draftQuery}
           onChange={changeSearchText}
-          onSubmit={searchMode === "people" ? Keyboard.dismiss : submitSearch}
-          placeholder={searchMode === "people" ? "Search people by name" : "Search items or @people"}
-          accessibilityLabel={
-            searchMode === "people"
-              ? "Search people by name"
-              : "Search items by title or description, or start with @ to search people"
-          }
-          variant="marketplace"
-          trailing={
-            searchMode === "items" ? (
-              <FilterButton count={filterCount} onPress={() => setSheetOpen(true)} variant="inline" />
-            ) : undefined
-          }
+          onSubmit={submitSearch}
+          onClear={() => {
+            setDraftQuery("");
+            setFilters((f) => (f.q === undefined ? f : { ...f, q: undefined }));
+          }}
+          filterActive={filterCount > 0}
+          onFilter={() => setSheetOpen(true)}
+          view={view}
+          onView={setView}
         />
       </View>
 
@@ -904,63 +979,50 @@ export default function MarketplaceScreen() {
         />
       ) : null}
 
-      {/* Items / People and Grid / Map share one quiet row. */}
-      <View style={s.modeRow}>
-        <SearchModeToggle mode={searchMode} onChange={changeSearchMode} />
-        {searchMode === "items" ? <ViewToggle view={view} onChange={setView} /> : null}
-      </View>
+      <MarketChips chips={chips} />
+      {filters.orgsOnly ? (
+        <View style={s.subRail}>
+          <BusinessCategoryRail
+            facets={businessFacets}
+            selected={filters.businessCategories ?? []}
+            onToggle={toggleBusinessCategory}
+          />
+        </View>
+      ) : null}
 
-      {searchMode === "items" ? (
+      {filters.perishable === false ? (
+        <View style={s.activeRow}>
+          <RemovableChip
+            label="No perishables"
+            onRemove={() => setFilters((f) => ({ ...f, perishable: null, sort: undefined }))}
+          />
+        </View>
+      ) : null}
+
+      {foodMode ? (
         <>
-          <View style={s.rail}>
-            <CategoryRail
-              facets={facets}
-              selected={filters.categories ?? []}
-              onToggle={toggleCategory}
-              onClearCategories={clearCategories}
-              max={Number.POSITIVE_INFINITY}
-              orgsOnly={filters.orgsOnly ?? false}
-              onToggleOrgs={toggleOrgsOnly}
-            />
-            {filters.orgsOnly ? (
-              <View style={s.subRail}>
-                <BusinessCategoryRail
-                  facets={businessFacets}
-                  selected={filters.businessCategories ?? []}
-                  onToggle={toggleBusinessCategory}
-                />
-              </View>
+          <View style={[s.sectionRow, s.pad]}>
+            <Text style={s.h2Food}>Fresh food nearby</Text>
+            {sortAvailable ? (
+              <Tappable
+                onPress={() => setSort(sort === "endingSoon" ? "newest" : "endingSoon")}
+                accessibilityRole="button"
+                accessibilityLabel={sort === "endingSoon" ? "Sorted by closing soonest. Show newest first" : "Sorted by newest. Show closing soonest"}
+                hitSlop={8}
+              >
+                <Text style={s.sortText}>{sort === "endingSoon" ? "Closing soonest ▾" : "Newest ▾"}</Text>
+              </Tappable>
             ) : null}
           </View>
-
-          {filters.perishable != null ? (
-            <View style={s.activeRow}>
-              <RemovableChip
-                label={filters.perishable ? "Perishables only" : "No perishables"}
-                onRemove={() => setFilters((f) => ({ ...f, perishable: null, sort: undefined }))}
-              />
-            </View>
-          ) : null}
-
-          <OrgMatches
-            orgs={orgMatches}
-            onOpen={(org) => router.push({ pathname: "/user", params: { id: org.orgUserId } })}
-          />
-
-          {items.length > 0 || sort !== "newest" ? (
-            <View style={s.countRow}>
-              <Text
-                style={[textStyle(type.metadata), s.countText]}
-                numberOfLines={1}
-                maxFontSizeMultiplier={size.home.headingMaxFontScale}
-                accessibilityLiveRegion="polite"
-              >
-                {items.length > 0 ? countLabel : ""}
-              </Text>
-              {sortAvailable ? <SortToggle sort={sort} onChange={setSort} /> : null}
-            </View>
-          ) : null}
+          <FoodNote />
         </>
+      ) : gridItems.length > 0 ? (
+        <View style={[s.sectionRow, s.pad]}>
+          <Text style={s.h2} accessibilityLiveRegion="polite">
+            {forYou ? "Picked for you" : countLabel}
+          </Text>
+          {!forYou && sortAvailable ? <SortToggle sort={sort} onChange={setSort} /> : null}
+        </View>
       ) : null}
     </View>
   );
@@ -1002,17 +1064,26 @@ export default function MarketplaceScreen() {
             right. The field searches HUBS here, by name, on the phone; the
             filter button stays out (it narrows listings, and the map shows
             hubs -- see ViewToggle). */}
-        <View style={s.searchRow}>
-          <SearchField
+        <View style={[s.titleRow, { paddingTop: 12 }]}>
+          <Text style={s.h1} accessibilityRole="header">
+            Market
+          </Text>
+        </View>
+        <View style={[s.pad, { paddingTop: 12 }]}>
+          <MarketSearchRow
             value={hubSearch}
             onChange={(next) => {
               setHubSearch(next);
               selectHub(null);
             }}
             onSubmit={() => Keyboard.dismiss()}
+            onClear={() => {
+              setHubSearch("");
+              selectHub(null);
+            }}
             placeholder="Search safe hubs"
-            accessibilityLabel="Search safe hubs by name"
-            variant="marketplace"
+            view={view}
+            onView={setView}
           />
         </View>
 
@@ -1064,10 +1135,6 @@ export default function MarketplaceScreen() {
               </Text>
             </Tappable>
           ) : null}
-          {/* The same Grid / Map switch as the grid, in the same corner. */}
-          <View style={{ marginLeft: "auto" }}>
-            <ViewToggle view={view} onChange={setView} />
-          </View>
         </View>
 
         <View style={s.legend}>
@@ -1148,66 +1215,62 @@ export default function MarketplaceScreen() {
     );
   }
 
+  const emptyState = isPending ? (
+    <BrowseSkeleton tileWidth={tileWidth} />
+  ) : isError ? (
+    <BrowseError
+      message={apiError?.message ?? "Check your mobile data or Wi-Fi and try again. Nothing you posted was lost."}
+      onRetry={refetch}
+    />
+  ) : filtering ? (
+    <BrowseNoMatches
+      query={filters.q ?? ""}
+      filterCount={filterCount}
+      orgsOnly={filters.orgsOnly ?? false}
+      shopsMatched={false}
+      onClear={clearEverything}
+    />
+  ) : (
+    <BrowseEmpty onPost={() => router.push("/post-item")} />
+  );
+
+  const refresh = (
+    <RefreshControl
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      tintColor={rd.green}
+      colors={[rd.green]}
+      progressBackgroundColor={rd.white}
+    />
+  );
+
+  const scrollHandlers = {
+    onScrollBeginDrag: () => setScrolling(true),
+    onScrollEndDrag: finishDragAfterPause,
+    onMomentumScrollBegin: () => setScrolling(true),
+    onMomentumScrollEnd: () => setScrolling(false),
+  };
+
   return (
     <View style={s.screen}>
-      {searchMode === "people" ? (
-        <PeopleResults
-          header={header}
-          query={peopleQuery}
-          users={isPeopleDebouncing || userSearch.isError ? [] : people}
-          isLoading={
-            isPeopleDebouncing ||
-            (peopleQuery.length >= 2 && userSearch.isPending)
-          }
-          isError={userSearch.isError}
-          errorMessage={userSearchErrorPresentation(userSearch.error).message}
-          canRetry={userSearchErrorPresentation(userSearch.error).canRetry}
-          onRetry={() => void userSearch.refetch()}
-          hasNextPage={!!userSearch.hasNextPage}
-          isFetchingNextPage={userSearch.isFetchingNextPage}
-          onEndReached={() => {
-            if (userSearch.hasNextPage && !userSearch.isFetchingNextPage) {
-              void userSearch.fetchNextPage();
-            }
-          }}
-          onOpen={(userId) => router.push({ pathname: "/user", params: { id: userId } })}
-        />
-      ) : (
+      {foodMode ? (
         <FlatList
+          key="food"
           data={items}
           keyExtractor={keyOf}
-          renderItem={renderItem}
-          numColumns={2}
-          columnWrapperStyle={s.column}
-          contentContainerStyle={s.content}
+          renderItem={({ item }) => <FoodRow item={item} onPress={openItem} />}
+          contentContainerStyle={s.foodContent}
           ListHeaderComponent={header}
-          ListEmptyComponent={
-            isPending ? (
-              <BrowseSkeleton tileWidth={tileWidth} />
-            ) : isError ? (
-              <BrowseError
-                message={
-                  apiError?.message ??
-                  "Check your mobile data or Wi-Fi and try again. Nothing you posted was lost."
-                }
-                onRetry={refetch}
-              />
-            ) : filtering ? (
-              <BrowseNoMatches
-                query={filters.q ?? ""}
-                filterCount={filterCount}
-                orgsOnly={filters.orgsOnly ?? false}
-                shopsMatched={orgMatches.length > 0}
-                onClear={clearEverything}
-              />
-            ) : (
-              <BrowseEmpty onPost={() => router.push("/post")} />
-            )
-          }
+          ListEmptyComponent={emptyState}
           ListFooterComponent={
             isFetchingNextPage ? (
               <View style={s.footer}>
-                <ActivityIndicator color={color.green} />
+                <ActivityIndicator color={rd.green} />
+              </View>
+            ) : items.length > 0 && !hasNextPage ? (
+              <View style={s.foodEnd}>
+                <Image source={MASCOT.search} contentFit="contain" style={s.foodEndDuck} accessibilityLabel="Chiggy" />
+                <Text style={s.foodEndText}>That's all the food near you right now</Text>
               </View>
             ) : (
               <View style={s.footerSpacer} />
@@ -1215,59 +1278,91 @@ export default function MarketplaceScreen() {
           }
           onEndReached={onEndReached}
           onEndReachedThreshold={0.6}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={color.green}
-              colors={[color.green]}
-              progressBackgroundColor={color.surface}
-            />
-          }
+          refreshControl={refresh}
           keyboardShouldPersistTaps="handled"
-          onScrollBeginDrag={() => setScrolling(true)}
-          onScrollEndDrag={finishDragAfterPause}
-          onMomentumScrollBegin={() => setScrolling(true)}
-          onMomentumScrollEnd={() => setScrolling(false)}
+          {...scrollHandlers}
+        />
+      ) : (
+        <FlatList
+          key="grid"
+          data={gridItems}
+          keyExtractor={keyOf}
+          renderItem={({ item }) => (
+            <MarketTile
+              item={item}
+              width={tileWidth}
+              onPress={openItem}
+              reach={reach}
+              viewerId={viewerId}
+              reason={reasons.get(item.id) ?? null}
+            />
+          )}
+          numColumns={2}
+          columnWrapperStyle={s.column}
+          contentContainerStyle={s.content}
+          ListHeaderComponent={header}
+          ListEmptyComponent={emptyState}
+          ListFooterComponent={
+            isFetchingNextPage ? (
+              <View style={s.footer}>
+                <ActivityIndicator color={rd.green} />
+              </View>
+            ) : (
+              <View style={s.footerSpacer} />
+            )
+          }
+          onEndReached={onEndReached}
+          onEndReachedThreshold={0.6}
+          refreshControl={refresh}
+          keyboardShouldPersistTaps="handled"
+          {...scrollHandlers}
         />
       )}
 
-      {searchMode === "items" ? (
-        <FilterSheet
-          visible={sheetOpen}
-          filters={filters}
-          facets={facets}
-          onApply={(next) => {
-            setFilters(next);
-            setSheetOpen(false);
-          }}
-          onClose={() => setSheetOpen(false)}
-        />
+      {/* Board 2e: posting food from the food list, pinned at the foot. */}
+      {foodMode ? (
+        <View style={s.foodBar}>
+          <Tappable onPress={() => router.push("/post-item")} accessibilityRole="button" style={s.foodPost} pressedStyle={{ opacity: 0.8 }}>
+            <Text style={s.foodPostText}>+ Post food you have</Text>
+          </Tappable>
+        </View>
       ) : null}
 
-      {/* The free search helper. "See all" sets this grid's filters in place
-          rather than navigating to the screen that is already open. */}
-      {searchMode === "items" ? (
+      <FilterSheet
+        visible={sheetOpen}
+        filters={filters}
+        facets={facets}
+        onApply={(next) => {
+          setFilters(next);
+          setSheetOpen(false);
+        }}
+        onClose={() => setSheetOpen(false)}
+      />
+
+      {/* The floating "Need help?" helper (board 1k). "See all in Market"
+          sets this grid's filters in place. Not over the food list, whose
+          foot is the post button. */}
+      {!foodMode ? (
         <SearchHelper
-          collapsed // Always the round button here (4 Nov 2026): it never sits on a card.
           onSeeAll={(next) => {
             setFilters(next);
             setDraftQuery(next.q ?? "");
-            setSearchMode(next.q?.trim().startsWith("@") ? "people" : "items");
-            if (next.q?.trim().startsWith("@")) setView("grid");
+            setView("grid");
           }}
         />
       ) : null}
 
-      {/* Mounted last so it sits over the grid and the filter button. It renders
-          nothing until both conditions above hold; the Modal inside it is
-          created and destroyed with the prompt rather than kept alive behind the
-          screen — the same arrangement `ReportSheet` uses on item detail. */}
+      {/* Board 2b, once per account, the first time a faded tile shows. */}
       {showPrompt ? (
-        <HowTradingWorksSheet
+        <HowTradingWorks
+          reachablePhoto={
+            gridItems.find((i) => i.owner.id !== viewerId && reach !== null && !tileOutOfReach(i, reach))?.images[0] ?? null
+          }
+          fadedPhoto={
+            gridItems.find((i) => i.owner.id !== viewerId && reach !== null && tileOutOfReach(i, reach))?.images[0] ?? null
+          }
           onGotIt={() => {
-            // The write happens here and nowhere else — `Got it` is the one
-            // way out, and a prompt torn down by a process death was not read.
+            // The write happens here and nowhere else: "Got it" is the one way out.
             markReachExplainerSeen();
             setDismissed(true);
           }}
@@ -1383,7 +1478,42 @@ const s = StyleSheet.create({
     marginTop: 10,
     marginBottom: 2,
   },
-  screen: { flex: 1, backgroundColor: color.surface },
+  screen: { flex: 1, backgroundColor: rd.white },
+  // ── board 2 ──
+  head: { paddingTop: 12, gap: 12, paddingBottom: 12 },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingHorizontal: 14,
+  },
+  h1: { fontFamily: rf.display, fontSize: 24, color: rd.ink },
+  where: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
+  whereText: { fontFamily: rf.regular, fontSize: 13, color: rd.muted, flexShrink: 1 },
+  pad: { paddingHorizontal: 14 },
+  sectionRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 },
+  h2: { fontFamily: rf.bold, fontSize: 17, color: rd.ink, flexShrink: 1 },
+  h2Food: { fontFamily: rf.bold, fontSize: 18, color: rd.ink, flexShrink: 1 },
+  sortText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink2 },
+  foodContent: { paddingBottom: 96 },
+  foodEnd: { alignItems: "center", gap: 6, paddingTop: 22, paddingHorizontal: 24, paddingBottom: 12 },
+  foodEndDuck: { width: 72, height: 72 },
+  foodEndText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink, textAlign: "center" },
+  foodBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 16,
+    borderTopWidth: 1,
+    borderTopColor: rd.line,
+    backgroundColor: rd.white,
+  },
+  foodPost: { backgroundColor: rd.control, borderRadius: 12, paddingVertical: 13, alignItems: "center" },
+  foodPostText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
   searchRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1479,11 +1609,7 @@ const s = StyleSheet.create({
     zIndex: 2,
   },
   map: { flex: 1 },
-  activeRow: {
-    flexDirection: "row",
-    paddingHorizontal: space.browse.gridX,
-    paddingBottom: space.browse.countY,
-  },
+  activeRow: { flexDirection: "row", paddingHorizontal: 14 },
   mapCentre: { flex: 1, alignItems: "center", justifyContent: "center" },
   countRow: {
     flexDirection: "row",
@@ -1498,11 +1624,7 @@ const s = StyleSheet.create({
   content: { paddingBottom: space.trending.y + SEARCH_HELPER_CLEARANCE },
   // `gap` on the wrapper spaces the columns; the row spacing is the same value
   // so the grid reads as a grid rather than as rows of pairs.
-  column: {
-    gap: space.browse.gridGap,
-    paddingHorizontal: space.browse.gridX,
-    marginBottom: space.browse.gridGap,
-  },
+  column: { gap: GRID_GAP, paddingHorizontal: GRID_X, marginBottom: 14 },
   footer: { paddingVertical: space.trending.y },
   footerSpacer: { height: space.trending.y },
 });

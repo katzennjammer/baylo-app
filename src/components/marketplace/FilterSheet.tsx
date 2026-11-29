@@ -1,19 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { CheckIcon } from "../icons";
 import { Tappable } from "../Tappable";
-import {
-  dColor,
-  font,
-  icon,
-  marketplaceUi,
-  textStyle,
-  type,
-} from "../../theme/tokens";
-import { CONDITIONS, MAX_CATEGORIES, type BrowseFilters } from "../../api/browse";
+import { CONDITIONS, MAX_CATEGORIES, useBrowse, type BrowseFilters } from "../../api/browse";
 import { BRACKET_COUNT, bracketOf, bracketRange, type Bracket } from "../../lib/brackets";
-import { Button } from "../ui/Button";
+import { rd, rf } from "../../theme/redesign";
 
 /**
  * Category, condition and value bracket, in a sheet.
@@ -58,16 +50,13 @@ export function FilterSheet({
   onApply: (next: BrowseFilters) => void;
   onClose: () => void;
 }) {
+  const insets = useSafeAreaInsets();
   const [categories, setCategories] = useState<string[]>([]);
   const [condition, setCondition] = useState<string | null>(null);
-  /** Lowest and highest bracket, or null for "no bound on that side". */
   const [minBracket, setMinBracket] = useState<Bracket | null>(null);
   const [maxBracket, setMaxBracket] = useState<Bracket | null>(null);
   const [showAllCategories, setShowAllCategories] = useState(false);
 
-  // Reseed on each open. Without the `visible` dependency the draft would keep
-  // whatever the last session left in it, so reopening after a Cancel would
-  // show the discarded edits as though they had been applied.
   useEffect(() => {
     if (!visible) return;
     setShowAllCategories(false);
@@ -77,26 +66,41 @@ export function FilterSheet({
     setMaxBracket(filters.maxLeaves != null ? bracketOf(filters.maxLeaves) : null);
   }, [visible, filters]);
 
-  const apply = () => {
-    onApply({
-      // `q` is owned by the search field, not by this sheet. Carrying it
-      // through unchanged is what stops Apply from clearing the search box.
+  const draft = useMemo<BrowseFilters>(
+    () => ({
       q: filters.q,
-      // Same for the Organizations pill and the shop-type chips under it:
-      // they live on the rail, and Apply used to switch the pill off.
       orgsOnly: filters.orgsOnly,
       businessCategories: filters.businessCategories,
-      // And perishable, which has no control here at all: it only arrives
-      // from the search helper, and Apply must not quietly drop it.
       perishable: filters.perishable,
-      categories,
+      sort: filters.sort,
+      categories: categories.length > 0 ? categories : undefined,
       condition,
-      // The bracket's own bounds, so the server's inclusive range covers
-      // exactly the brackets chosen. The open top has no ceiling to send.
       minLeaves: minBracket !== null ? bracketRange(minBracket).min : null,
       maxLeaves: maxBracket !== null ? bracketRange(maxBracket).max : null,
-    });
-  };
+    }),
+    [filters, categories, condition, minBracket, maxBracket],
+  );
+
+  /*
+   * "Show 86 results" (board 2c). /browse has no total, so the count is the
+   * first page plus "+" while more exist -- the grid's own rule. Debounced so
+   * a run of taps costs one request, not one per tap; with the sheet closed
+   * the draft equals the live filters and the request is the grid's own.
+   */
+  const [counted, setCounted] = useState<BrowseFilters>(draft);
+  useEffect(() => {
+    const t = setTimeout(() => setCounted(draft), 400);
+    return () => clearTimeout(t);
+  }, [draft]);
+  const preview = useBrowse(visible ? counted : filters);
+  const settled = counted === draft && !preview.isPending;
+  const showLabel = settled
+    ? preview.items.length === 0
+      ? "No results, show anyway"
+      : `Show ${preview.items.length}${preview.hasNextPage ? "+" : ""} ${preview.items.length === 1 && !preview.hasNextPage ? "result" : "results"}`
+    : "Show results";
+
+  const apply = () => onApply(draft);
 
   const clearAll = () => {
     setCategories([]);
@@ -105,9 +109,6 @@ export function FilterSheet({
     setMaxBracket(null);
   };
 
-  // Tapping the selected chip clears that side. A lowest above the current
-  // highest drags the highest up to it, and the reverse, so the pair can
-  // never invert — which is the 400 the server would otherwise answer.
   const pickMin = (b: Bracket) => {
     if (minBracket === b) return setMinBracket(null);
     setMinBracket(b);
@@ -128,185 +129,108 @@ export function FilterSheet({
           : [...prev, c],
     );
 
+  const shownFacets = showAllCategories ? facets : facets.slice(0, INITIAL_CATEGORIES);
+  const rangeHint =
+    minBracket !== null || maxBracket !== null
+      ? `Brackets ${minBracket ?? 1} to ${maxBracket ?? BRACKET_COUNT} · up to one above your best item is still offerable.`
+      : "Up to one above your best item is still offerable.";
+
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-      // Android's hardware back button reaches onRequestClose; without it the
-      // sheet would trap the user until they found Cancel.
-      statusBarTranslucent
-    >
-      {/* The scrim is a plain Pressable: it has no held state to draw, so
-          Tappable would be ceremony. Tapping it is the same as Cancel. */}
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close filters" />
 
-      <View style={s.sheet}>
+      <View style={[s.sheet, { paddingBottom: 18 + insets.bottom }]} accessibilityViewIsModal>
         <View style={s.handle} />
 
         <View style={s.header}>
           <Text style={s.title}>Filters</Text>
-          <Tappable
-            onPress={clearAll}
-            accessibilityRole="button"
-            style={s.clearAll}
-            pressedStyle={s.clearAllPressed}
-          >
-            <Text style={s.clearAllLabel}>Clear all</Text>
+          <Tappable onPress={clearAll} accessibilityRole="button" hitSlop={8} pressedStyle={s.pressed}>
+            <Text style={s.clearAll}>Clear all</Text>
           </Tappable>
         </View>
 
-        <ScrollView style={s.body} contentContainerStyle={s.bodyContent}>
-          {/* ── category ── */}
+        <ScrollView style={s.body} contentContainerStyle={s.bodyContent} showsVerticalScrollIndicator={false}>
           <View style={s.group}>
-            <Text style={[textStyle(type.sheetLabel), s.label]}>
-              Category
-              <Text style={[textStyle(type.gridMeta), { color: dColor.mutedText }]}>
-                {`   up to ${MAX_CATEGORIES}`}
-              </Text>
-            </Text>
-
-            <View style={s.options}>
-              {(showAllCategories ? facets : facets.slice(0, marketplaceUi.size.initialCategories)).map((f) => {
+            <Text style={s.label}>Category</Text>
+            <View style={s.wrap}>
+              {shownFacets.map((f) => {
                 const on = categories.includes(f.category);
-                const blockedChip = !on && categories.length >= MAX_CATEGORIES;
+                const blocked = !on && categories.length >= MAX_CATEGORIES;
                 return (
-                  <Option
+                  <Tappable
                     key={f.category}
-                    label={f.label}
-                    selected={on}
-                    disabled={blockedChip}
-                    showCheck
                     onPress={() => toggleCategory(f.category)}
-                  />
+                    disabled={blocked}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on, disabled: blocked }}
+                    accessibilityLabel={`${f.label}, ${f.count}`}
+                    style={[s.chip, on ? s.on : s.off, blocked && { opacity: 0.45 }]}
+                    pressedStyle={s.pressed}
+                  >
+                    <Text style={[s.chipText, on && s.onText]}>{`${f.label} ${f.count}`}</Text>
+                  </Tappable>
                 );
               })}
             </View>
-            {facets.length > marketplaceUi.size.initialCategories ? (
+            {facets.length > INITIAL_CATEGORIES ? (
               <Tappable
-                onPress={() => setShowAllCategories((previous) => !previous)}
+                onPress={() => setShowAllCategories((v) => !v)}
                 accessibilityRole="button"
-                accessibilityLabel={
-                  showAllCategories ? "Show fewer categories" : `Show all ${facets.length} categories`
-                }
-                style={s.showAll}
+                style={{ alignSelf: "flex-start" }}
+                pressedStyle={s.pressed}
               >
-                <Text style={s.showAllLabel}>
-                  {showAllCategories ? "Show fewer" : `Show all ${facets.length}`}
-                </Text>
+                <Text style={s.link}>{showAllCategories ? "Show fewer" : `Show all ${facets.length}`}</Text>
               </Tappable>
             ) : null}
           </View>
 
-          {/* ── condition ── */}
           <View style={s.group}>
-            <Text style={[textStyle(type.sheetLabel), s.label]}>Condition</Text>
-            <View style={s.conditionSegments}>
-              {CONDITIONS.map((c) => (
-                <Tappable
-                  key={c.value}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: condition === c.value }}
-                  accessibilityLabel={c.label}
-                  style={[s.conditionSegment, condition === c.value && s.conditionSegmentOn]}
-                  // Tapping the selected one clears it. The server takes a
-                  // single condition, so there is no "all" value to send —
-                  // absence IS all, and that is what null means here.
-                  onPress={() => setCondition((prev) => (prev === c.value ? null : c.value))}
-                >
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    style={[s.conditionLabel, condition === c.value && s.conditionLabelOn]}
+            <Text style={s.label}>Condition</Text>
+            <View style={s.row}>
+              {CONDITIONS.map((c) => {
+                const on = condition === c.value;
+                return (
+                  <Tappable
+                    key={c.value}
+                    onPress={() => setCondition((prev) => (prev === c.value ? null : c.value))}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    style={[s.cell, on ? s.on : s.off]}
+                    pressedStyle={s.pressed}
                   >
-                    {c.label}
-                  </Text>
-                </Tappable>
-              ))}
+                    <Text style={[s.cellText, on && s.onText]} numberOfLines={1} adjustsFontSizeToFit>
+                      {c.label}
+                    </Text>
+                  </Tappable>
+                );
+              })}
             </View>
           </View>
 
-          {/* ── value bracket ── */}
           <View style={s.group}>
-            <Text style={[textStyle(type.sheetLabel), s.label]}>
-              Lowest bracket
-              <Text style={[textStyle(type.gridMeta), { color: dColor.mutedText }]}>
-                {"   1 is the smallest"}
-              </Text>
+            <Text style={s.label}>
+              Lowest bracket <Text style={s.labelNote}>1 is the smallest</Text>
             </Text>
-            <BracketRail
-              prefix="min"
-              selected={minBracket}
-              onPick={pickMin}
-            />
+            <BracketGrid prefix="Lowest" selected={minBracket} onPick={pickMin} />
           </View>
 
           <View style={s.group}>
-            <Text style={[textStyle(type.sheetLabel), s.label]}>Highest bracket</Text>
-            <BracketRail
-              prefix="max"
-              selected={maxBracket}
-              onPick={pickMax}
-            />
-
-            {/*
-              Said plainly because the server's behaviour is not guessable: a
-              range EXCLUDES listings with no value at all, rather than treating
-              them as bracket 1. An unpriced item is not an item worth nothing.
-            */}
-            <Text style={[textStyle(type.gridMeta), s.note]}>
-              Listings with no value set are hidden while a bracket range is on.
-            </Text>
+            <Text style={s.label}>Highest bracket</Text>
+            <BracketGrid prefix="Highest" selected={maxBracket} onPick={pickMax} />
+            <Text style={s.hint}>{rangeHint}</Text>
           </View>
         </ScrollView>
 
-        <View style={s.actions}>
-          <Button label="Show results" onPress={apply} style={s.primary} />
-        </View>
+        <Tappable onPress={apply} accessibilityRole="button" style={s.primary} pressedStyle={s.pressed}>
+          <Text style={s.primaryText}>{showLabel}</Text>
+        </Tappable>
       </View>
     </Modal>
   );
 }
 
-function Option({
-  label,
-  selected,
-  disabled = false,
-  showCheck = false,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  disabled?: boolean;
-  showCheck?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Tappable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
-      style={[s.option, selected && s.optionOn, disabled && s.optionBlocked]}
-      pressedStyle={s.optionPressed}
-    >
-      {showCheck && selected ? (
-        <CheckIcon size={icon.check.size} stroke={icon.check.stroke} color={dColor.primaryText} />
-      ) : null}
-      <Text
-        style={[
-          textStyle(type.chip),
-          { color: selected ? dColor.primaryText : disabled ? dColor.mutedText : dColor.text },
-        ]}
-      >
-        {label}
-      </Text>
-    </Tappable>
-  );
-}
-
-function BracketRail({
+/** Board 2c's ten equal squares, one row, the chosen one dark. */
+function BracketGrid({
   prefix,
   selected,
   onPick,
@@ -316,149 +240,66 @@ function BracketRail({
   onPick: (bracket: Bracket) => void;
 }) {
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      contentContainerStyle={s.bracketRail}
-      accessibilityLabel={`${prefix === "min" ? "Lowest" : "Highest"} value brackets`}
-    >
-      {BRACKETS.map((bracket) => (
-        <Tappable
-          key={`${prefix}-${bracket}`}
-          onPress={() => onPick(bracket)}
-          accessibilityRole="button"
-          accessibilityState={{ selected: selected === bracket }}
-          accessibilityLabel={`Bracket ${bracket}`}
-          style={[s.bracket, selected === bracket && s.bracketOn]}
-          pressedStyle={s.optionPressed}
-        >
-          <Text style={[s.bracketLabel, selected === bracket && s.bracketLabelOn]}>
-            {bracket}
-          </Text>
-        </Tappable>
-      ))}
-    </ScrollView>
+    <View style={s.brackets} accessibilityLabel={`${prefix} bracket`}>
+      {BRACKETS.map((b) => {
+        const on = selected === b;
+        return (
+          <Tappable
+            key={b}
+            onPress={() => onPick(b)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={`${prefix} bracket ${b}`}
+            style={[s.bracket, on ? s.on : s.off]}
+            pressedStyle={s.pressed}
+          >
+            <Text style={[s.bracketText, on && s.onText]}>{b}</Text>
+          </Tappable>
+        );
+      })}
+    </View>
   );
 }
 
-/** 1..BRACKET_COUNT, once. */
+/** Categories shown before "Show all N". Board 2c shows five. */
+const INITIAL_CATEGORIES = 5;
 const BRACKETS: readonly Bracket[] = Array.from({ length: BRACKET_COUNT }, (_, i) => i + 1);
 
 const s = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: dColor.captionFill },
+  scrim: { flex: 1, backgroundColor: rd.sheetScrim },
   sheet: {
-    backgroundColor: dColor.surface,
-    borderTopLeftRadius: marketplaceUi.radius.sheet,
-    borderTopRightRadius: marketplaceUi.radius.sheet,
-    paddingTop: marketplaceUi.space.sheetTop,
-    maxHeight: "85%",
+    backgroundColor: rd.white,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    paddingTop: 8,
+    paddingHorizontal: 16,
+    gap: 16,
+    maxHeight: "88%",
   },
-  handle: {
-    alignSelf: "center",
-    width: marketplaceUi.size.sheetHandleWidth,
-    height: marketplaceUi.size.sheetHandleHeight,
-    borderRadius: marketplaceUi.size.sheetHandleHeight / 2,
-    backgroundColor: dColor.border,
-  },
-  header: {
-    marginTop: marketplaceUi.space.sheetTop,
-    paddingHorizontal: marketplaceUi.space.sheetX,
-    minHeight: 28,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  title: {
-    fontFamily: font.figtreeBold,
-    fontSize: marketplaceUi.type.sheetTitle,
-    lineHeight: 26,
-    color: dColor.text,
-  },
-  clearAll: { minHeight: 36, justifyContent: "center", paddingHorizontal: 4 },
-  clearAllPressed: { opacity: 0.7 },
-  clearAllLabel: {
-    fontFamily: font.figtreeMedium,
-    fontSize: 14,
-    color: dColor.primary,
-  },
-
-  body: { flexShrink: 1, marginTop: marketplaceUi.space.titleToBody },
-  bodyContent: { paddingHorizontal: marketplaceUi.space.sheetX, paddingBottom: marketplaceUi.space.groupGap },
-
-  group: { marginBottom: marketplaceUi.space.groupGap },
-  label: { color: dColor.text },
-  options: {
-    marginTop: marketplaceUi.space.labelToOptions,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: marketplaceUi.space.optionGap,
-  },
-  option: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    minHeight: marketplaceUi.size.chipHeight,
-    paddingHorizontal: marketplaceUi.space.chipX,
-    borderRadius: marketplaceUi.radius.chip,
-    borderWidth: 1,
-    borderColor: dColor.border,
-    backgroundColor: dColor.surface,
-  },
-  optionOn: { backgroundColor: dColor.primary, borderColor: dColor.primary },
-  optionBlocked: { opacity: 0.5 },
-  optionPressed: { opacity: 0.75 },
-
-  showAll: { alignSelf: "flex-start", marginTop: marketplaceUi.space.labelToOptions, minHeight: 32, justifyContent: "center" },
-  showAllLabel: { fontFamily: font.figtreeMedium, color: dColor.primary, fontSize: 14 },
-  conditionSegments: {
-    marginTop: marketplaceUi.space.labelToOptions,
-    minHeight: marketplaceUi.size.conditionHeight,
-    flexDirection: "row",
-    borderRadius: marketplaceUi.radius.control,
-    borderWidth: 1,
-    borderColor: dColor.border,
-    overflow: "hidden",
-  },
-  conditionSegment: {
-    flex: 1,
-    minWidth: 0,
-    height: marketplaceUi.size.conditionHeight,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 2,
-  },
-  conditionSegmentOn: { backgroundColor: dColor.primary },
-  conditionLabel: {
-    fontFamily: font.figtreeMedium,
-    fontSize: marketplaceUi.type.conditionLabel,
-    color: dColor.mutedText,
-  },
-  conditionLabelOn: { color: dColor.primaryText },
-  bracketRail: {
-    marginTop: marketplaceUi.space.labelToOptions,
-    gap: marketplaceUi.space.bracketGap,
-  },
-  bracket: {
-    width: marketplaceUi.size.bracketSize,
-    height: marketplaceUi.size.bracketSize,
-    borderRadius: marketplaceUi.radius.bracket,
-    borderWidth: 1,
-    borderColor: dColor.border,
-    backgroundColor: dColor.surface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  bracketOn: { backgroundColor: dColor.primary, borderColor: dColor.primary },
-  bracketLabel: { fontFamily: font.figtreeMedium, fontSize: 13, color: dColor.text },
-  bracketLabelOn: { color: dColor.primaryText },
-  note: { marginTop: 8, color: dColor.mutedText },
-
-  actions: {
-    paddingHorizontal: marketplaceUi.space.sheetX,
-    paddingTop: marketplaceUi.space.footerTop,
-    paddingBottom: marketplaceUi.space.footerBottom,
-    borderTopWidth: 1,
-    borderTopColor: dColor.border,
-  },
-  primary: { height: marketplaceUi.size.sheetFooterButton, minHeight: marketplaceUi.size.sheetFooterButton },
+  handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: rd.chipLine },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  title: { fontFamily: rf.bold, fontSize: 19, color: rd.ink },
+  clearAll: { fontFamily: rf.semi, fontSize: 14, color: rd.green },
+  pressed: { opacity: 0.7 },
+  body: { flexGrow: 0 },
+  bodyContent: { gap: 16 },
+  group: { gap: 8 },
+  label: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  labelNote: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  wrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 1 },
+  chipText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
+  on: { backgroundColor: rd.ink, borderColor: rd.ink },
+  off: { backgroundColor: rd.white, borderColor: rd.chipLine },
+  onText: { color: rd.white },
+  link: { fontFamily: rf.semi, fontSize: 13.5, color: rd.green },
+  row: { flexDirection: "row", gap: 6 },
+  cell: { flex: 1, borderRadius: 10, borderWidth: 1, paddingVertical: 8, alignItems: "center" },
+  cellText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink },
+  brackets: { flexDirection: "row", gap: 4 },
+  bracket: { flex: 1, height: 34, borderRadius: 8, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  bracketText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
+  hint: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  primary: { backgroundColor: rd.green, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
+  primaryText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
 });

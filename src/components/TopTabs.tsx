@@ -17,7 +17,7 @@ import type { TabBarProps } from "./TabBar";
  *
  *   Home    → `index`        the feed: composer, stories, posts
  *   People  → `people`       follow requests and who you follow
- *   Market  → `home`         the browse screen (categories, picked for you)
+ *   Market  → `marketplace`  board 2: search listings, chips, the grid (phase 2)
  *   Trades  → `trades`       with the "needs you today" count
  *   Alerts  → /notifications a pushed screen, not a tab; carries the unread count
  *   Menu    → `profile`
@@ -34,7 +34,7 @@ type Tab = { key: string; label: string; Glyph: Glyph; route?: string; push?: st
 const TABS: Tab[] = [
   { key: "home", label: "Home", Glyph: HomeIcon, route: "index" },
   { key: "people", label: "People", Glyph: CommunityIcon, route: "people" },
-  { key: "market", label: "Market", Glyph: StoreIcon, route: "home" },
+  { key: "market", label: "Market", Glyph: StoreIcon, route: "marketplace" },
   { key: "trades", label: "Trades", Glyph: SwapIcon, route: "trades" },
   { key: "alerts", label: "Alerts", Glyph: BellIcon, push: "/notifications" },
   { key: "menu", label: "Menu", Glyph: MoreIcon, route: "profile" },
@@ -52,7 +52,7 @@ export function TopChrome({ state, navigation }: TabBarProps) {
 
   return (
     <View style={s.wrap}>
-      <AppHeader showQuests={current === "index" || current === "home"} topTabs />
+      <AppHeader showQuests={current === "index" || current === "marketplace"} topTabs />
       <View ref={tourTarget("tabRow")} collapsable={false} style={s.row} accessibilityRole="tablist">
         {TABS.map((tab) => {
           const route = tab.route ? state.routes.find((r) => r.name === tab.route) : undefined;

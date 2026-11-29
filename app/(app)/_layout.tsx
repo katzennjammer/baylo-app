@@ -139,8 +139,9 @@ export default function AppLayout() {
 
             HOME DRAWS ITS OWN PINNED HEADER. Its safe-area inset and status-bar
             style belong to the Home screen; other tabs keep AppHeader unchanged. */}
-      {/* The browse screen keeps its route name and is the Market tab now. */}
-      <Tabs.Screen name="home" options={{ title: "Market" }} />
+      {/* The old browse screen. Off the tab row since phase 2 (Market is
+          `marketplace`), kept navigable so no old link breaks. */}
+      <Tabs.Screen name="home" options={{ href: null, title: "Browse" }} />
       <Tabs.Screen name="index" options={{ title: "Home" }} />
       <Tabs.Screen name="people" options={{ title: "People" }} />
       <Tabs.Screen name="post" options={{ title: "Post" }} />
@@ -172,10 +173,8 @@ export default function AppLayout() {
           query-param form is fully documented — useLocalSearchParams() returns
           URL parameters including the query string — so it is the version that
           cannot break on a patch release. */}
-      <Tabs.Screen
-        name="marketplace"
-        options={{ href: null, title: "Marketplace" }}
-      />
+      {/* The Market tab since redesign phase 2 (board 2). */}
+      <Tabs.Screen name="marketplace" options={{ title: "Market" }} />
       {/* Quests is off the bar (five slots, Post centred) and reached from the
           header icon on Home, Community and Marketplace — see `questsHeader`.
           Refetches on focus; see the note in quests.tsx. */}
