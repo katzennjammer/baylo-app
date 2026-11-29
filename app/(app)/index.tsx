@@ -13,6 +13,7 @@ import { FeedError } from "../../src/components/home/FeedError";
 import { FeedSkeleton } from "../../src/components/home/FeedSkeleton";
 import { ListingMenu } from "../../src/components/home/ListingMenu";
 import { StoriesRow } from "../../src/components/home/StoriesRow";
+import { SearchHelper } from "../../src/components/search-helper/SearchHelper";
 import { Composer } from "../../src/components/home/Composer";
 import { useTutorialAutoStart } from "../../src/tutorial/store";
 import { VerifyEmailBar } from "../../src/components/home/VerifyEmailBar";
@@ -365,6 +366,9 @@ export default function HomeScreen() {
       />
 
       <CommentsSheet item={commentsItem} onClose={() => setCommentsId(null)} />
+
+      {/* The floating "Need help?" helper (board 1k), over the feed. */}
+      <SearchHelper />
     </>
   );
 }
