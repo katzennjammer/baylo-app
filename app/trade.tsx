@@ -53,7 +53,7 @@ import { openPremium, premiumGateReason } from "../src/lib/premium";
 import { useTradeLiveness } from "../src/lib/trade-liveness";
 import { color, icon, size, space, textStyle, type } from "../src/theme/tokens";
 import { FailurePopup } from "../src/components/FailurePopup";
-import { distanceKm, formatDistanceKm } from "../src/lib/hub-distance";
+import { distanceKm, formatDistanceKm, useNearHub } from "../src/lib/hub-distance";
 import { ensureLocation } from "../src/lib/location-ask";
 import { showDialog } from "../src/components/dialog";
 import { MascotEmptyState } from "../src/components/MascotEmptyState";
@@ -94,6 +94,9 @@ import { MascotEmptyState } from "../src/components/MascotEmptyState";
  * An ACCEPTED trade without an agreed hub otherwise shows the hub step, and
  * opening it issues nothing.
  */
+/** Trades already asked "Are you at the hub?" automatically, this app session. */
+const askedNearHub = new Set<string>();
+
 export default function TradeScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{
@@ -182,6 +185,31 @@ export default function TradeScreen() {
   }, [missing, refreshing, active, history, tradeId]);
   // An offer this screen decided stays on screen with its outcome.
   const offer = liveOffer ?? (offerFlow.decided || refreshing ? heldOffer : null);
+
+  /*
+   * ASKED NEAR THE HUB (29 Nov 2026). On an agreed meetup you haven't checked
+   * in to yet, the screen watches the phone's position (only if location is
+   * already allowed) and asks "Are you at <hub> now?" by itself once you are
+   * within 1 km. Asked once per trade per app session, so "Not yet" doesn't
+   * nag; the Show code button still asks the same thing anywhere.
+   */
+  const autoAskHub =
+    trade &&
+    trade.status === "ACCEPTED" &&
+    meetupState(trade) === "agreed" &&
+    trade.meetup &&
+    !trade.arrival?.me &&
+    !forceHandoff
+      ? trade.meetup.hub
+      : null;
+  const nearKm = useNearHub(autoAskHub, !!autoAskHub && !!trade && !askedNearHub.has(trade.id));
+  const askAtHubRef = useRef<((hub: SafeZoneHub, km: number | null) => void) | null>(null);
+  const autoAskTradeId = autoAskHub ? (trade?.id ?? null) : null;
+  useEffect(() => {
+    if (nearKm === null || !autoAskHub || !autoAskTradeId || askedNearHub.has(autoAskTradeId)) return;
+    askedNearHub.add(autoAskTradeId);
+    askAtHubRef.current?.(autoAskHub, nearKm);
+  }, [nearKm, autoAskHub, autoAskTradeId]);
 
   const apiError = active.error instanceof ApiError ? active.error : null;
   if (apiError?.code === "UNAUTHENTICATED") return <Splash waitingOn="Signing you back in" />;
@@ -294,7 +322,11 @@ export default function TradeScreen() {
     const here = await ensureLocation("Baylo checks you're at the hub before showing the codes, so they aren't used up on the way.").finally(() =>
       setLocating(false),
     );
-    const km = here ? distanceKm(here.latitude, here.longitude, hub) : null;
+    askAtHub(hub, here ? distanceKm(here.latitude, here.longitude, hub) : null);
+  };
+
+  /** The one "Are you at <hub>?" question: from Show code, and on its own within 1 km. */
+  const askAtHub = (hub: SafeZoneHub, km: number | null) => {
     const far = km !== null && km > 0.3 ? ` Your phone puts you about ${formatDistanceKm(km)} away.` : "";
     showDialog(
       `Are you at ${hub.name} now?`,
@@ -306,6 +338,7 @@ export default function TradeScreen() {
       { pose: "box" },
     );
   };
+  askAtHubRef.current = askAtHub;
 
   /**
    * "I'm here": tell the server, then show the codes only if the partner is
