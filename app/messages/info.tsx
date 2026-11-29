@@ -11,13 +11,14 @@ import { useChatSettings, useThread, useUpdateChatSettings } from "../../src/api
 import { usePublicProfile } from "../../src/api/profile";
 import { useActiveTrades, useTradeHistory } from "../../src/api/trades";
 import { showDialog } from "../../src/components/dialog";
-import { ChevronLeftIcon, ChevronRightIcon } from "../../src/components/icons";
+import { SwapIcon } from "../../src/components/icons";
+import { RdBack } from "../../src/components/market/glyphs";
+import { rd, rf } from "../../src/theme/redesign";
 import { ReportSheet } from "../../src/components/ReportSheet";
 import { Tappable } from "../../src/components/Tappable";
 import { offerHref, tradeHref } from "../../src/components/trades/present";
 import { getActingOrgId } from "../../src/api/org-context";
 import { sizedImage } from "../../src/media/image-url";
-import { color, font } from "../../src/theme/tokens";
 import { StarText } from "../../src/components/StarText";
 import { PremiumName } from "../../src/components/PremiumName";
 
@@ -55,7 +56,7 @@ export default function ChatInfoScreen() {
 
   // Every trade and offer with this person, newest first: live ones first.
   const trades = useMemo(() => {
-    const rows: { id: string; title: string; sub: string; image: string | null; href: string; done: boolean; at: number }[] = [];
+    const rows: { id: string; title: string; sub: string; image: string | null; giveImage: string | null; href: string; done: boolean; at: number; steps: number; ended: boolean }[] = [];
     const add = (data: typeof active.data, done: boolean) => {
       for (const t of data?.trades ?? []) {
         if (t.counterparty.id !== partner) continue;
@@ -63,9 +64,13 @@ export default function ChatInfoScreen() {
         const get = t.direction === "sent" ? t.requestedItem : t.offeredItem;
         rows.push({
           id: `t-${t.id}`,
-          title: `${give?.title ?? "Your item"} for ${get?.title ?? "their item"}`,
-          sub: tradeStatus(t.status, first),
-          image: get?.image ?? give?.image ?? null,
+          title: `${short(give?.title ?? "Your item")} for ${short(get?.title ?? "their item")}`,
+          sub: t.status === "COMPLETED" ? `Completed · ${shortDay(t.updatedAt ?? t.createdAt)}` : tradeStatus(t.status, first),
+          image: get?.image ?? null,
+          giveImage: give?.image ?? null,
+          // Offer, Accepted, Meetup set, Swapped: how many are done.
+          steps: t.status === "COMPLETED" ? 4 : t.status === "PENDING" ? 0 : t.meetup?.agreedAt ? 3 : 2,
+          ended: t.status === "CANCELLED" || t.status === "REJECTED",
           href: tradeHref(t.id),
           done,
           at: Date.parse(t.updatedAt ?? t.createdAt),
@@ -76,9 +81,12 @@ export default function ChatInfoScreen() {
         const mine = o.direction === "sent";
         rows.push({
           id: `o-${o.id}`,
-          title: `${mine ? o.offeredItems[0]?.title ?? "Your item" : o.offeredItems[0]?.title ?? "Their item"} for ${o.post.title}`,
-          sub: o.status === "PENDING" ? (mine ? `Your offer · waiting for ${first}` : `Offer from ${first} · your call`) : `${capital(o.status)} · ${shortDay(o.createdAt)}`,
-          image: o.post.image ?? null,
+          title: `${short(o.offeredItems[0]?.title ?? (mine ? "Your item" : "Their item"))} for ${short(o.post.title)}`,
+          sub: o.status === "PENDING" ? (mine ? `Offer waiting on ${first}` : "Offer waiting on you") : `${capital(o.status)} · ${shortDay(o.createdAt)}`,
+          image: mine ? o.post.image ?? null : o.offeredItems[0]?.image ?? null,
+          giveImage: mine ? o.offeredItems[0]?.image ?? null : o.post.image ?? null,
+          steps: 0,
+          ended: o.status !== "PENDING" && o.status !== "ACCEPTED",
           href: offerHref(o.id),
           done: o.status !== "PENDING",
           at: Date.parse(o.createdAt),
@@ -150,32 +158,34 @@ export default function ChatInfoScreen() {
 
   return (
     <View style={[s.screen, { paddingTop: insets.top }]}>
+      {/* Board C2's header: the same one as the chat. */}
       <View style={s.top}>
-        <Tappable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Go back" style={s.back}>
-          <ChevronLeftIcon size={24} stroke={2} color={color.ink} />
+        <Tappable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={s.back}>
+          <RdBack size={22} color={rd.ink} />
         </Tappable>
-      </View>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-        {/* Who: photo, name, the trust facts. */}
-        <View style={s.who}>
+        <Tappable
+          onPress={() => router.push({ pathname: "/view-profile", params: { id: partner ?? "" } })}
+          accessibilityRole="button"
+          accessibilityLabel={`View ${name}'s profile`}
+          style={s.who}
+        >
           {avatar ? (
             <Image source={{ uri: sizedImage(avatar, "thumb") }} contentFit="cover" style={s.avatar} />
           ) : (
             <View style={[s.avatar, s.avatarFallback]}>
-              <Text style={s.initials}>{initials(name)}</Text>
+              <Text style={s.initials}>{initials(name).charAt(0)}</Text>
             </View>
           )}
-          <PremiumName premium={p?.user.premium === true} rowStyle={{ marginTop: 8 }} style={p?.user.premium ? [s.name, { marginTop: 0 }] : s.name}>{name}</PremiumName>
-          {facts ? <StarText style={s.facts} numberOfLines={1}>{facts}</StarText> : null}
-        </View>
-
-        {/* Three round shortcuts, Messenger-style. No group chats on Baylo. */}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <PremiumName premium={p?.user.premium === true} style={s.name}>{name}</PremiumName>
+            {facts ? <StarText style={s.facts} numberOfLines={1}>{facts}</StarText> : null}
+          </View>
+        </Tappable>
+      </View>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
         <View style={s.shortcuts}>
-          <Shortcut label="Profile" onPress={() => router.push({ pathname: "/user", params: { id: partner ?? "" } })}>
-            <Ionicons name="person-outline" size={20} color={color.ink} />
-          </Shortcut>
-          <Shortcut label="Search" onPress={() => backToChat({ search: "1" })}>
-            <Ionicons name="search" size={20} color={color.ink} />
+          <Shortcut label="Profile" onPress={() => router.push({ pathname: "/view-profile", params: { id: partner ?? "" } })}>
+            <Ionicons name="person-outline" size={20} color={rd.ink} />
           </Shortcut>
           <Shortcut
             label={muted ? "Muted" : "Mute"}
@@ -184,76 +194,88 @@ export default function ChatInfoScreen() {
               update.mutate({ muted: !muted }, { onError: (e) => showDialog("Could not change that", e instanceof ApiError || e instanceof Error ? e.message : "Try again.") })
             }
           >
-            <Ionicons name={muted ? "notifications-off" : "notifications-outline"} size={20} color={muted ? "#FFFFFF" : color.ink} />
+            <Ionicons name={muted ? "notifications-off" : "notifications-outline"} size={20} color={muted ? rd.white : rd.ink} />
+          </Shortcut>
+          <Shortcut label="Search" onPress={() => backToChat({ search: "1" })}>
+            <Ionicons name="search" size={20} color={rd.ink} />
           </Shortcut>
         </View>
 
-        <View style={s.body}>
-          {/* What Baylo adds over a plain chat: the trades with this person. */}
-          {trades.length > 0 ? (
-            <View style={{ gap: 6 }}>
-              <Text style={s.section}>Trades with {first}</Text>
-              <View style={s.card}>
-                {trades.map((t, i) => (
-                  <Tappable key={t.id} onPress={() => router.push(t.href as never)} accessibilityRole="button" style={[s.tradeRow, i > 0 && s.rowLine]}>
-                    <View style={[s.tradeThumb, t.done && { opacity: 0.55 }]}>
+        {/* What Baylo adds over a plain chat: the trades with this person. */}
+        {trades.length > 0 ? (
+          <>
+            <Text style={s.section}>Trades with {first}</Text>
+            <View style={s.card}>
+              {trades.map((t, i) => (
+                <Tappable
+                  key={t.id}
+                  onPress={() => router.push(t.href as never)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t.title}. ${t.sub}`}
+                  style={[s.deal, { backgroundColor: t.done ? rd.white : "#f7f9f5" }, i < trades.length - 1 && s.dealLine]}
+                  pressedStyle={{ opacity: 0.85 }}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                    <View style={s.thumb}>
+                      {t.giveImage ? <Image source={{ uri: sizedImage(t.giveImage, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+                    </View>
+                    <SwapIcon size={16} stroke={2} color={rd.muted} />
+                    <View style={s.thumb}>
                       {t.image ? <Image source={{ uri: sizedImage(t.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={[s.tradeTitle, t.done && { color: color.inkSecondary }]} numberOfLines={1}>{t.title}</Text>
-                      <Text style={[s.tradeSub, !t.done && { color: color.forest, fontWeight: "600" }]} numberOfLines={1}>{t.sub}</Text>
+                      <Text style={s.dealTitle} numberOfLines={1}>{t.title}</Text>
+                      <Text style={s.dealSub} numberOfLines={1}>{t.sub}</Text>
                     </View>
-                    <ChevronRightIcon size={16} stroke={2} color={color.inkMuted} />
-                  </Tappable>
-                ))}
-              </View>
+                  </View>
+                  {t.ended ? null : (
+                    <View style={{ flexDirection: "row", gap: 6 }}>
+                      {DEAL_STEPS.map((label, k) => {
+                        const on = k < t.steps;
+                        const now = k === t.steps;
+                        return (
+                          <View key={label} style={{ flex: 1, gap: 4 }}>
+                            <View style={[s.stepBar, { backgroundColor: on ? rd.green : now ? "#9fc796" : "#dfe4da" }]} />
+                            <Text style={[s.stepText, { color: on ? rd.ink : now ? rd.green : rd.muted }]} numberOfLines={1}>{label}</Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  )}
+                </Tappable>
+              ))}
             </View>
-          ) : null}
+          </>
+        ) : null}
 
-          {photos.length > 0 ? (
-            <View style={{ gap: 6 }}>
-              <View style={s.sectionRow}>
-                <Text style={s.section}>Photos</Text>
-                {photos.length > 4 ? (
-                  <Tappable onPress={() => setAllPhotos((v) => !v)} accessibilityRole="button">
-                    <Text style={s.seeAll}>{allPhotos ? "Show less" : "See all"}</Text>
-                  </Tappable>
-                ) : null}
-              </View>
-              <View style={s.photos} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
-                {tile > 0
-                  ? (allPhotos ? photos : photos.slice(0, 4)).map((url, i) => (
-                      <Image
-                        key={`${url}-${i}`}
-                        source={{ uri: sizedImage(url, "thumb") }}
-                        contentFit="cover"
-                        style={[s.photo, { width: tile, height: tile }]}
-                      />
-                    ))
-                  : null}
-              </View>
+        {photos.length > 0 ? (
+          <View style={{ gap: 6, paddingHorizontal: 16, marginTop: 14 }}>
+            <View style={s.sectionRow}>
+              <Text style={[s.section, { paddingHorizontal: 0 }]}>Photos</Text>
+              {photos.length > 4 ? (
+                <Tappable onPress={() => setAllPhotos((v) => !v)} accessibilityRole="button">
+                  <Text style={s.seeAll}>{allPhotos ? "Show less" : "See all"}</Text>
+                </Tappable>
+              ) : null}
             </View>
-          ) : null}
-
-          <View style={s.card}>
-            {!actingAsShop ? (
-              <Tappable onPress={() => setReportOpen(true)} accessibilityRole="button" style={s.actionRow}>
-                <Ionicons name="flag-outline" size={20} color={color.ink} />
-                <Text style={s.actionText}>Report {first}</Text>
-              </Tappable>
-            ) : null}
-            {!actingAsShop ? (
-              <Tappable onPress={confirmBlock} accessibilityRole="button" style={[s.actionRow, s.rowLine]}>
-                <Ionicons name="ban-outline" size={20} color={color.urgent} />
-                <Text style={[s.actionText, s.danger]}>Block {first}</Text>
-              </Tappable>
-            ) : null}
-            <Tappable onPress={confirmDelete} accessibilityRole="button" style={[s.actionRow, !actingAsShop && s.rowLine]}>
-              <Ionicons name="trash-outline" size={20} color={color.urgent} />
-              <Text style={[s.actionText, s.danger]}>Delete chat</Text>
-            </Tappable>
+            <View style={s.photos} onLayout={(e) => setGridWidth(e.nativeEvent.layout.width)}>
+              {tile > 0
+                ? (allPhotos ? photos : photos.slice(0, 4)).map((url, i) => (
+                    <Image key={`${url}-${i}`} source={{ uri: sizedImage(url, "thumb") }} contentFit="cover" style={[s.photo, { width: tile, height: tile }]} />
+                  ))
+                : null}
+            </View>
           </View>
-        </View>
+        ) : null}
+
+        <View style={s.band} />
+        {!actingAsShop ? (
+          <ActionRow icon="flag-outline" title={`Report ${first}`} sub="A moderator reviews every report" onPress={() => setReportOpen(true)} />
+        ) : null}
+        {!actingAsShop ? (
+          <ActionRow icon="ban-outline" title={`Block ${first}`} sub="You won't see each other's listings or messages" onPress={confirmBlock} />
+        ) : null}
+        <ActionRow icon="trash-outline" title="Delete this chat" sub="Only removes it for you" danger onPress={confirmDelete} />
       </ScrollView>
 
       {reportOpen && partner ? (
@@ -283,11 +305,40 @@ export default function ChatInfoScreen() {
   );
 }
 
+const DEAL_STEPS = ["Offer", "Accepted", "Meetup set", "Swapped"] as const;
+const short = (t: string) => t.split(/[,(]/)[0]!.trim();
+
 function Shortcut({ label, lit = false, onPress, children }: { label: string; lit?: boolean; onPress: () => void; children: React.ReactNode }) {
   return (
-    <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={s.shortcut}>
-      <View style={[s.shortcutCircle, lit && { backgroundColor: color.forest }]}>{children}</View>
-      <Text style={s.shortcutText}>{label}</Text>
+    <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[s.shortcut, lit && { backgroundColor: rd.green }]} pressedStyle={{ opacity: 0.85 }}>
+      {children}
+      <Text style={[s.shortcutText, lit && { color: rd.white }]}>{label}</Text>
+    </Tappable>
+  );
+}
+
+function ActionRow({
+  icon,
+  title,
+  sub,
+  danger = false,
+  onPress,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>["name"];
+  title: string;
+  sub: string;
+  danger?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Tappable onPress={onPress} accessibilityRole="button" style={s.actionRow} pressedStyle={{ backgroundColor: rd.lineSoft }}>
+      <View style={s.actionIcon}>
+        <Ionicons name={icon} size={19} color={danger ? rd.red : rd.ink} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[s.actionText, danger && { color: rd.red }]}>{title}</Text>
+        <Text style={s.actionSub}>{sub}</Text>
+      </View>
     </Tappable>
   );
 }
@@ -323,32 +374,34 @@ function initials(name: string): string {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.surface },
-  top: { paddingHorizontal: 8, height: 52, justifyContent: "center" },
-  back: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  who: { alignItems: "center", gap: 4, paddingHorizontal: 20, paddingBottom: 14 },
-  avatar: { width: 84, height: 84, borderRadius: 42 },
-  avatarFallback: { backgroundColor: "#D9E6F2", alignItems: "center", justifyContent: "center" },
-  initials: { fontFamily: font.displayBold, fontSize: 28, color: color.ink },
-  name: { marginTop: 8, fontFamily: font.displayBold, fontSize: 22, color: color.ink },
-  facts: { fontFamily: font.sans, fontSize: 13, color: color.inkSecondary },
-  shortcuts: { flexDirection: "row", justifyContent: "space-around", paddingHorizontal: 40, paddingBottom: 14 },
-  shortcut: { alignItems: "center", gap: 6, minWidth: 64 },
-  shortcutCircle: { width: 46, height: 46, borderRadius: 23, backgroundColor: color.control, alignItems: "center", justifyContent: "center" },
-  shortcutText: { fontFamily: font.sansSemi, fontSize: 12, color: color.ink },
-  body: { paddingHorizontal: 16, gap: 12 },
-  section: { marginHorizontal: 4, fontFamily: font.sansBold, fontSize: 13, color: color.inkSecondary },
-  sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginRight: 4 },
-  seeAll: { fontFamily: font.sansSemi, fontSize: 13, color: color.forest },
-  card: { borderRadius: 16, borderWidth: 1, borderColor: color.controlLine, backgroundColor: color.searchSurface, overflow: "hidden" },
-  rowLine: { borderTopWidth: 1, borderTopColor: color.divider },
-  tradeRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
-  tradeThumb: { width: 36, height: 36, borderRadius: 9, overflow: "hidden", backgroundColor: "#CBD5DE" },
-  tradeTitle: { fontFamily: font.sansSemi, fontSize: 14, color: color.ink },
-  tradeSub: { fontFamily: font.sans, fontSize: 12, color: color.inkSecondary },
+  screen: { flex: 1, backgroundColor: rd.white },
+  top: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, paddingLeft: 4, paddingRight: 10, borderBottomWidth: 1, borderBottomColor: rd.line },
+  back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  who: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
+  avatar: { width: 40, height: 40, borderRadius: 20 },
+  avatarFallback: { backgroundColor: rd.yellow, alignItems: "center", justifyContent: "center" },
+  initials: { fontFamily: rf.bold, fontSize: 16, color: rd.ink },
+  name: { fontFamily: rf.bold, fontSize: 16, color: rd.ink },
+  facts: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  shortcuts: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  shortcut: { flex: 1, alignItems: "center", gap: 5, backgroundColor: "#eef1ec", borderRadius: 12, paddingVertical: 10 },
+  shortcutText: { fontFamily: rf.bold, fontSize: 12.5, color: rd.ink },
+  section: { paddingHorizontal: 16, paddingVertical: 6, fontFamily: rf.bold, fontSize: 13, color: rd.muted },
+  sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  seeAll: { fontFamily: rf.semi, fontSize: 13, color: rd.green },
+  card: { marginHorizontal: 12, borderRadius: 14, borderWidth: 1, borderColor: rd.line, overflow: "hidden" },
+  deal: { paddingVertical: 10, paddingHorizontal: 12, gap: 10 },
+  dealLine: { borderBottomWidth: 1, borderBottomColor: rd.line },
+  thumb: { width: 46, height: 46, borderRadius: 8, overflow: "hidden", backgroundColor: rd.field },
+  dealTitle: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  dealSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  stepBar: { height: 4, borderRadius: 2 },
+  stepText: { fontFamily: rf.semi, fontSize: 11.5, textAlign: "center" },
   photos: { flexDirection: "row", flexWrap: "wrap", gap: 4 },
-  photo: { borderRadius: 10, backgroundColor: color.control },
-  actionRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 12 },
-  actionText: { flex: 1, fontFamily: font.sansMedium, fontSize: 15, color: color.ink },
-  danger: { color: color.urgent, fontFamily: font.sansSemi },
+  photo: { borderRadius: 10, backgroundColor: rd.field },
+  band: { height: 8, backgroundColor: rd.lineSoft, marginTop: 14 },
+  actionRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 11, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
+  actionIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: rd.lineSoft, alignItems: "center", justifyContent: "center" },
+  actionText: { fontFamily: rf.semi, fontSize: 15, color: rd.ink },
+  actionSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
 });
