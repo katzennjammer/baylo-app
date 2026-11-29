@@ -19,7 +19,6 @@ import { Splash } from "../src/components/Splash";
 import { Tappable } from "../src/components/Tappable";
 import {
   CheckIcon,
-  ChevronRightIcon,
   CloseIcon,
   MessageIcon,
   PencilIcon,
@@ -498,7 +497,7 @@ export default function TradeScreen() {
   } else if (trade!.status === "ACCEPTED") {
     panel = <HubStepPanel trade={trade!} />;
   } else {
-    panel = <DonePanel trade={trade!} />;
+    panel = <DonePanel trade={trade!} onOpenChat={openChat} />;
   }
 
   /* ── The ⋯ menu: what is still the viewer's to do, and nothing else. ── */
@@ -674,26 +673,11 @@ export default function TradeScreen() {
 
         <FailurePopup message={withdraw.failure} />
 
-        {/* A finished trade's way back to the person, as on the old summary. */}
-        {trade && !live && trade.status !== "PENDING" && !keyboardUp ? (
-          <Tappable
-            onPress={() => router.push(`/view-profile?id=${encodeURIComponent(counterparty.id)}`)}
-            accessibilityRole="button"
-            accessibilityLabel={copy.tradeScreen.viewProfile(partner)}
-            style={s.profileRow}
-            pressedStyle={{ backgroundColor: color.inset }}
-          >
-            <Text style={[textStyle(type.username), { color: color.ink, flex: 1 }]}>
-              {copy.tradeScreen.viewProfile(partner)}
-            </Text>
-            <ChevronRightIcon size={icon.chevron.size} stroke={icon.chevron.stroke} color={color.inkMuted} />
-          </Tappable>
-        ) : null}
 
       </ScrollView>
 
       {/* The chat is its own screen; this bar opens it. */}
-      {keyboardUp || atHubPanel || handoff ? null : (
+      {keyboardUp || atHubPanel || handoff || trade?.status === "COMPLETED" ? null : (
         <View style={s.composer}>
           <Tappable
             onPress={openChat}

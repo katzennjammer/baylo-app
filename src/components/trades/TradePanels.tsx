@@ -27,6 +27,10 @@ import { consent as consentCopy, replyBy } from "../offer/copy";
 import { color, radius, space, textStyle, type } from "../../theme/tokens";
 import { offerBorder } from "../../theme/offer-tokens";
 import { FailurePopup } from "../FailurePopup";
+import { Image } from "expo-image";
+import { MASCOT } from "../../media/mascots";
+import { Tappable } from "../Tappable";
+import { rd, rf } from "../../theme/redesign";
 
 /**
  * The trade screen's step panels (Round 2, 1 Oct 2026). Each one is the
@@ -404,83 +408,102 @@ export function WaitingPanel({
 
 /* ──────────────────────────── finished trades ───────────────────────── */
 
-/** `app/trade-summary.tsx`'s rows, for a trade that has ended. */
-export function DonePanel({ trade }: { trade: ActiveTrade }) {
+/** Board C4: a finished trade, with Chiggy, the rewards and what's next. */
+export function DonePanel({ trade, onOpenChat }: { trade: ActiveTrade; onOpenChat?: () => void }) {
   const router = useRouter();
   const partner = present.firstName(trade.counterparty.name);
   const when = new Date(trade.updatedAt);
   const matched = trade.codesMatchedAt ? Date.parse(trade.codesMatchedAt) : null;
 
-  const headline =
-    trade.status === "COMPLETED"
-      ? copy.tradeScreen.completedOn(shortDate(when), clockTime(matched ?? when.getTime()))
-      : trade.status === "REJECTED"
-        ? copy.tradeScreen.declinedBy(partner)
-        : copy.tradeScreen.calledOff;
+  if (trade.status !== "COMPLETED") {
+    const headline = trade.status === "REJECTED" ? copy.tradeScreen.declinedBy(partner) : copy.tradeScreen.calledOff;
+    return (
+      <View style={d.endedCard}>
+        <Image source={MASCOT.worry} contentFit="contain" style={{ width: 76, height: 76 }} accessible={false} />
+        <Text style={d.endedText}>{headline}</Text>
+      </View>
+    );
+  }
+
+  const got = present.tradeSides(trade).get.title.split(/[,(]/)[0]!.trim();
+  const rows: { label: string; value: string }[] = [];
+  if (trade.rewards && trade.rewards.length > 0) {
+    for (const r of trade.rewards) {
+      rows.push({
+        label: REWARD_LABEL[r.kind] ?? "Points reward",
+        value:
+          r.leaves > 0
+            ? `+${r.leaves} points`
+            : r.reason === "repeat_partner"
+              ? `Not paid: you traded with ${partner} in the last 30 days`
+              : r.reason === "weekly_cap"
+                ? "Not paid: weekly reward limit reached"
+                : REWARD_NOT_PAID[r.kind] ?? "Not paid",
+      });
+    }
+  } else {
+    rows.push({ label: "Trade reward", value: trade.rewardLeaves === null ? "None" : `+${trade.rewardLeaves} points` });
+  }
+  if (!trade.safeZoneHub && trade.meetup && !(trade.rewards ?? []).some((r) => r.kind === "SAFEZONE_MEETUP")) {
+    rows.push({ label: "Safe hub reward", value: "Not eligible: this hub wasn't on both listings" });
+  }
+  rows.push({ label: "Swapped", value: `${shortDate(when)}, ${clockTime(matched ?? when.getTime())}` });
+  rows.push({ label: "Your rating", value: trade.myReview ? `${trade.myReview.rating}/5` : "Not rated yet" });
+  if (trade.receivedReview) rows.push({ label: `${partner}'s rating`, value: `${trade.receivedReview.rating}/5` });
 
   return (
-    <View style={s.panel}>
-      <Body tone="ink">{headline}</Body>
-      {trade.status === "COMPLETED" ? (
-        <View style={s.details}>
-          {/* The hub that counted for the reward, else the one you agreed on
-              (7 Nov 2026): a hub on neither listing still was the meetup,
-              it just doesn't earn the Safe hub reward. */}
-          <Detail label="Meetup hub" value={trade.safeZoneHub?.name ?? trade.meetup?.hub.name ?? "No hub recorded"} />
-          {!trade.safeZoneHub && trade.meetup && !(trade.rewards ?? []).some((r) => r.kind === "SAFEZONE_MEETUP") ? (
-            <Detail label="Safe hub reward" value="Not eligible: this hub wasn't on both listings" />
-          ) : null}
-          {/* Each reward on its own line (7 Nov 2026). Only the trade reward
-              was read before, so a paid Safe-hub bonus showed as "None". */}
-          {trade.rewards && trade.rewards.length > 0 ? (
-            trade.rewards.map((r, i) => (
-              <Detail
-                key={`${r.kind}-${i}`}
-                label={REWARD_LABEL[r.kind] ?? "Points reward"}
-                value={
-                  r.leaves > 0
-                    ? `+${r.leaves} points`
-                    : r.reason === "repeat_partner"
-                      ? `Not paid: you traded with ${partner} in the last 30 days`
-                      : r.reason === "weekly_cap"
-                        ? "Not paid: weekly reward limit reached"
-                        : REWARD_NOT_PAID[r.kind] ?? "Not paid"
-                }
-              />
-            ))
-          ) : (
-            <Detail
-              label="Points reward earned"
-              value={trade.rewardLeaves === null ? "None" : `+${trade.rewardLeaves} points`}
-            />
-          )}
-          <Detail label="Rating I gave" value={trade.myReview ? `${trade.myReview.rating}/5` : "Not rated yet"} />
-          <Detail
-            label="Rating I received"
-            value={trade.receivedReview ? `${trade.receivedReview.rating}/5` : "Not rated yet"}
-          />
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+        <Image source={MASCOT.celebrateTrimmed} contentFit="contain" style={{ width: 76, height: 76 }} accessible={false} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={d.h}>Trade complete!</Text>
+          <Text style={d.lead}>{`The ${got} is yours now. Enjoy it!`}</Text>
         </View>
-      ) : null}
-      {trade.status === "COMPLETED" && !trade.myReview ? (
-        <TradeButton
-          label={copy.history.rate(partner)}
-          onPress={() => router.push(`/rate-trade?id=${encodeURIComponent(trade.id)}`)}
-        />
-      ) : null}
+      </View>
+      <View style={d.table}>
+        {rows.map((r, i) => (
+          <View key={`${r.label}-${i}`} style={[d.row, i < rows.length - 1 && d.rowLine]}>
+            <Text style={d.label}>{r.label}</Text>
+            <Text style={d.value}>{r.value}</Text>
+          </View>
+        ))}
+      </View>
+      <Text style={d.foot}>{`${partner} also gets their rewards. You can both leave a review for 7 days.`}</Text>
+      <View style={{ gap: 8, marginTop: 4 }}>
+        {!trade.myReview ? (
+          <Tappable
+            onPress={() => router.push(`/rate-trade?id=${encodeURIComponent(trade.id)}`)}
+            accessibilityRole="button"
+            style={[d.btn, { backgroundColor: rd.green }]}
+            pressedStyle={{ opacity: 0.85 }}
+          >
+            <Text style={[d.btnText, { color: rd.white }]}>{`Rate ${partner}`}</Text>
+          </Tappable>
+        ) : null}
+        {onOpenChat ? (
+          <Tappable onPress={onOpenChat} accessibilityRole="button" style={[d.btn, { backgroundColor: rd.control }]} pressedStyle={{ opacity: 0.85 }}>
+            <Text style={[d.btnText, { color: rd.ink }]}>Open the chat</Text>
+          </Tappable>
+        ) : null}
+      </View>
     </View>
   );
 }
 
-function Detail({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={s.detail}>
-      <Text style={[textStyle(type.metadata), { color: color.inkMuted, flexShrink: 0 }]}>{label}</Text>
-      <Text style={[textStyle(type.detailBody), { color: color.ink, textAlign: "right", flexShrink: 1 }]}>
-        {value}
-      </Text>
-    </View>
-  );
-}
+const d = StyleSheet.create({
+  h: { fontFamily: rf.bold, fontSize: 20, color: rd.ink },
+  lead: { fontFamily: rf.regular, fontSize: 13.5, color: rd.ink2, marginTop: 2 },
+  table: { borderWidth: 1, borderColor: rd.line, borderRadius: 12, paddingVertical: 2, paddingHorizontal: 14 },
+  row: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 10 },
+  rowLine: { borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
+  label: { fontFamily: rf.regular, fontSize: 14, color: rd.muted },
+  value: { flexShrink: 1, fontFamily: rf.semi, fontSize: 14, color: rd.ink, textAlign: "right" },
+  foot: { alignSelf: "center", maxWidth: 280, fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, textAlign: "center" },
+  btn: { borderRadius: 12, padding: 14, alignItems: "center" },
+  btnText: { fontFamily: rf.bold, fontSize: 15.5 },
+  endedCard: { borderWidth: 1, borderColor: rd.line, borderRadius: 16, padding: 16, alignItems: "center", gap: 6 },
+  endedText: { fontFamily: rf.semi, fontSize: 15, color: rd.ink, textAlign: "center" },
+});
 
 /* ──────────────────────────── the bridging fee ──────────────────────── */
 
