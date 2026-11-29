@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { ApiError } from "../src/api/client";
 import {
@@ -61,7 +61,8 @@ import { FailurePopup } from "../src/components/FailurePopup";
 import { distanceKm, formatDistanceKm, useNearHub } from "../src/lib/hub-distance";
 import { ensureLocation } from "../src/lib/location-ask";
 import { showDialog } from "../src/components/dialog";
-import { MascotEmptyState } from "../src/components/MascotEmptyState";
+import { MASCOT } from "../src/media/mascots";
+import { PinIcon } from "../src/components/icons";
 
 /**
  * ONE SCREEN PER TRADE (Round 2, 1 Oct 2026).
@@ -176,6 +177,8 @@ export default function TradeScreen() {
   const arrive = useArrive(tradeId);
   /** "Show code" is reading the location: the button says so instead of looking stuck. */
   const [locating, setLocating] = useState(false);
+  /** Board 11b's "Are you at <hub> now?" card, while it is up. */
+  const [hubAsk, setHubAsk] = useState<{ hub: SafeZoneHub; km: number | null } | null>(null);
   const [requestFailure, setRequestFailure] = useState<string | null>(null);
   const withdraw = useWithdraw(() => router.back());
 
@@ -348,18 +351,7 @@ export default function TradeScreen() {
   };
 
   /** The one "Are you at <hub>?" question: from Show code, and on its own within 1 km. */
-  const askAtHub = (hub: SafeZoneHub, km: number | null) => {
-    const far = km !== null && km > 0.3 ? ` Your phone puts you about ${formatDistanceKm(km)} away.` : "";
-    showDialog(
-      `Are you at ${hub.name} now?`,
-      `Your codes last 15 minutes, so open them when you're both there.${far}`,
-      [
-        { text: "Not yet", style: "cancel" },
-        { text: "I'm here", onPress: imHere },
-      ],
-      { pose: "box" },
-    );
-  };
+  const askAtHub = (hub: SafeZoneHub, km: number | null) => setHubAsk({ hub, km });
   askAtHubRef.current = askAtHub;
 
   /**
@@ -399,6 +391,14 @@ export default function TradeScreen() {
     setRequestFailure(null);
     decideTrade.mutate({ tradeId: trade.id, status }, { onError: onTradeError });
   };
+
+  const openChat = () =>
+    router.push({
+      pathname: "/messages/thread",
+      params: { partner: counterparty.id, partnerName: counterparty.name, partnerAvatar: counterparty.avatar ?? "" },
+    });
+  /** Boards 11c and 11d fill the chat area themselves, with no message bar. */
+  const atHubPanel = !!trade && agreedNow && !handoff && !!trade.meetup && (!!trade.arrival?.me || !!trade.arrival?.partner);
 
   /* ── The one panel. ── */
   let panel: React.ReactNode;
@@ -458,20 +458,24 @@ export default function TradeScreen() {
       />
     );
   } else if (agreedNow && trade!.meetup && trade!.arrival?.me && !trade!.arrival.partner) {
-    // You said you're here; your partner hasn't yet. The codes wait for both.
+    // Board 11c: you said you're here; your partner hasn't yet. The codes wait for both.
     panel = (
-      <View style={{ paddingHorizontal: 20, paddingVertical: 24 }}>
-        <MascotEmptyState
-          pose="box"
-          size={120}
-          title={`You're at ${trade!.meetup.hub.name}`}
-          message={
-            arrive.isPending
-              ? `Telling ${partner} you're here…`
-              : `Waiting for ${partner}. We've told them you're here. Your codes start when you're both at the hub.`
-          }
-        />
-      </View>
+      <WaitingAtHub
+        hub={trade!.meetup.hub.name}
+        partner={partner}
+        telling={arrive.isPending}
+        onMessage={openChat}
+        onWrong={() => setHelpOpen(true)}
+      />
+    );
+  } else if (agreedNow && trade!.meetup && trade!.arrival?.partner) {
+    // Board 11d: they're at the hub already; one tap and the codes open.
+    panel = (
+      <PartnerHere
+        line={`${partner} is at ${trade!.meetup.hub.name}`}
+        busy={arrive.isPending}
+        onHere={imHere}
+      />
     );
   } else if (agreedNow && trade!.meetup) {
     const left = meetupOptions.data?.counters?.yoursLeft;
@@ -480,9 +484,7 @@ export default function TradeScreen() {
         hub={trade!.meetup.hub.name}
         when={[meetupWhen(new Date(trade!.meetup.at)), trade!.meetup.note].filter(Boolean).join(" · ")}
         detail={
-          trade!.arrival?.partner
-            ? `${partner} is at ${trade!.meetup.hub.name} now.`
-            : left === 0
+          left === 0
               ? "You've used your suggestions. You can still cancel at no cost from ···."
               : left != null
                 ? `You can still suggest another place ${left} more ${left === 1 ? "time" : "times"}.`
@@ -691,15 +693,10 @@ export default function TradeScreen() {
       </ScrollView>
 
       {/* The chat is its own screen; this bar opens it. */}
-      {keyboardUp ? null : (
+      {keyboardUp || atHubPanel ? null : (
         <View style={s.composer}>
           <Tappable
-            onPress={() =>
-              router.push({
-                pathname: "/messages/thread",
-                params: { partner: counterparty.id, partnerName: counterparty.name, partnerAvatar: counterparty.avatar ?? "" },
-              })
-            }
+            onPress={openChat}
             accessibilityRole="button"
             accessibilityLabel={`Message ${counterparty.name}`}
             style={s.composerField}
@@ -724,6 +721,15 @@ export default function TradeScreen() {
       ) : null}
 
       {offerFlow.sheet}
+
+      <AtHubDialog
+        ask={hubAsk}
+        onNotYet={() => setHubAsk(null)}
+        onHere={() => {
+          setHubAsk(null);
+          imHere();
+        }}
+      />
     </OfferScreenHost>
     </View>
   );
@@ -822,7 +828,136 @@ function MeetupCard({
   );
 }
 
+/** Board 11b: Chiggy asks before the 15-minute codes can start. */
+function AtHubDialog({
+  ask,
+  onNotYet,
+  onHere,
+}: {
+  ask: { hub: SafeZoneHub; km: number | null } | null;
+  onNotYet: () => void;
+  onHere: () => void;
+}) {
+  const far = ask && ask.km !== null && ask.km > 0.3 ? ` Your phone puts you about ${formatDistanceKm(ask.km)} away.` : "";
+  return (
+    <Modal visible={!!ask} transparent animationType="fade" statusBarTranslucent onRequestClose={onNotYet}>
+      <View style={s.scrim}>
+        <View style={s.dialog} accessibilityViewIsModal accessibilityLabel="Are you at the hub">
+          <Image source={MASCOT.box} contentFit="contain" style={{ width: 92, height: 92, marginTop: -2 }} accessible={false} />
+          <Text style={s.dialogTitle}>{ask ? `Are you at ${ask.hub.name} now?` : ""}</Text>
+          <Text style={s.dialogBody}>{`Your codes last 15 minutes, so open them when you're both there.${far}`}</Text>
+          <View style={{ flexDirection: "row", gap: 8, alignSelf: "stretch", marginTop: 8 }}>
+            <Tappable onPress={onNotYet} accessibilityRole="button" style={[s.dialogBtn, { backgroundColor: rd.control }]} pressedStyle={{ opacity: 0.85 }}>
+              <Text style={[s.dialogBtnText, { color: rd.ink }]}>Not yet</Text>
+            </Tappable>
+            <Tappable onPress={onHere} accessibilityRole="button" style={[s.dialogBtn, { backgroundColor: rd.green }]} pressedStyle={{ opacity: 0.85 }}>
+              <Text style={[s.dialogBtnText, { color: rd.white }]}>I'm here</Text>
+            </Tappable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** Board 11c: you're at the hub, they aren't yet. */
+function WaitingAtHub({
+  hub,
+  partner,
+  telling,
+  onMessage,
+  onWrong,
+}: {
+  hub: string;
+  partner: string;
+  telling: boolean;
+  onMessage: () => void;
+  onWrong: () => void;
+}) {
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={s.waitCard}>
+        <Image source={MASCOT.search} contentFit="contain" style={{ width: 96, height: 96 }} accessible={false} />
+        <Text style={s.waitTitle}>{`You're at ${hub}`}</Text>
+        <Text style={s.waitBody}>
+          {telling
+            ? `Telling ${partner} you're here…`
+            : `Waiting for ${partner}. We've told them you're here. Your codes start when you're both at the hub.`}
+        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: rd.gold }} />
+          <Text style={s.waitStatus}>{`${partner} hasn't arrived yet`}</Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Tappable onPress={onMessage} accessibilityRole="button" style={s.greyBtn} pressedStyle={{ opacity: 0.85 }}>
+          <Text style={s.greyBtnText}>{`Message ${partner}`}</Text>
+        </Tappable>
+        <Tappable onPress={onWrong} accessibilityRole="button" style={s.greyBtn} pressedStyle={{ opacity: 0.85 }}>
+          <Text style={s.greyBtnText}>Something's wrong</Text>
+        </Tappable>
+      </View>
+    </View>
+  );
+}
+
+/** Board 11d: the other person is at the hub; "I'm here too" opens the codes. */
+function PartnerHere({ line, busy, onHere }: { line: string; busy: boolean; onHere: () => void }) {
+  return (
+    <View style={{ gap: 16 }}>
+      <View style={s.herePill}>
+        <PinIcon size={14} stroke={2} color={rd.green} />
+        <Text style={s.herePillText} numberOfLines={2}>
+          {line}
+        </Text>
+      </View>
+      <View style={{ gap: 8 }}>
+        <Tappable onPress={busy ? undefined : onHere} disabled={busy} accessibilityRole="button" style={s.hereBtn} pressedStyle={{ opacity: 0.85 }}>
+          <Text style={s.hereBtnText}>{busy ? "Opening…" : "I'm here too"}</Text>
+        </Tappable>
+        <Text style={s.hereFoot}>When you both tap it, the swap codes open.</Text>
+      </View>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  scrim: { flex: 1, backgroundColor: rd.sheetScrim, alignItems: "center", justifyContent: "center", padding: 24 },
+  dialog: {
+    backgroundColor: rd.white,
+    borderRadius: 18,
+    paddingTop: 18,
+    paddingHorizontal: 18,
+    paddingBottom: 14,
+    alignSelf: "stretch",
+    alignItems: "center",
+    gap: 8,
+    elevation: 10,
+  },
+  dialogTitle: { fontFamily: rf.bold, fontSize: 19, lineHeight: 24, color: rd.ink, textAlign: "center" },
+  dialogBody: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2, textAlign: "center" },
+  dialogBtn: { flex: 1, borderRadius: 10, padding: 12, alignItems: "center", justifyContent: "center" },
+  dialogBtnText: { fontFamily: rf.bold, fontSize: 15 },
+  waitCard: { borderWidth: 1, borderColor: rd.line, borderRadius: 16, padding: 16, alignItems: "center", gap: 6 },
+  waitTitle: { fontFamily: rf.bold, fontSize: 17, color: rd.ink, textAlign: "center" },
+  waitBody: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2, textAlign: "center" },
+  waitStatus: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
+  greyBtn: { flex: 1, backgroundColor: rd.control, borderRadius: 10, padding: 12, alignItems: "center", justifyContent: "center" },
+  greyBtnText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink, textAlign: "center" },
+  herePill: {
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: rd.field,
+    borderRadius: 999,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  herePillText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink, flexShrink: 1 },
+  hereBtn: { backgroundColor: rd.green, borderRadius: 12, padding: 14, alignItems: "center" },
+  hereBtnText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
+  hereFoot: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, textAlign: "center" },
   top: {
     flexDirection: "row",
     alignItems: "center",
