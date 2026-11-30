@@ -793,6 +793,9 @@ export interface ActiveTrade {
   safeZoneMeetup: boolean;
   /** Which hub, when one was claimed. NULL for every trade that named none. */
   safeZoneHub: SafeZoneHub | null;
+  /** Why it was called off (a code) and whether you did it. Since 1 Dec 2026; null otherwise. */
+  cancelReason?: string | null;
+  cancelledByMe?: boolean | null;
   /**
    * Where and when the two of them have ARRANGED to meet.
    *

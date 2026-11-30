@@ -76,11 +76,11 @@ Updated each phase. Board numbers match the design canvas.
   are one at a time like categories.
 - **Shop-type chips (2h):** the old chips under Shops only were removed, since
   the board replaces them with the shops row.
-- **Called-off reasons (4g):** "Paul didn't show up". The app only knows
-  declined or cancelled, not why.
-
-## Phase 5: Profiles and settings
-
+- **Called-off reasons (4g):** done 1 Dec 2026 (new Trade.cancelReason and
+  cancelledBySender, owner-approved). Calling a trade off asks why (or uses
+  the reason picked in the meetup help sheet), and ended trades say "Paul
+  didn't show up", "You changed your mind" or "Kim says you didn't show up".
+  Skip leaves it as "Called off".
 - **Cover photos for people (8, A1):** done 1 Dec 2026 (new User.coverUrl
   column, owner-approved). Edit profile has "Add cover" / "Change cover",
   and the camera on your own cover opens it. Without one, the green cover

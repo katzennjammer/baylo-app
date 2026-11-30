@@ -576,11 +576,14 @@ export function useCancelTrade() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: async (tradeId: string) => {
+    // A bare id still works; `{ tradeId, reason }` sends why (1 Dec 2026).
+    mutationFn: async (input: string | { tradeId: string; reason?: string | null }) => {
+      const tradeId = typeof input === "string" ? input : input.tradeId;
+      const reason = typeof input === "string" ? null : input.reason ?? null;
       const res = await request(`/api/trades/${encodeURIComponent(tradeId)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "cancel" }),
+        body: JSON.stringify({ action: "cancel", ...(reason ? { reason } : {}) }),
       });
       if (!res.ok) return legacyFailure(res, "We could not call that trade off just now.");
       return (await res.json()) as unknown;

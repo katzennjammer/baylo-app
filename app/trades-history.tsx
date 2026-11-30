@@ -1,3 +1,4 @@
+import { cancelReasonLine } from "../src/lib/cancel-reasons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
@@ -163,7 +164,7 @@ function Tile({ trade, size, onOpen }: { trade: ActiveTrade; size: number; onOpe
         </View>
       </View>
       <Text style={s.title} numberOfLines={1}>{title}</Text>
-      <Text style={s.sub} numberOfLines={1}>{`${partner} · ${at}`}</Text>
+      <Text style={s.sub} numberOfLines={1}>{(trade.status === "CANCELLED" && cancelReasonLine(trade.cancelReason, trade.cancelledByMe, partner)) || `${partner} · ${at}`}</Text>
     </Tappable>
   );
 }

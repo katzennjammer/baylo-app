@@ -1,3 +1,4 @@
+import { askCancelReason } from "../src/lib/cancel-reasons";
 import DateTimePicker, { type DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -249,7 +250,10 @@ export default function TradeMeetupScreen() {
         {
           text: "Cancel trade",
           style: "destructive",
-          onPress: () => cancel.mutate(id, { onSuccess: () => router.back(), onError: () => setFailure("We could not cancel that just now. Try again.") }),
+          onPress: async () => {
+            const reason = await askCancelReason(partner);
+            cancel.mutate({ tradeId: id, reason }, { onSuccess: () => router.back(), onError: () => setFailure("We could not cancel that just now. Try again.") });
+          },
         },
       ],
       { pose: "worry" },

@@ -1,3 +1,4 @@
+import { cancelReasonLine } from "../../lib/cancel-reasons";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
@@ -407,7 +408,7 @@ export function DoneList({ trades }: { trades: ActiveTrade[] }) {
                 give={d.give?.image}
                 get={d.get?.image}
                 title={d.title}
-                sub={`${t.status === "REJECTED" ? `${p} declined` : "Called off"} · ${at}`}
+                sub={`${t.status === "REJECTED" ? `${p} declined` : cancelReasonLine(t.cancelReason, t.cancelledByMe, p) ?? "Called off"} · ${at}`}
                 faded
                 onPress={() => router.push(present.tradeHref(t.id) as never)}
               />

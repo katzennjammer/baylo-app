@@ -1,3 +1,4 @@
+import { cancelReasonLine } from "../src/lib/cancel-reasons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -598,7 +599,7 @@ export default function TradeScreen() {
           ? "swapped"
           : trade.status === "ACCEPTED" || trade.status === "CONFIRMING"
             ? "accepted"
-            : "called off";
+            : cancelReasonLine(trade.cancelReason, trade.cancelledByMe, present.firstName(trade.counterparty.name)) ?? "called off";
     const give = trade ? (trade.direction === "sent" ? trade.offeredItem : trade.requestedItem) : null;
     const get = trade ? (trade.direction === "sent" ? trade.requestedItem : trade.offeredItem) : null;
     const gb = give?.valueLeaves != null ? bracketOf(give.valueLeaves) : null;
