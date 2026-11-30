@@ -5,9 +5,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Animated,
   Easing,
+  Keyboard,
   PanResponder,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -28,12 +30,26 @@ import {
   useStories,
   type StoryAuthor,
 } from "../src/api/stories";
-import { listingArea } from "../src/lib/listing-area";
 import { relativeShort } from "../src/lib/format";
 import { border, color, icon, radius, size, space, textStyle, type } from "../src/theme/tokens";
 import { sizedImage } from "../src/media/image-url";
 import { PremiumTag } from "../src/components/PremiumTag";
 import { storyAvatar } from "../src/components/home/StoriesRow";
+import { StorySticker } from "../src/components/stories/StorySticker";
+import { useSendMessage } from "../src/api/messages";
+import { useKeyboardState } from "../src/components/auth-sheet";
+import { rd, rf } from "../src/theme/redesign";
+import Svg, { Path } from "react-native-svg";
+
+const REACTIONS = ["👍", "😍", "🔥", "🤝"] as const;
+
+function SendGlyph() {
+  return (
+    <Svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+      <Path d="M4 12 20 4l-6 16-3-7z" />
+    </Svg>
+  );
+}
 
 /**
  * The full-screen story viewer (2 Oct 2026). Opened from the stories row with
@@ -255,6 +271,11 @@ export default function StoryViewer() {
   const { mutate: deleteStory } = useDeleteStory();
   const report = useReport();
   const [reporting, setReporting] = useState(false);
+  const send = useSendMessage();
+  const [reply, setReply] = useState("");
+  const [sentNote, setSentNote] = useState<string | null>(null);
+  const { keyboardUp, imeHeight } = useKeyboardState();
+  const { height } = useWindowDimensions();
 
   const openMenu = () => {
     if (!story || !author) return;
@@ -323,8 +344,34 @@ export default function StoryViewer() {
   if (!story || !author) return <View style={s.root} />;
 
   const item = story.item;
+
+  /**
+   * Board H1's reactions and reply. The server has no story-reply endpoint,
+   * so both go to the author as an ordinary chat message that names the
+   * listing; the chat carries the conversation from there.
+   */
+  const sendToAuthor = (content: string, done: string) => {
+    if (send.isPending) return;
+    send.mutate(
+      { partnerId: author.user.id, content },
+      {
+        onSuccess: () => {
+          setSentNote(done);
+          setTimeout(() => setSentNote(null), 1800);
+        },
+        onError: (e) => showDialog("Couldn't send", e instanceof Error ? e.message : "Try again.", [{ text: "Got it" }], { pose: "worry" }),
+      },
+    );
+  };
+  const sendReply = () => {
+    const text = reply.trim();
+    if (!text) return;
+    sendToAuthor(`Replying to your story (${item.title}): ${text}`, "Reply sent");
+    setReply("");
+    Keyboard.dismiss();
+    resume();
+  };
   const cover = item.images[0];
-  const area = listingArea(item);
   const when = relativeShort(story.createdAt);
   const opacity = dragY.interpolate({ inputRange: [0, 400], outputRange: [1, 0.4], extrapolate: "clamp" });
 
@@ -414,75 +461,77 @@ export default function StoryViewer() {
           </View>
         </View>
 
-        {/* ── bottom: caption, then the listing card ── */}
-        <View style={[s.bottom, { paddingBottom: insets.bottom + 12 }]} pointerEvents="box-none">
+        {/* ── board H1: the listing as a sticker on the photo ── */}
+        <Tappable
+          onPress={openListing}
+          accessibilityRole="button"
+          accessibilityLabel={`View listing: ${item.title}`}
+          style={[s.sticker, { top: height * 0.36 }]}
+        >
+          <StorySticker item={item} />
+        </Tappable>
+
+        {/* ── bottom: caption, reactions + Swap, reply ── */}
+        <View style={[s.bottom, { paddingBottom: (keyboardUp ? imeHeight : insets.bottom) + 18 }]} pointerEvents="box-none">
           {story.caption ? (
-            <View style={s.caption} pointerEvents="none">
-              <Text style={[textStyle(type.emptyBody), s.onDark]}>{story.caption}</Text>
+            <Text style={s.captionText} pointerEvents="none">{story.caption}</Text>
+          ) : null}
+          {item.perishable ? (
+            <View pointerEvents="none" style={{ alignSelf: "flex-start" }}>
+              <CountdownPill expiresAt={item.perishable.expiresAt} expired={item.perishable.expired} />
             </View>
           ) : null}
 
-          {/* Your own story: who has seen it. */}
-          {author.isOwn && typeof story.seenBy === "number" ? (
-            <View style={s.seenBy} pointerEvents="none">
-              <Text style={[textStyle(type.metadata), s.onDark]}>
-                {story.seenBy === 0 ? "No views yet" : `Seen by ${story.seenBy}`}
-              </Text>
-            </View>
-          ) : null}
-
-          <View style={s.card}>
-            <View style={s.cardRow}>
-              <View style={s.thumbBox}>
-                {cover ? (
-                  <Image source={{ uri: sizedImage(cover, "thumb") }} contentFit="cover" style={s.thumb} />
-                ) : (
-                  <View style={[s.thumb, s.noPhoto]} />
-                )}
-              </View>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text style={[textStyle(type.gridTitle), { color: color.ink }]} numberOfLines={2}>
-                  {item.title}
+          {author.isOwn ? (
+            <View style={s.ownRow}>
+              <View style={s.seenBy}>
+                <Text style={s.seenText}>
+                  {typeof story.seenBy === "number" ? (story.seenBy === 0 ? "No views yet" : `Seen by ${story.seenBy}`) : "Your story"}
                 </Text>
-                {area ? (
-                  <Text style={[textStyle(type.gridMeta), { color: color.inkMuted }]} numberOfLines={1}>
-                    {area}
-                  </Text>
-                ) : null}
-                {item.perishable ? (
-                  <CountdownPill expiresAt={item.perishable.expiresAt} expired={item.perishable.expired} />
-                ) : null}
               </View>
-            </View>
-
-            <View style={s.actions}>
-              <Tappable
-                onPress={openListing}
-                accessibilityRole="button"
-                accessibilityLabel={`View listing: ${item.title}`}
-                style={[s.action, s.viewAction]}
-                pressedStyle={s.viewPressed}
-              >
-                <Text style={[textStyle(type.secondaryButton), { color: color.ink }]} numberOfLines={1}>
-                  View listing
-                </Text>
+              <Tappable onPress={openListing} accessibilityRole="button" style={s.viewPill} pressedStyle={s.iconPressed}>
+                <Text style={s.viewPillText}>View listing</Text>
               </Tappable>
-              {author.isOwn || item.status !== "AVAILABLE" || item.hiddenByModerator ? null : (
-                <Tappable
-                  onPress={openListing}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Offer a trade for ${item.title}`}
-                  style={[s.action, s.offerAction]}
-                  pressedStyle={s.offerPressed}
-                >
-                  <SwapIcon size={icon.offer.size} stroke={icon.offer.stroke} color={color.forest} />
-                  <Text style={[textStyle(type.secondaryButton), { color: color.forest }]} numberOfLines={1}>
-                    Offer trade
-                  </Text>
-                </Tappable>
-              )}
             </View>
-          </View>
+          ) : (
+            <>
+              {!keyboardUp ? (
+                <View style={s.reactRow}>
+                  {REACTIONS.map((r) => (
+                    <Tappable key={r} onPress={() => sendToAuthor(`${r} Reacted to your story: ${item.title}`, `Sent ${r}`)} accessibilityRole="button" accessibilityLabel={`React ${r}`} style={s.react} pressedStyle={s.iconPressed}>
+                      <Text style={s.reactGlyph}>{r}</Text>
+                    </Tappable>
+                  ))}
+                  {item.status === "AVAILABLE" && !item.hiddenByModerator ? (
+                    <Tappable onPress={openListing} accessibilityRole="button" accessibilityLabel={`Offer a swap for ${item.title}`} style={s.swap} pressedStyle={{ opacity: 0.85 }}>
+                      <SwapIcon size={18} stroke={2.2} color="#ffffff" />
+                      <Text style={s.swapText}>Swap</Text>
+                    </Tappable>
+                  ) : null}
+                </View>
+              ) : null}
+              <View style={s.replyRow}>
+                <TextInput
+                  value={reply}
+                  onChangeText={setReply}
+                  onFocus={pause}
+                  onBlur={() => {
+                    if (!reply.trim()) resume();
+                  }}
+                  placeholder={`Reply to ${author.user.name.trim().split(/\s+/)[0]}…`}
+                  placeholderTextColor="rgba(255,255,255,0.85)"
+                  style={s.replyInput}
+                  returnKeyType="send"
+                  onSubmitEditing={sendReply}
+                  maxLength={500}
+                />
+                <Tappable onPress={sendReply} disabled={!reply.trim() || send.isPending} accessibilityRole="button" accessibilityLabel="Send reply" style={[s.sendBtn, !reply.trim() && { opacity: 0.5 }]}>
+                  <SendGlyph />
+                </Tappable>
+              </View>
+            </>
+          )}
+          {sentNote ? <Text style={s.sentNote}>{sentNote}</Text> : null}
         </View>
       </Animated.View>
 
@@ -523,6 +572,21 @@ function Avatar({ uri, name }: { uri: string | null; name: string }) {
 const AVATAR = 32;
 
 const s = StyleSheet.create({
+  sticker: { position: "absolute", left: 20 },
+  captionText: { fontFamily: rf.semi, fontSize: 16.5, color: "#ffffff", textShadowColor: "rgba(0,0,0,0.4)", textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  reactRow: { flexDirection: "row", gap: 8 },
+  react: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
+  reactGlyph: { fontSize: 22 },
+  swap: { flex: 1, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: rd.green, borderRadius: 999 },
+  swapText: { fontFamily: rf.bold, fontSize: 14.5, color: "#ffffff" },
+  replyRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  replyInput: { flex: 1, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.7)", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, fontFamily: rf.regular, fontSize: 14, color: "#ffffff" },
+  sendBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  sentNote: { alignSelf: "center", fontFamily: rf.semi, fontSize: 13, color: "#ffffff", backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, overflow: "hidden" },
+  ownRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  seenText: { fontFamily: rf.semi, fontSize: 13, color: "#ffffff" },
+  viewPill: { marginLeft: "auto", backgroundColor: "#ffffff", borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
+  viewPillText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
   seenBy: { alignSelf: "flex-start", marginBottom: 8, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: "rgba(20,20,15,0.55)" },
   root: { flex: 1, backgroundColor: color.ink },
   stage: { flex: 1 },

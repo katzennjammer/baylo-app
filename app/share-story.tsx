@@ -1,9 +1,8 @@
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
   KeyboardAvoidingView,
   ScrollView,
   Platform,
@@ -15,8 +14,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { CheckIcon, CloseIcon } from "../src/components/icons";
-import { Divider } from "../src/components/Divider";
+import { CloseIcon } from "../src/components/icons";
+import { StorySticker } from "../src/components/stories/StorySticker";
+import { rd, rf } from "../src/theme/redesign";
 import { Tappable } from "../src/components/Tappable";
 import { sizedImage } from "../src/media/image-url";
 import { showDialog } from "../src/components/dialog";
@@ -26,8 +26,6 @@ import { useActingShop } from "../src/api/organizations";
 import { useProfileMe, usePublicProfile } from "../src/api/profile";
 import { STORY_CAPTION_MAX, useCreateStory, useStories } from "../src/api/stories";
 import { clockTime } from "../src/lib/format";
-import { bracketLabel, bracketOf } from "../src/lib/brackets";
-import type { Item } from "../src/api/types";
 import { border, color, radius, size, space, textStyle, type } from "../src/theme/tokens";
 
 /**
@@ -49,7 +47,8 @@ import { border, color, radius, size, space, textStyle, type } from "../src/them
 export default function ShareStoryScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { height } = useWindowDimensions();
+  const captionRef = useRef<TextInput>(null);
   const actingAsShop = getActingOrgId() !== null;
 
   const shop = useActingShop();
@@ -72,15 +71,11 @@ export default function ShareStoryScreen() {
     [me.data],
   );
 
-  // Three across (4 Nov 2026): more listings in view.
-  const tileWidth = Math.floor((width - space.browse.gridX * 2 - space.browse.gridGap * 2) / 3);
   // Step 1 only picks; the caption and preview come next, in the editor.
-  const [step, setStep] = useState<"pick" | "edit">("pick");
   const close = () => {
     if (router.canGoBack()) router.back();
   };
 
-  const chosen = listings.find((i) => i.id === selected) ?? null;
   const share = () => {
     if (!selected || create.isPending) return;
     create.mutate(
@@ -137,7 +132,7 @@ export default function ShareStoryScreen() {
       <View>
         <Text style={[textStyle(type.sheetTitle), { color: color.ink }]}>Create a story</Text>
         <Text style={[textStyle(type.gridMeta), { color: color.inkSecondary }]}>
-          {step === "pick" ? "Step 1 of 2 · Pick a listing" : "Step 2 of 2 · Add a caption"}
+          Pick a listing to share for 24 hours
         </Text>
       </View>
     </View>
@@ -185,142 +180,91 @@ export default function ShareStoryScreen() {
     );
   }
 
-  const renderTile = ({ item }: { item: Item }) => {
-    const taken = inStory.has(item.id);
-    const on = selected === item.id;
-    return (
-      <View style={{ width: tileWidth, opacity: taken ? 0.45 : 1 }}>
-        <Tappable
-          onPress={() => {
-            if (taken) {
-              showDialog("Already in your story", "This listing is already in your story.");
-              return;
-            }
-            setSelected(on ? null : item.id);
-          }}
-          accessibilityRole="button"
-          accessibilityState={{ selected: on }}
-          accessibilityLabel={item.title}
-        >
-          <View style={[s.pickPhoto, { width: tileWidth, height: tileWidth }]}>
-            {item.images[0] ? <Image source={{ uri: sizedImage(item.images[0], "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
-          </View>
-          <Text style={[textStyle(type.gridMeta), { color: color.ink, marginTop: 4 }]} numberOfLines={1}>{item.title}</Text>
-          {item.valueLeaves !== null ? (
-            <Text style={[textStyle(type.gridMeta), { color: color.forest }]}>{bracketLabel(bracketOf(item.valueLeaves))}</Text>
-          ) : null}
-        </Tappable>
-        {on ? (
-          <View style={s.selectedRing} pointerEvents="none">
-            <View style={s.check}>
-              <CheckIcon size={14} stroke={2.4} color={color.onGreen} />
-            </View>
-          </View>
-        ) : null}
-        {taken ? (
-          <View style={s.takenTag} pointerEvents="none">
-            <Text style={[textStyle(type.storefrontOverlay), { color: color.onScrim }]}>In your story</Text>
-          </View>
-        ) : null}
-      </View>
-    );
-  };
+  // Board H2: the chosen listing full screen, its sticker on top, the caption
+  // in big type, your other listings along the bottom to switch between.
+  const pick = selected && listings.some((i) => i.id === selected) ? selected : (listings.find((i) => !inStory.has(i.id))?.id ?? null);
+  if (pick !== selected) setSelected(pick);
+  const shown = listings.find((i) => i.id === pick) ?? null;
+  const cover = shown?.images[0] ?? null;
+  const poster = actingAsShop ? { name: shop?.name ?? "Shop", avatar: shop?.logoUrl ?? null } : { name: personal.data?.user.name ?? "You", avatar: personal.data?.user.avatar ?? null };
 
   return (
-    <KeyboardAvoidingView style={s.root} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      {header}
-      {step === "pick" ? (
+    <KeyboardAvoidingView style={s.dark} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      {cover ? (
         <>
-          <Text style={[textStyle(type.sectionSubcopy), s.subcopy]}>
-            Pick one of your listings. It stays in your story for 24 hours.
-          </Text>
-          <FlatList
-            data={listings}
-            keyExtractor={(i) => i.id}
-            renderItem={renderTile}
-            numColumns={3}
-            columnWrapperStyle={{ gap: space.browse.gridGap }}
-            contentContainerStyle={s.grid}
-          />
-          <Divider />
-          <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
-            {chosen ? (
-              <Text style={[textStyle(type.gridMeta), { color: color.inkSecondary }]} numberOfLines={1}>
-                {chosen.title}
-              </Text>
-            ) : null}
-            <Tappable
-              onPress={() => setStep("edit")}
-              disabled={!selected}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !selected }}
-              style={[s.shareButton, !selected && s.shareDisabled]}
-              pressedStyle={s.pressedFade}
-            >
-              <Text style={[textStyle(type.primaryButton), { color: color.onGreen }]}>Next</Text>
-            </Tappable>
-          </View>
+          <Image source={{ uri: sizedImage(cover, "thumb") }} contentFit="cover" blurRadius={40} style={StyleSheet.absoluteFill} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.25)" }]} />
+          <Image source={{ uri: sizedImage(cover, "full") }} contentFit="contain" style={StyleSheet.absoluteFill} transition={120} />
         </>
-      ) : (
-        <>
-          {/* The story as others will see it, in a rounded preview. */}
-          <ScrollView contentContainerStyle={s.editBody} keyboardShouldPersistTaps="handled">
-            <View style={s.preview}>
-              {chosen?.images[0] ? <Image source={{ uri: sizedImage(chosen.images[0], "full") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
-              {caption.trim() ? (
-                <View style={s.previewCaption}>
-                  <Text style={[textStyle(type.detailBody), { color: "#FFFFFF" }]}>{caption}</Text>
-                </View>
-              ) : null}
-              {chosen ? (
-                <View style={s.previewCard}>
-                  <Text style={[textStyle(type.itemTitle), { color: color.ink }]} numberOfLines={1}>{chosen.title}</Text>
-                  <Text style={[textStyle(type.gridMeta), { color: color.inkSecondary }]}>
-                    {chosen.valueLeaves !== null ? `${bracketLabel(bracketOf(chosen.valueLeaves))} · ` : ""}{chosen.conditionLabel}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-            <View style={s.captionHead}>
-              <Text style={[textStyle(type.sheetLabel), { color: color.ink }]}>Caption</Text>
-              <Tappable onPress={() => setStep("pick")} accessibilityRole="button" accessibilityLabel="Change the listing">
-                <Text style={[textStyle(type.homeSeeAll), { color: color.forest }]}>Change listing</Text>
+      ) : null}
+      <View style={[StyleSheet.absoluteFill, s.shadeTop]} pointerEvents="none" />
+      <View style={[s.shadeBottom]} pointerEvents="none" />
+
+      <Tappable onPress={close} accessibilityRole="button" accessibilityLabel="Close" style={[s.round, { top: insets.top + 12, left: 14 }]} pressedStyle={s.pressedFade}>
+        <CloseIcon size={20} stroke={2.2} color="#ffffff" />
+      </Tappable>
+      <View style={[s.tools, { top: insets.top + 12 }]}>
+        <Tappable onPress={() => captionRef.current?.focus()} accessibilityRole="button" accessibilityLabel="Add text" style={s.tool}>
+          <View style={s.toolCircle}>
+            <Text style={s.toolGlyph}>Aa</Text>
+          </View>
+          <Text style={s.toolLabel}>Text</Text>
+        </Tappable>
+      </View>
+
+      {shown ? <StorySticker item={shown} tilt={3} style={{ position: "absolute", left: 24, top: height * 0.36 }} /> : null}
+
+      <TextInput
+        ref={captionRef}
+        value={caption}
+        onChangeText={(v) => setCaption(v.slice(0, STORY_CAPTION_MAX))}
+        placeholder="Tap to add a caption"
+        placeholderTextColor="rgba(255,255,255,0.7)"
+        multiline
+        maxLength={STORY_CAPTION_MAX}
+        style={[s.caption, { top: height * 0.36 + 150 }]}
+        accessibilityLabel="Caption"
+      />
+
+      <View style={[s.bottom, { paddingBottom: insets.bottom + 16 }]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
+          {listings.map((it) => {
+            const taken = inStory.has(it.id);
+            const on = it.id === pick;
+            return (
+              <Tappable
+                key={it.id}
+                onPress={() => (taken ? showDialog("Already in your story", "This listing is already in your story.") : setSelected(it.id))}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${it.title}${taken ? ", already in your story" : ""}`}
+                style={[s.thumb, on && s.thumbOn, { opacity: taken ? 0.4 : on ? 1 : 0.7 }]}
+              >
+                {it.images[0] ? <Image source={{ uri: sizedImage(it.images[0], "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
               </Tappable>
+            );
+          })}
+        </ScrollView>
+        <View style={s.actions}>
+          <View style={s.whoPill}>
+            <View style={s.whoFace}>
+              {poster.avatar ? <Image source={{ uri: sizedImage(poster.avatar, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : <Text style={s.whoInitial}>{poster.name.trim().charAt(0).toUpperCase()}</Text>}
             </View>
-            <TextInput
-              value={caption}
-              onChangeText={setCaption}
-              placeholder="Add a caption (optional)"
-              placeholderTextColor={color.inkMuted}
-              maxLength={STORY_CAPTION_MAX}
-              multiline
-              style={[textStyle(type.searchInput), s.input]}
-              accessibilityLabel="Caption, optional"
-            />
-            <Text style={[textStyle(type.gridMeta), s.counter]}>
-              {caption.length} / {STORY_CAPTION_MAX}
-            </Text>
-          </ScrollView>
-          <View style={[s.footer, { paddingBottom: insets.bottom + 12 }]}>
-            <Text style={[textStyle(type.gridMeta), { color: color.inkSecondary }]}>Your followers can see it for 24 hours.</Text>
-            <Tappable
-              onPress={share}
-              disabled={!selected || create.isPending}
-              accessibilityRole="button"
-              accessibilityLabel="Share to story"
-              accessibilityState={{ disabled: !selected || create.isPending }}
-              style={[s.shareButton, (!selected || create.isPending) && s.shareDisabled]}
-              pressedStyle={s.pressedFade}
-            >
-              {create.isPending ? (
-                <ActivityIndicator color={color.onGreen} />
-              ) : (
-                <Text style={[textStyle(type.primaryButton), { color: color.onGreen }]}>Share</Text>
-              )}
-            </Tappable>
+            <Text style={s.whoText}>Your story</Text>
           </View>
-        </>
-      )}
+          <Tappable
+            onPress={share}
+            disabled={!pick || create.isPending}
+            accessibilityRole="button"
+            accessibilityLabel="Share to your story for 24 hours"
+            accessibilityState={{ disabled: !pick || create.isPending }}
+            style={[s.sharePill, (!pick || create.isPending) && { opacity: 0.5 }]}
+            pressedStyle={s.pressedFade}
+          >
+            {create.isPending ? <ActivityIndicator color={rd.ink} /> : <Text style={s.shareText}>Share · 24h ›</Text>}
+          </Tappable>
+        </View>
+      </View>
     </KeyboardAvoidingView>
   );
 }
@@ -348,6 +292,26 @@ function Message({
 }
 
 const s = StyleSheet.create({
+  dark: { flex: 1, backgroundColor: "#000" },
+  shadeTop: { height: 160, bottom: undefined, backgroundColor: "rgba(0,0,0,0.25)" },
+  shadeBottom: { position: "absolute", left: 0, right: 0, bottom: 0, height: 220, backgroundColor: "rgba(0,0,0,0.45)" },
+  round: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" },
+  tools: { position: "absolute", right: 12, gap: 14 },
+  tool: { alignItems: "center", gap: 3 },
+  toolCircle: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" },
+  toolGlyph: { fontFamily: rf.bold, fontSize: 16, color: "#ffffff" },
+  toolLabel: { fontFamily: rf.bold, fontSize: 10.5, color: "#ffffff" },
+  caption: { position: "absolute", left: 20, right: 20, textAlign: "center", fontFamily: rf.bold, fontSize: 22, color: "#ffffff", textShadowColor: "rgba(0,0,0,0.5)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
+  bottom: { position: "absolute", left: 12, right: 12, bottom: 0, gap: 10 },
+  thumb: { width: 54, height: 54, borderRadius: 10, overflow: "hidden", borderWidth: 2, borderColor: "transparent", backgroundColor: "rgba(255,255,255,0.12)" },
+  thumbOn: { borderColor: "#ffffff" },
+  actions: { flexDirection: "row", gap: 8 },
+  whoPill: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: "rgba(255,255,255,0.16)", borderRadius: 999, paddingVertical: 12 },
+  whoFace: { width: 22, height: 22, borderRadius: 11, overflow: "hidden", backgroundColor: "#cfe3c8", alignItems: "center", justifyContent: "center" },
+  whoInitial: { fontFamily: rf.bold, fontSize: 9, color: rd.green },
+  whoText: { fontFamily: rf.bold, fontSize: 14, color: "#ffffff" },
+  sharePill: { flex: 1.4, alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff", borderRadius: 999, paddingVertical: 12 },
+  shareText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
   pickPhoto: { borderRadius: 12, overflow: "hidden", backgroundColor: color.control },
   editBody: { padding: 16, gap: 10 },
   preview: { height: 380, borderRadius: 20, overflow: "hidden", backgroundColor: color.ink, justifyContent: "flex-end" },
