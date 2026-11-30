@@ -356,7 +356,7 @@ export function PostScreenHost({
     <View
       style={{
         flex: 1,
-        backgroundColor: postColor.surface,
+        backgroundColor: "#ffffff",
         // The spec's 44 is the canvas's status bar. A real inset wins where it
         // is larger (a notch) and the 44 holds where the device reports none.
         paddingTop: Math.max(insets.top, chrome.statusBar),

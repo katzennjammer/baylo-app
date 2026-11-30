@@ -45,6 +45,7 @@ export function relistState(item: Item): PostState {
 
   return {
     ...base,
+    relistOf: item.id,
     photos: item.images.slice(0, rules.maxPhotos).map((url, i) => ({
       id: `relist-${item.id}-${i}`,
       localUri: url,
@@ -62,6 +63,7 @@ export function relistState(item: Item): PostState {
     detection: { phase: "corrected", original: null, slow: false },
     category,
     title: item.title.slice(0, rules.titleMax),
+    description: item.description && item.description.trim() !== item.title.trim() ? item.description : "",
     isPerishable: p != null,
     quantity: p?.quantity != null ? String(p.quantity) : "",
     quantityUnit: unit,

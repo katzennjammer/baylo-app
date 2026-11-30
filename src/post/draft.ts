@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { currentSession } from "../api/client";
 import { CATEGORIES } from "../api/post";
-import { initialState, type PostState } from "./state";
+import { initialState, stepFromSevenStep, type PostState } from "./state";
 
 /**
  * The draft. One per account, saved automatically, kept 30 days.
@@ -241,8 +241,13 @@ export function useStoredDraft() {
   return {
     status,
     draft,
-    initial: draft?.state ? withoutRemovedCategories({ ...initialState(), ...draft.state }) : initialState(),
+    initial: draft?.state ? withoutRemovedCategories(onFiveSteps({ ...initialState(), ...draft.state }, draft.state.layout)) : initialState(),
   };
+}
+
+/** A draft from the seven-step build lands on the same part of the five. */
+function onFiveSteps(state: PostState, layout: PostState["layout"]): PostState {
+  return layout === 5 ? state : { ...state, layout: 5, step: stepFromSevenStep(state.step) };
 }
 
 /**

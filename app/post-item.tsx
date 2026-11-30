@@ -6,6 +6,7 @@ import {
   BackHandler,
   Keyboard,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
@@ -26,21 +27,15 @@ import { isValuationTicketInvalid, useCreateItem, type Category, type Condition,
 import { getActingOrgId } from "../src/api/org-context";
 import { isOrgContextRequired, isOrgPostingRefusal, switchToOrganization, useOrganizations, type ActingOrg } from "../src/api/organizations";
 import { useKeyboardState } from "../src/components/auth-sheet";
-import {
-  PostFooter,
-  PostHeader,
-  PostScreenHost,
-  useBoard,
-} from "../src/components/post/chrome";
+import { PostScreenHost } from "../src/components/post/chrome";
 import { CameraSheet } from "../src/components/post/CameraSheet";
 import { DraftSheet } from "../src/components/post/DraftSheet";
-import { StepCondition } from "../src/components/post/StepCondition";
-import { StepHubs } from "../src/components/post/StepHubs";
-import { StepPhotos } from "../src/components/post/StepPhotos";
-import { StepReturn } from "../src/components/post/StepReturn";
-import { StepReview } from "../src/components/post/StepReview";
-import { StepValue } from "../src/components/post/StepValue";
-import { StepWhatIsIt } from "../src/components/post/StepWhatIsIt";
+import { RdPostFooter, RdPostHeader, RdPrimary } from "../src/components/post/rd-post";
+import { RdStepDetails } from "../src/components/post/RdStepDetails";
+import { RdStepHubs } from "../src/components/post/RdStepHubs";
+import { RdStepPhotos } from "../src/components/post/RdStepPhotos";
+import { RdStepReview, useFirstListingReward } from "../src/components/post/RdStepReview";
+import { RdStepValue } from "../src/components/post/RdStepValue";
 import { formatCountdown, PrimaryButton, TextButton, useCountdown } from "../src/components/post/ui";
 import { CloseIcon } from "../src/components/icons";
 import { Tappable } from "../src/components/Tappable";
@@ -50,6 +45,7 @@ import { useDetection } from "../src/post/detection";
 import { discardDraft, saveDraft, useAutosave, useStoredDraft } from "../src/post/draft";
 import { announcePosted } from "../src/post/posted-notice";
 import { MASCOT } from "../src/media/mascots";
+import { rd, rf } from "../src/theme/redesign";
 import { PhotoPipelineProvider, usePhotos } from "../src/post/photos";
 import { useValuation } from "../src/post/valuation";
 import { mergeLookingFor } from "../src/post/wanted-keywords";
@@ -60,6 +56,7 @@ import {
   isPending,
   isPostable,
   LAST_STEP,
+  VALUE_STEP,
   parseQuantity,
   photoProblem,
   photosReady,
@@ -68,7 +65,6 @@ import {
   valuationTicket,
 } from "../src/post/state";
 import {
-  chrome,
   keyboardRule,
   postColor,
   postRadius,
@@ -237,7 +233,7 @@ export default function PostItemRoute() {
           trying quietly in the background while you carry on with the next
           steps." A pipeline owned by step 1 aborts on that press. */}
       <PhotoPipelineProvider>
-        <Wizard />
+        <Wizard actingShop={actingShop} ownedShop={ownedShop} onSwitch={(id) => void switchContext(id)} />
       </PhotoPipelineProvider>
     </PostStateProvider>
   );
@@ -482,10 +478,10 @@ const gateStyles = {
 
 /* ────────────────────────────── the wizard ──────────────────────────── */
 
-function Wizard() {
+function Wizard({ actingShop, ownedShop, onSwitch }: { actingShop?: ActingOrg; ownedShop?: ActingOrg; onSwitch: (orgId: string | null) => void }) {
   const { state, dispatch } = usePost();
   const router = useRouter();
-  const board = useBoard();
+  const firstReward = useFirstListingReward();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const { keyboardUp, imeHeight, tallIme } = useKeyboardState();
@@ -512,14 +508,11 @@ function Wizard() {
 
   const scroller = useRef<ScrollView>(null);
   const titleRef = useRef<TextInput>(null);
-  const areaRef = useRef<TextInput>(null);
 
   const [cameraOpen, setCameraOpen] = useState(false);
   const [draftOpen, setDraftOpen] = useState(false);
 
   const step = state.step;
-  const busy = state.photos.some((p) => p.upload === "uploading");
-  const detecting = state.detection.phase === "detecting";
 
   /**
    * The IME's overlap of the host, after any window resize.
@@ -599,7 +592,7 @@ function Wizard() {
         // There is no description field in this flow. The server falls back to
         // the title when this is empty, and a listing whose description is its
         // own title reads better than one whose description is "null".
-        description: state.title.trim(),
+        description: (state.description ?? "").trim() || state.title.trim(),
         category: state.category as Category,
         condition: state.condition as Condition,
         valueLeaves: value,
@@ -674,7 +667,7 @@ function Wizard() {
       if (isValuationTicketInvalid(e)) {
         await saveDraft(state);
         dispatch({ type: "ai/reset", notice: e instanceof ApiError ? e.message : "Please re-check the value." });
-        dispatch({ type: "goto", step: 3 });
+        dispatch({ type: "goto", step: VALUE_STEP });
         dispatch({ type: "post/fail", message: "The value needs a fresh check before posting. Your draft is safe." });
         return;
       }
@@ -749,7 +742,7 @@ function Wizard() {
 
   /* ── the footer ── */
 
-  const onTextStep = step === 1 || step === 4;
+  const onTextStep = step === 1;
   const accessoryUp = keyboardUp && onTextStep;
 
   /**
@@ -778,32 +771,18 @@ function Wizard() {
           ? "Fix photos to post"
           : waitingPhotos
             ? `Waiting for photos… ${state.photos.filter(isPostable).length} of ${state.photos.length}`
-            : "Post this item"
+            : "Post listing"
       : checkingPhotos
           ? "Checking your photo…"
           : "Next";
 
   return (
     <PostScreenHost imeInset={imeInset}>
-      <PostHeader
-        title="Post an item"
+      <RdPostHeader
+        title={state.relistOf ? "Relist" : "Create listing"}
         leading={step === 0 ? "close" : "back"}
         onLeading={back}
-        actionLabel="Save draft"
-        actionDisabled={busy || detecting}
-        onAction={() => {
-          saveNow();
-          setDraftOpen(true);
-        }}
-        railTrailing={
-          step === 0 && state.photos.length > 0 ? (
-            <Text style={[textStyle(postType.helper), { color: postColor.inkMuted }]}>
-              {`${state.photos.length} of ${rules.maxPhotos} photos`}
-            </Text>
-          ) : null
-        }
         step={step}
-        board={board}
       />
 
       <ScrollView
@@ -812,126 +791,48 @@ function Wizard() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="none"
         showsVerticalScrollIndicator={false}
-        // Section 6's tall-IME fallback: past 380 the field block becomes the
-        // scrolling region and the primary pins to the sheet's bottom. Nothing
-        // shrinks — that is the spec's own instruction and it is what keeps the
-        // 56 field and the 132 text area identical in every state.
         contentContainerStyle={tallIme ? { paddingBottom: keyboardRule.pinnedY } : undefined}
       >
         {step === 0 ? (
-          <StepPhotos
-            board={board}
+          <RdStepPhotos
             onOpenCamera={() => setCameraOpen(true)}
             onSeeListing={(id) => router.push({ pathname: "/item", params: { id } })}
+            actingShop={actingShop}
+            ownedShop={ownedShop}
+            onSwitch={onSwitch}
           />
         ) : null}
         {step === 1 ? (
-          <StepWhatIsIt
-            board={board}
-            keyboardUp={keyboardUp}
-            titleRef={titleRef}
-            onFieldBlur={saveNow}
-            retryDetection={retryDetection}
-            scrollerRef={scroller}
-          />
+          <RdStepDetails titleRef={titleRef} onFieldBlur={saveNow} retryDetection={retryDetection} relist={!!state.relistOf} />
         ) : null}
-        {step === 2 ? <StepCondition board={board} /> : null}
-        {step === 3 ? <StepValue board={board} /> : null}
-        {step === 4 ? (
-          <StepReturn
-            board={board}
-            keyboardUp={keyboardUp}
-            areaRef={areaRef}
-            onFieldBlur={saveNow}
-          />
-        ) : null}
-        {step === 5 ? <StepHubs board={board} /> : null}
-        {step === 6 ? <StepReview board={board} /> : null}
+        {step === 2 ? <RdStepValue /> : null}
+        {step === 3 ? <RdStepHubs /> : null}
+        {step === 4 ? <RdStepReview actingShop={actingShop} /> : null}
       </ScrollView>
 
       {accessoryUp ? (
         <ImeAccessory
-          label={step === 1 ? "Next" : "Done"}
-          disabled={step === 1 && !canAdvance(state)}
-          onPress={() => {
-            // Step 5's button DISMISSES rather than advances. The chips below
-            // the fold are optional and reachable only once the keyboard is
-            // gone, and an accessory that skipped past them would make the
-            // group unreachable for anyone who started typing.
-            if (step === 4) Keyboard.dismiss();
-            else next();
-          }}
+          label="Next"
+          disabled={!canAdvance(state)}
+          onPress={next}
         />
       ) : (
-        <PostFooter board={board} safeBottom={insets.bottom}>
-          {step === 5 ? (
-            <View
-              style={{
-                height: chrome.hubFooterCounterRow,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <Text style={[textStyle(postType.helper), { color: postColor.inkMuted }]}>
-                {`${state.hubIds.length} of ${rules.maxHubs} chosen`}
-              </Text>
-              <Tappable
-                onPress={() => dispatch({ type: "hub/skip" })}
-                accessibilityRole="button"
-                style={{ minHeight: 44, justifyContent: "center", paddingLeft: 12 }}
-              >
-                <Text
-                  style={[textStyle(postType.smallTextLabel), { color: postColor.forest }]}
-                >
-                  Skip for now
-                </Text>
-              </Tappable>
-            </View>
-          ) : null}
-
-          {state.postError ? (
-            <Text
-              style={[
-                textStyle(postType.fieldError),
-                { color: postColor.warmInk, marginBottom: 10 },
-              ]}
-            >
-              {state.postError}
-            </Text>
-          ) : null}
-
+        <RdPostFooter safeBottom={insets.bottom}>
+          {state.postError ? <Text style={footStyles.error}>{state.postError}</Text> : null}
           {limit ? (
-            <Text
-              style={[
-                textStyle(postType.helper),
-                { color: postColor.inkSecondary, marginBottom: 10 },
-              ]}
-            >
-              {`You have posted several items quickly. You can post again in ${formatCountdown(
-                postCountdown,
-              )}.`}
+            <Text style={footStyles.note}>
+              {`You have posted several items quickly. You can post again in ${formatCountdown(postCountdown)}.`}
             </Text>
           ) : null}
-
-          <View style={{ marginTop: step === 5 ? chrome.hubFooterGap : 0 }}>
-            <PrimaryButton
-              label={footerLabel}
-              loading={state.posting}
-              // The spinner rides BESIDE the label rather than replacing it,
-              // which is what `loading` would do. "Checking your photo…" is the
-              // whole reason the button is disabled, so it is the one thing that
-              // must not be swapped out for a spinner.
-              icon={
-                checkingPhotos || waitingPhotos ? (
-                  <ActivityIndicator size="small" color={postColor.inkDisabled} />
-                ) : undefined
-              }
-              disabled={!canAdvance(state) || (limit !== null && postCountdown > 0)}
-              onPress={step === LAST_STEP ? () => void post() : next}
-            />
-          </View>
-        </PostFooter>
+          <RdPrimary
+            label={footerLabel}
+            icon={checkingPhotos || waitingPhotos || state.posting ? <ActivityIndicator size="small" color={rd.muted} /> : undefined}
+            disabled={state.posting || !canAdvance(state) || (limit !== null && postCountdown > 0)}
+            onPress={step === LAST_STEP ? () => void post() : next}
+          />
+          {step === 3 ? <Text style={footStyles.caption}>No hub near you? Post anyway and agree a place in chat.</Text> : null}
+          {step === LAST_STEP && firstReward ? <Text style={footStyles.caption}>{`Your first listing earns ${firstReward} points.`}</Text> : null}
+        </RdPostFooter>
       )}
 
       <CameraSheet
@@ -1050,3 +951,9 @@ function useAndroidBack(handler: () => void) {
     return () => subscription.remove();
   }, []);
 }
+
+const footStyles = StyleSheet.create({
+  error: { fontFamily: rf.semi, fontSize: 13, lineHeight: 18, color: rd.red },
+  note: { fontFamily: rf.regular, fontSize: 12.5, lineHeight: 17.5, color: rd.muted },
+  caption: { fontFamily: rf.regular, fontSize: 12, color: rd.muted, textAlign: "center" },
+});

@@ -190,8 +190,18 @@ export interface Detection {
 /* ─────────────────────────── the whole form ─────────────────────────── */
 
 export interface PostState {
-  /** 0-indexed. Seven steps, and the tick rail reads this directly. */
+  /**
+   * 0-indexed. FIVE steps since the redesign (30 Nov 2026): photos, details
+   * (what it is and its condition), value (and what you want back), hubs,
+   * review. `layout` marks a state written for the five; a draft without it
+   * was saved by the seven-step build and has its step mapped on restore.
+   */
   step: number;
+  layout?: 5;
+  /** The expired listing this draft relists (board 15c), if any. */
+  relistOf?: string;
+  /** The listing's own words. Optional; the title stands in when empty. */
+  description: string;
 
   photos: Photo[];
   /** Which photo the hero and the step-2 reference tile show. */
@@ -297,6 +307,8 @@ export interface PostState {
 export function initialState(): PostState {
   return {
     step: 0,
+    layout: 5,
+    description: "",
     photos: [],
     selectedPhoto: 0,
     detection: { phase: "idle", original: null, slow: false },
@@ -355,6 +367,7 @@ export type PostAction =
   | { type: "detect/brand-title"; value: string }
   | { type: "detect/undo" }
   | { type: "field/title"; value: string }
+  | { type: "field/description"; value: string }
   | { type: "field/category"; value: Category }
   /**
    * The Standard/Perishable toggle. ONE ACTION FOR BOTH DIRECTIONS, because
@@ -395,7 +408,18 @@ export type PostAction =
   | { type: "rate-limit/clear" }
   | { type: "restore"; state: PostState };
 
-export const LAST_STEP = 6;
+/** The description box's cap. The server takes more; a listing reads best short. */
+export const DESCRIPTION_MAX = 1000;
+
+export const LAST_STEP = 4;
+
+/** The value step, which the post goes back to when its AI ticket is refused. */
+export const VALUE_STEP = 2;
+
+/** A seven-step draft's step, on the five steps. */
+export function stepFromSevenStep(step: number): number {
+  return [0, 1, 1, 2, 2, 3, 4][Math.max(0, Math.min(6, step))] ?? 0;
+}
 
 /**
  * Every transition, plus one rule applied after it: an AI suggestion whose
@@ -562,6 +586,9 @@ function step(s: PostState, a: PostAction): PostState {
       // 200 and the design's is 70; the tighter one is the one a user can see,
       // so it is the one enforced.
       return { ...s, title: a.value.slice(0, rules.titleMax), titleEdited: true };
+
+    case "field/description":
+      return { ...s, description: a.value.slice(0, DESCRIPTION_MAX) };
 
     case "field/category":
       // A category change invalidates the valuation — the suggestion is a
@@ -799,7 +826,7 @@ export function canAdvance(s: PostState): boolean {
       return s.photos.some(isPostable);
     case 1:
       return s.category !== null && s.title.trim().length >= rules.titleMin;
-    case 3:
+    case VALUE_STEP:
       // The suggestion always advances. A typed field only advances with a
       // number in it — an empty own-value field is not "use the suggestion",
       // it is nothing, and posting nothing would post the suggestion under a
