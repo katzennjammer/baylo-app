@@ -12,6 +12,7 @@ import {
   type OfferDecided,
 } from "../../api/trades";
 import type { ActiveTrade, LiveOffer, MeetupPlan } from "../../api/types";
+import { useHome } from "../../api/home";
 import { clockTime } from "../../lib/format";
 import { grouped, meetupWhen, shortDate } from "../../lib/gap";
 import { bracketLabel } from "../../lib/brackets";
@@ -415,6 +416,10 @@ export function DonePanel({ trade }: { trade: ActiveTrade }) {
   const partner = present.firstName(trade.counterparty.name);
   const when = new Date(trade.updatedAt);
   const matched = trade.codesMatchedAt ? Date.parse(trade.codesMatchedAt) : null;
+  // Your balance after the rewards (gap C4, 30 Nov 2026): the live balance
+  // Home already reads, which includes this trade's points once it completes.
+  const { viewer, acting } = useHome();
+  const balance = acting ? acting.leaves : viewer?.leaves;
 
   if (trade.status !== "COMPLETED") {
     const headline = trade.status === "REJECTED" ? copy.tradeScreen.declinedBy(partner) : copy.tradeScreen.calledOff;
@@ -444,6 +449,9 @@ export function DonePanel({ trade }: { trade: ActiveTrade }) {
     }
   } else {
     rows.push({ label: "Trade reward", value: trade.rewardLeaves === null ? "None" : `+${trade.rewardLeaves} points` });
+  }
+  if (balance !== undefined && balance !== null) {
+    rows.push({ label: "Your balance now", value: `${balance.toLocaleString()} points` });
   }
   if (!trade.safeZoneHub && trade.meetup && !(trade.rewards ?? []).some((r) => r.kind === "SAFEZONE_MEETUP")) {
     rows.push({ label: "Safe hub reward", value: "Not eligible: this hub wasn't on both listings" });

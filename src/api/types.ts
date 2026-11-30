@@ -119,6 +119,8 @@ export interface SafeZoneHub {
   longitude: number;
   city: string;
   /** The "where exactly" note — the field that actually gets two people to one spot. */
+  /** Live listings offered at this hub; on GET /api/v1/hubs since 30 Nov 2026. */
+  listingCount?: number;
   landmark: string;
   /**
    * FALSE MEANS "still listed here, but this place is no longer a Safe Zone".
@@ -547,6 +549,10 @@ export interface ProfileMePayload {
     valueRejected: number;
     completedTrades: number;
     reviews: number;
+    /** Reviews per star over all of them (30 Nov 2026). Older servers omit it. */
+    stars?: Record<"1" | "2" | "3" | "4" | "5", number>;
+    /** Badges earned in all, shown or not (30 Nov 2026). Older servers omit it. */
+    achievements?: number;
     followers: number;
     following: number;
   };
@@ -613,7 +619,7 @@ export interface PublicProfilePayload {
       viewerRole?: "OWNER" | null;
     }) | null;
   };
-  counts: Pick<ProfileMePayload["counts"], "listed" | "completedTrades" | "reviews" | "followers" | "following">;
+  counts: Pick<ProfileMePayload["counts"], "listed" | "completedTrades" | "reviews" | "followers" | "following" | "stars" | "achievements">;
   follow: {
     status: "NONE" | "PENDING" | "ACCEPTED";
     followsYou: boolean;
@@ -633,6 +639,8 @@ export interface ProfileConnectionUser {
   trustTier: string | null;
   follow: { status: FollowStatus };
   followsYou: boolean;
+  /** When this follow began (30 Nov 2026). Older servers omit it. */
+  followedAt?: string | null;
 }
 
 /* ───────── GET /api/v1/trades — read for TWO fields, not for the tab ────── */

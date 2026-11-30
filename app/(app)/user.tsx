@@ -221,7 +221,7 @@ export default function UserProfileScreen() {
         }}
         badges={org ? null : {
           title: "Badges",
-          action: `${data.displayedAchievements.length} on show`,
+          action: data.counts.achievements !== undefined ? `${data.counts.achievements} earned` : `${data.displayedAchievements.length} on show`,
           list: data.displayedAchievements,
         }}
         tabs={{
@@ -269,7 +269,7 @@ export default function UserProfileScreen() {
           />
         </>
       ) : tab === "reviews" ? (
-        reviews.length > 0 ? <RdReviewSummary average={data.user.rating} total={data.counts.reviews} counts={starCounts(reviews)} /> : null
+        reviews.length > 0 ? <RdReviewSummary average={data.user.rating} total={data.counts.reviews} counts={starCounts(reviews, data.counts.stars)} /> : null
       ) : org ? (
         <ShopAbout dark={false} org={org} location={data.user.location} completedTrades={org.completedTrades ?? data.counts.completedTrades} />
       ) : (

@@ -237,7 +237,7 @@ export default function ProfileScreen() {
           />
         </>
       ) : tab === "reviews" ? (
-        reviews.length > 0 ? <RdReviewSummary average={profile?.user.rating ?? 0} total={profile?.counts.reviews ?? reviews.length} counts={starCounts(reviews)} /> : null
+        reviews.length > 0 ? <RdReviewSummary average={profile?.user.rating ?? 0} total={profile?.counts.reviews ?? reviews.length} counts={starCounts(reviews, profile?.counts.stars)} /> : null
       ) : (
         <RdShelf
           title={`Saved · ${likedCountLabel(liked.items, !!liked.hasNextPage)}`}
@@ -524,7 +524,7 @@ function ShopView({ orgUserId, onBack, onSwitchShop }: { orgUserId: string; onBa
           />
         </>
       ) : tab === "reviews" ? (
-        reviews.length > 0 ? <RdReviewSummary average={data.user.rating} total={data.counts.reviews} counts={starCounts(reviews)} /> : null
+        reviews.length > 0 ? <RdReviewSummary average={data.user.rating} total={data.counts.reviews} counts={starCounts(reviews, data.counts.stars)} /> : null
       ) : (
         <ShopAbout dark={false} org={org} location={data.user.location} completedTrades={org.completedTrades ?? data.counts.completedTrades} />
       )}

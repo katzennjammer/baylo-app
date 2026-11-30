@@ -72,7 +72,7 @@ export default function HubMapScreen() {
   // opens on "you + the hubs marked nearby", and nothing was marked, so the
   // matches for "Gaisano" sat off screen while the map stayed on you. Marking
   // the matches as nearby makes the map fit you AND them.
-  const mapHubs: MapHub[] = visible.map((h) => ({ id: h.id, name: h.name, type: h.type, latitude: h.latitude, longitude: h.longitude, isActive: h.isActive, nearby: !!needle }));
+  const mapHubs: MapHub[] = visible.map((h) => ({ id: h.id, name: h.name, type: h.type, latitude: h.latitude, longitude: h.longitude, isActive: h.isActive, nearby: !!needle, listings: h.listingCount }));
   /** A hub picked from the results list: the map opens centred on it. */
   const [picked, setPicked] = useState<string | undefined>(undefined);
 

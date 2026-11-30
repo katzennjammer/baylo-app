@@ -44,6 +44,7 @@ import { MarketChips, MarketSearchRow, type MarketChip } from "../../src/compone
 import { MarketTile } from "../../src/components/market/MarketTile";
 import { FoodNote, FoodRow } from "../../src/components/market/food";
 import { RdCheckBadge, RdClock } from "../../src/components/market/glyphs";
+import { ensureLocation } from "../../src/lib/location-ask";
 import { sizedImage } from "../../src/media/image-url";
 import { useRecommended } from "../../src/api/recommended";
 import { MASCOT } from "../../src/media/mascots";
@@ -509,6 +510,23 @@ export default function MarketplaceScreen() {
   const selectedCategories = filters.categories ?? [];
   const chips: MarketChip[] = [
     { key: "for-you", label: "For you", selected: forYou, onPress: clearEverything },
+    // "Near me" (30 Nov 2026): listings whose pickup point or Safe Hub is
+    // within 5 km. Asks for location only when tapped.
+    {
+      key: "near",
+      label: filters.near ? `Near me · ${filters.near.km} km` : "Near me",
+      selected: !!filters.near,
+      removable: true,
+      onPress: () => {
+        if (filters.near) {
+          setFilters((f) => ({ ...f, near: null }));
+          return;
+        }
+        void ensureLocation("To show listings within 5 km of you.").then((here) => {
+          if (here) setFilters((f) => ({ ...f, near: { lat: here.latitude, lng: here.longitude, km: 5 } }));
+        });
+      },
+    },
     // A chosen category sits right after "For you", as on board 2e.
     ...facets
       .filter((f) => selectedCategories.includes(f.category))

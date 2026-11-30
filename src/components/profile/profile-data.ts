@@ -74,7 +74,10 @@ export function ownTileLabel(item: Item, offers: number): { label: string | null
 }
 
 /** How many reviews gave 1..5 stars, from the ones loaded. Index 0 is 1 star. */
-export function starCounts(reviews: ProfileReview[]): number[] {
+export function starCounts(reviews: ProfileReview[], all?: Record<"1" | "2" | "3" | "4" | "5", number>): number[] {
+  // The server's count over every review when it sends one (30 Nov 2026);
+  // otherwise the reviews loaded so far.
+  if (all) return [all["1"], all["2"], all["3"], all["4"], all["5"]];
   const c = [0, 0, 0, 0, 0];
   for (const r of reviews) {
     const i = Math.min(5, Math.max(1, Math.round(r.rating))) - 1;

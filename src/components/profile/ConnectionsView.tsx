@@ -54,6 +54,17 @@ export function ConnectionsView({
   }, [query.users, search]);
   const sections = useMemo(() => {
     if (!ownFollowers) return [{ key: "all", title: null as string | null, users }];
+    // New and Earlier (board A8, 30 Nov 2026): followers from the last 7 days
+    // first. An older server sends no dates; then split by Follow back.
+    if (users.some((u) => u.followedAt)) {
+      const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const fresh = users.filter((u) => u.followedAt && Date.parse(u.followedAt) >= weekAgo);
+      const rest = users.filter((u) => !(u.followedAt && Date.parse(u.followedAt) >= weekAgo));
+      return [
+        { key: "new", title: fresh.length ? `New · ${fresh.length}` : null, users: fresh },
+        { key: "rest", title: fresh.length && rest.length ? "Earlier" : null, users: rest },
+      ].filter((sec) => sec.users.length > 0);
+    }
     const back = users.filter((u) => u.follow.status === "NONE");
     const rest = users.filter((u) => u.follow.status !== "NONE");
     return [

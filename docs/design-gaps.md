@@ -388,3 +388,12 @@ Built from the live mockup john approved ("Baylo dock and Home").
 - People tab (design Y2): the same switch, search and rows for you. No "No follow requests" box: following is immediate on the server already (POST /api/follows writes ACCEPTED). Only an older pending request shows above the list.
 - Chats: Chiggy is no longer first in the people strip.
 - New-follower dot: unread FOLLOW_REQUEST notifications ("started following you") put a red dot on your photo in the dock and "N new followers" with a count on the People row. Opening People marks them read.
+
+## Group 2: server changes, no schema change (30 Nov 2026, night)
+
+API branch `feat/profile-counts` (off integration/defense):
+- Profile (`/api/v1/profile/[id]` and `/me`): `counts.stars` (reviews per star over all reviews) and `counts.achievements` (badges earned in all). The app's split bars use the full counts, and someone's badges row reads "N earned".
+- Followers / following lists send `followedAt`. Your own followers split into "New" (last 7 days) and "Earlier".
+- Hubs (`/api/v1/hubs`) send `listingCount`. Map pins show a small green count after the name.
+- Browse radius also matches listings by their Safe Hubs, not only a pickup point. Market has a "Near me" chip (5 km, asks for location only when tapped).
+- Trade complete shows "Your balance now" from the live balance (app only).
