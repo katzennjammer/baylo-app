@@ -27,24 +27,51 @@ function hubLine(h: SafeZoneHub): string {
  */
 export function RdStepHubs() {
   const { state, dispatch } = usePost();
+  return <RdHubsPicker hubIds={state.hubIds} onToggle={(id) => dispatch({ type: "hub/toggle", id })} />;
+}
+
+/**
+ * The list-and-map hub choice itself, for the post flow and for "Where you can
+ * meet" on a live listing (edit-hubs). `extraHubs` are closed hubs the listing
+ * still names; `suggested` are the other trader's hubs, listed first.
+ */
+export function RdHubsPicker({
+  hubIds,
+  onToggle,
+  title = "Where can you meet?",
+  sub = `Pick up to ${rules.maxHubs} Safe Hubs. Traders choose one of them when they offer.`,
+  extraHubs = [],
+  suggested,
+}: {
+  hubIds: string[];
+  onToggle: (id: string) => void;
+  title?: string;
+  sub?: string;
+  extraHubs?: SafeZoneHub[];
+  suggested?: Set<string>;
+}) {
+  const state = { hubIds };
   const { data, isPending, isError } = useHubs();
   const here = useLastKnownLocation();
   const [q, setQ] = useState("");
   const [mapOpen, setMapOpen] = useState(false);
 
   const hubs = useMemo(() => {
-    const all = (data?.hubs ?? []).filter((h) => h.isActive || state.hubIds.includes(h.id));
+    const listed = data?.hubs ?? [];
+    const seen = new Set(listed.map((h) => h.id));
+    const all = [...listed, ...extraHubs.filter((h) => !seen.has(h.id))].filter((h) => h.isActive || hubIds.includes(h.id));
     if (!here) return all;
     return [...all].sort((a, b) => distanceKm(here.latitude, here.longitude, a) - distanceKm(here.latitude, here.longitude, b));
-  }, [data?.hubs, here, state.hubIds]);
+  }, [data?.hubs, here, hubIds, extraHubs]);
   const byId = useMemo(() => new Map(hubs.map((h) => [h.id, h])), [hubs]);
   const needle = q.trim().toLowerCase();
   const results = needle ? hubs.filter((h) => `${h.name} ${h.city} ${h.typeLabel}`.toLowerCase().includes(needle)) : [];
-  const near = needle ? hubs.filter((h) => !results.includes(h)).slice(0, 5) : hubs;
+  const theirs = !needle && suggested ? hubs.filter((h) => suggested.has(h.id) && h.isActive) : [];
+  const near = (needle ? hubs.filter((h) => !results.includes(h)).slice(0, 5) : hubs).filter((h) => !theirs.includes(h));
   const chosen = state.hubIds.map((id) => byId.get(id)).filter((h): h is SafeZoneHub => !!h);
   const atLimit = state.hubIds.length >= rules.maxHubs;
   const km = (h: SafeZoneHub) => (here ? formatDistanceKm(distanceKm(here.latitude, here.longitude, h)) : null);
-  const toggle = (id: string) => dispatch({ type: "hub/toggle", id });
+  const toggle = onToggle;
 
   const row = (h: SafeZoneHub) => {
     const on = state.hubIds.includes(h.id);
@@ -65,8 +92,8 @@ export function RdStepHubs() {
   return (
     <View style={[rdPost.body, { gap: 12 }]}>
       <View>
-        <Text style={s.h2}>Where can you meet?</Text>
-        <Text style={s.sub}>{`Pick up to ${rules.maxHubs} Safe Hubs. Traders choose one of them when they offer.`}</Text>
+        <Text style={s.h2}>{title}</Text>
+        <Text style={s.sub}>{sub}</Text>
       </View>
 
       <View style={s.searchRow}>
@@ -100,6 +127,12 @@ export function RdStepHubs() {
             <View>
               <Text style={s.section}>{`Results for "${q.trim()}"`}</Text>
               {results.length ? results.map(row) : <Text style={[rdPost.small, { paddingVertical: 11 }]}>No hub by that name.</Text>}
+            </View>
+          ) : null}
+          {theirs.length ? (
+            <View>
+              <Text style={s.section}>They already offer</Text>
+              {theirs.map(row)}
             </View>
           ) : null}
           {near.length ? (

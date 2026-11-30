@@ -1,26 +1,21 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { MascotEmptyState } from "../src/components/MascotEmptyState";
 import { useEffect, useMemo, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "../src/api/client";
 import { useHubs } from "../src/api/hubs";
 import { useItem, useUpdateItem } from "../src/api/item";
-import type { SafeZoneHub } from "../src/api/types";
 import { Splash } from "../src/components/Splash";
 import { Tappable } from "../src/components/Tappable";
-import { CheckIcon } from "../src/components/icons";
-import {
-  Hairline,
-  OfferScreenHost,
-  PrimaryButton,
-  SectionLabel,
-} from "../src/components/offer/chrome";
-import { CheckboxIcon } from "../src/components/post/post-icons";
+import { OfferScreenHost } from "../src/components/offer/chrome";
 import { Gutter, TradesBackTitle } from "../src/components/trades/chrome";
 import { TradesErrorPanel, TradesSkeleton } from "../src/components/trades/states";
-import { offerColor, offerSpace, offerType, textStyle } from "../src/theme/offer-tokens";
+import { offerColor, offerType, textStyle } from "../src/theme/offer-tokens";
 import { rules } from "../src/theme/post-tokens";
+import { rd, rf } from "../src/theme/redesign";
+import { PostBack, RdPostFooter, RdPrimary } from "../src/components/post/rd-post";
+import { RdHubsPicker } from "../src/components/post/RdStepHubs";
 
 /**
  * The Safe-Zone hubs on a listing you already posted.
@@ -87,13 +82,11 @@ export default function EditHubsScreen() {
    * Suggested ones first, then the rest alphabetical (the server's order),
    * closed ones last — a stable sort keeps each group's order.
    */
-  const rows = useMemo(() => {
-    const active = all.data?.hubs ?? [];
-    const seen = new Set(active.map((h) => h.id));
-    const closedButNamed = (item.data?.item.safeZones ?? []).filter((h) => !seen.has(h.id));
-    const rank = (h: SafeZoneHub) => (!h.isActive ? 2 : suggested.has(h.id) ? 0 : 1);
-    return [...active, ...closedButNamed].sort((a, b) => rank(a) - rank(b));
-  }, [all.data, item.data, suggested]);
+  const closedButNamed = useMemo(() => {
+    const seen = new Set((all.data?.hubs ?? []).map((h) => h.id));
+    return (item.data?.item.safeZones ?? []).filter((h) => !seen.has(h.id));
+  }, [all.data, item.data]);
+  const insets = useSafeAreaInsets();
 
   const apiError = item.error instanceof ApiError ? item.error : null;
   if (apiError?.code === "UNAUTHENTICATED") return <Splash waitingOn="Signing you back in" />;
@@ -136,8 +129,7 @@ export default function EditHubsScreen() {
   const original = (item.data.item.safeZones ?? []).map((h) => h.id);
   const dirty =
     chosen.length !== original.length || chosen.some((id) => !original.includes(id));
-  const atLimit = chosen.length >= rules.maxHubs;
-  const hasSuggested = rows.some((h) => suggested.has(h.id) && h.isActive);
+  const hasSuggested = (all.data?.hubs ?? []).some((h) => suggested.has(h.id) && h.isActive);
 
   const toggle = (id: string) => {
     setFailure(null);
@@ -164,132 +156,39 @@ export default function EditHubsScreen() {
   };
 
   return (
-    <OfferScreenHost imeInset={0} dimmed={update.isPending}>
-      <TradesBackTitle title={title} onBack={() => router.back()} />
-      <ScrollView contentContainerStyle={{ paddingBottom: 30 }} keyboardShouldPersistTaps="handled">
-        <Gutter style={{ paddingTop: 14, gap: 6 }}>
-          <Text style={[textStyle(offerType.itemTitleRow), { color: offerColor.ink }]}>
-            {item.data.item.title}
-          </Text>
-          <Text style={[textStyle(offerType.body), { color: offerColor.inkSecondary }]}>
-            Pick up to five public places. Traders will choose from these when they arrange to
-            meet, and a meeting at a hub you both offer earns the safe hub reward.
-          </Text>
-          {atLimit ? (
-            <Text style={[textStyle(offerType.helper), { color: offerColor.inkTertiary }]}>
-              That is five places. Uncheck one to add another.
-            </Text>
-          ) : null}
-        </Gutter>
-
-        {failure ? (
-          <Gutter style={{ paddingTop: 12 }}>
-            <Text style={[textStyle(offerType.body), { color: offerColor.warm }]}>{failure}</Text>
-          </Gutter>
-        ) : null}
-
-        <View style={{ height: 14 }} />
-
-        {rows.length === 0 ? (
-          <MascotEmptyState pose="search" size={100} title="No safe hubs yet" message="There are no safe hubs to choose from right now. They are added city by city." />
-        ) : (
-          <>
-            {hasSuggested ? <SectionLabel>They already offer — adding one makes it shared</SectionLabel> : null}
-            <Hairline />
-            {rows.map((hub, i) => {
-              const selected = chosen.includes(hub.id);
-              // The one label change on the way down the list: the first row
-              // that is not a suggestion, when suggestions came first.
-              const firstOther =
-                hasSuggested && i > 0 && !suggested.has(hub.id) && suggested.has(rows[i - 1]!.id);
-              return (
-                <View key={hub.id}>
-                  {firstOther ? (
-                    <>
-                      <View style={{ height: 14 }} />
-                      <SectionLabel>All hubs</SectionLabel>
-                      <Hairline />
-                    </>
-                  ) : null}
-                  <HubRow
-                    hub={hub}
-                    selected={selected}
-                    disabled={atLimit && !selected}
-                    onPress={() => toggle(hub.id)}
-                  />
-                  <Hairline />
-                </View>
-              );
-            })}
-          </>
-        )}
-
-        <Gutter style={{ paddingTop: 20 }}>
-          <PrimaryButton
-            label={update.isPending ? "Saving…" : "Save"}
-            onPress={save}
-            disabled={!dirty || update.isPending}
-            disabledHint="Nothing has changed yet"
-          />
-        </Gutter>
-      </ScrollView>
-    </OfferScreenHost>
-  );
-}
-
-/**
- * One hub, as a checkbox. The meetup screen's row is a radio; this is the
- * listing's own set and several can be on at once.
- */
-function HubRow({
-  hub,
-  selected,
-  disabled,
-  onPress,
-}: {
-  hub: SafeZoneHub;
-  selected: boolean;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Tappable
-      onPress={disabled ? undefined : onPress}
-      disabled={disabled}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: selected, disabled }}
-      accessibilityLabel={`${hub.name}, ${hub.city}${hub.isActive ? "" : ", closed"}`}
-      style={{
-        paddingHorizontal: offerSpace.screenX,
-        paddingVertical: 12,
-        backgroundColor: selected ? offerColor.tintGreen : undefined,
-        opacity: disabled ? 0.5 : 1,
-      }}
-      pressedStyle={{ opacity: 0.85 }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Text style={[textStyle(offerType.body), { color: offerColor.ink }]} numberOfLines={1}>
-            {hub.name}
-          </Text>
-          <Text
-            style={[textStyle(offerType.helper), { color: offerColor.inkTertiary }]}
-            numberOfLines={1}
-          >
-            {hub.landmark}
-          </Text>
-          {!hub.isActive ? (
-            <Text style={[textStyle(offerType.helper), { color: offerColor.warm }]}>
-              Closed — still on your listing until you uncheck it
-            </Text>
-          ) : null}
-        </View>
-        {selected ? (
-          <CheckIcon size={18} stroke={2} color={offerColor.green} />
-        ) : (
-          <CheckboxIcon size={18} stroke={1.5} color={offerColor.hairline} />
-        )}
+    <View style={[es.root, { paddingTop: insets.top }]}>
+      <View style={es.head}>
+        <Tappable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={es.headBtn}>
+          <PostBack />
+        </Tappable>
+        <Text style={es.headTitle} numberOfLines={1}>{title}</Text>
       </View>
-    </Tappable>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
+        <RdHubsPicker
+          hubIds={chosen}
+          onToggle={toggle}
+          title={item.data.item.title}
+          sub={`Pick up to ${rules.maxHubs} Safe Hubs. Traders choose one of them when they arrange to meet, and meeting at a hub you both offer earns the safe hub reward.`}
+          extraHubs={closedButNamed}
+          suggested={hasSuggested ? suggested : undefined}
+        />
+      </ScrollView>
+      <RdPostFooter safeBottom={insets.bottom}>
+        {failure ? <Text style={es.failure}>{failure}</Text> : null}
+        <RdPrimary
+          label={update.isPending ? "Saving…" : "Save changes"}
+          onPress={save}
+          disabled={!dirty || update.isPending}
+        />
+      </RdPostFooter>
+    </View>
   );
 }
+
+const es = StyleSheet.create({
+  root: { flex: 1, backgroundColor: rd.white },
+  head: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, height: 56, borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
+  headBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  headTitle: { flex: 1, fontFamily: rf.bold, fontSize: 17, color: rd.ink },
+  failure: { fontFamily: rf.regular, fontSize: 13, color: rd.red, marginBottom: 8, textAlign: "center" },
+});

@@ -26,6 +26,7 @@ import { useLike } from "../../src/api/social";
 import { usePullToRefresh } from "../../src/lib/pull-to-refresh";
 import { useRefetchOnFocus } from "../../src/lib/refetch-on-focus";
 import { useTabReselect } from "../../src/lib/tab-reselect";
+import { useSession } from "../../src/auth/session";
 import { ShareListingSheet } from "../../src/components/messages/ShareListingSheet";
 import type { Item } from "../../src/api/types";
 
@@ -139,6 +140,7 @@ export default function HomeScreen() {
     hasNextPage,
     isFetchingNextPage,
   } = useHome();
+  const sessionUserId = useSession().session?.user.id ?? null;
 
   // The first-time tour starts on this feed since the top chrome (29 Nov
   // 2026): the composer it points at is here. Once the first load settled.
@@ -224,6 +226,7 @@ export default function HomeScreen() {
           <FeedCard
             item={row.item}
             viewerId={viewer?.id ?? null}
+            otherOwnId={acting?.orgUserId ?? sessionUserId}
             onOffer={openItem}
             onOpen={openItem}
             onLike={onLike}
@@ -236,7 +239,7 @@ export default function HomeScreen() {
         </View>
       );
     },
-    [openItem, onLike, onShare, openComments, openMenu],
+    [openItem, onLike, onShare, openComments, openMenu, viewer?.id, acting?.orgUserId, sessionUserId],
   );
 
   // Resolved fresh on every render. `?? null` because the sheets take null for

@@ -350,6 +350,9 @@ export default function StoryViewer() {
    * so both go to the author as an ordinary chat message that names the
    * listing; the chat carries the conversation from there.
    */
+  /** A `story_reply` message: the chat draws it with the story's photo. */
+  const storyPayload = (extra: { text: string } | { reaction: string }) =>
+    JSON.stringify({ type: "story_reply", itemId: item.id, title: item.title, imageUrl: item.images[0] ?? null, ...extra });
   const sendToAuthor = (content: string, done: string) => {
     if (send.isPending) return;
     send.mutate(
@@ -366,7 +369,7 @@ export default function StoryViewer() {
   const sendReply = () => {
     const text = reply.trim();
     if (!text) return;
-    sendToAuthor(`Replying to your story (${item.title}): ${text}`, "Reply sent");
+    sendToAuthor(storyPayload({ text }), "Reply sent");
     setReply("");
     Keyboard.dismiss();
     resume();
@@ -498,7 +501,7 @@ export default function StoryViewer() {
               {!keyboardUp ? (
                 <View style={s.reactRow}>
                   {REACTIONS.map((r) => (
-                    <Tappable key={r} onPress={() => sendToAuthor(`${r} Reacted to your story: ${item.title}`, `Sent ${r}`)} accessibilityRole="button" accessibilityLabel={`React ${r}`} style={s.react} pressedStyle={s.iconPressed}>
+                    <Tappable key={r} onPress={() => sendToAuthor(storyPayload({ reaction: r }), `Sent ${r}`)} accessibilityRole="button" accessibilityLabel={`React ${r}`} style={s.react} pressedStyle={s.iconPressed}>
                       <Text style={s.reactGlyph}>{r}</Text>
                     </Tappable>
                   ))}

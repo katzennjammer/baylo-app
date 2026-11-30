@@ -554,6 +554,17 @@ export default function MessagesThreadScreen() {
     );
   };
 
+  // Quick replies ("Is this still available?") only make sense once the chat
+  // is about a listing: an offer, a shared listing or a story reply in it.
+  const aboutAListing = useMemo(
+    () =>
+      sortedMessages.some((m) => {
+        const k = payloadTypeOf(m.content);
+        return k === "offer" || k === "offer_update" || k === "shared_post" || k === "story_reply" || k === "trade_completed";
+      }),
+    [sortedMessages],
+  );
+
   // Messenger's layout, computed once per message list: a centred time where
   // the gap is long, runs of one sender's messages (only the run's last bubble
   // carries the face), and "Seen"/"Sent" under your newest message.
@@ -821,7 +832,7 @@ export default function MessagesThreadScreen() {
                   <SwipeToReply enabled={!isSystem && !message.id.startsWith("local-")} onReply={() => setReplyingTo(message)}>
                   <ChatBubble
                     mine={mine}
-                    kind={isSystem ? "status" : isOffer ? "card" : payloadType === "image" ? "media" : "bubble"}
+                    kind={isSystem ? "status" : isOffer ? "card" : payloadType === "image" || payloadType === "story_reply" ? "media" : "bubble"}
                     position={position}
                     footer={footer}
                     avatar={avatarNode(24)}
@@ -927,7 +938,7 @@ export default function MessagesThreadScreen() {
                 <Text style={styles.trayText}>Photos</Text>
               </Tappable>
             </View>
-          ) : !composing && !replyingTo && !keyboardUp ? (
+          ) : !composing && !replyingTo && !keyboardUp && aboutAListing ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={styles.quickRow}>
               {QUICK_REPLIES.map((q) => (
                 <Tappable key={q} onPress={() => void onSend(q)} disabled={sending} accessibilityRole="button" accessibilityLabel={`Send: ${q}`} style={styles.quick} pressedStyle={{ backgroundColor: rd.lineSoft }}>

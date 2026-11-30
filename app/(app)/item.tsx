@@ -1246,19 +1246,9 @@ function BottomBar({
   if (!canOffer || action === "UNAVAILABLE") return row(inert("Not available"));
   if (ended) return row(inert("This listing has ended"));
   if (incomingOfferId && !existingOfferId) return row(green("See their offer", () => onSeeIncoming(incomingOfferId)));
-  if (sendAs.shopName && !sendAs.shopVerified && !existingOfferId) {
-    return row(
-      inert(`Send offer as ${sendAs.shopName}`),
-      "Only verified shops can send offers. Switch to your personal profile to send one.",
-    );
-  }
-  if (sendAs.otherAccount && !existingOfferId) {
-    return row(
-      inert("Offer already sent"),
-      `You already have an offer on this listing as ${sendAs.otherAccount}. Switch to ${sendAs.otherAccount} to see it.`,
-    );
-  }
-  if (lock) {
+  // The lock comes before the other-account notes: an account without
+  // Premium can't offer here, whatever another of your accounts has sent.
+  if (lock && !existingOfferId) {
     // Board 3d: the lock replaces Send offer. It never implies a purchase is
     // possible today; the Premium sheet says payments are not open yet.
     const c = lock.kind === "vip" ? vipCopy : premiumCopy;
@@ -1271,10 +1261,22 @@ function BottomBar({
         pressedStyle={s.pressed}
       >
         <RdLock size={16} color={rd.yellow} w={2.4} />
-        <Text style={[s.mainText, { fontSize: 14 }]} numberOfLines={1} adjustsFontSizeToFit>
-          {c.see}
+        <Text style={[s.mainText, { flexShrink: 1 }]} numberOfLines={1}>
+          {c.seeShort}
         </Text>
       </Tappable>,
+    );
+  }
+  if (sendAs.shopName && !sendAs.shopVerified && !existingOfferId) {
+    return row(
+      inert(`Send offer as ${sendAs.shopName}`),
+      "Only verified shops can send offers. Switch to your personal profile to send one.",
+    );
+  }
+  if (sendAs.otherAccount && !existingOfferId) {
+    return row(
+      inert("Offer already sent"),
+      `You already have an offer on this listing as ${sendAs.otherAccount}. Switch to ${sendAs.otherAccount} to see it.`,
     );
   }
   return row(

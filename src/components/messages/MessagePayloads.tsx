@@ -92,6 +92,10 @@ export function previewFromContent(content: string, fromMe: boolean): string {
       return "Trade completed";
     case "shared_post":
       return `Shared: ${parsed.postItem ?? "a post"}`;
+    case "story_reply":
+      return typeof parsed.reaction === "string"
+        ? `${parsed.reaction} ${fromMe ? "You reacted to their story" : "Reacted to your story"}`
+        : `${fromMe ? "You replied to their story" : "Replied to your story"}: ${flatPreview(String(parsed.text ?? ""))}`;
     case "image":
       return "Sent an image";
     case "voice":
@@ -221,6 +225,45 @@ export function renderMessageBody({
             <Text style={rated ? styles.doneSubMuted : styles.doneSub}>{rated ? `You rated ${first}` : `Rate ${first} ›`}</Text>
           </View>
         </Tappable>
+      );
+    }
+    case "story_reply": {
+      // A reply or reaction from the story viewer (H1): which story it
+      // answers, as a small photo that opens the listing, then the words or
+      // the emoji. Drawn bare (the thread passes kind "media").
+      const imageUrl = typeof parsed.imageUrl === "string" ? parsed.imageUrl : null;
+      const title = typeof parsed.title === "string" ? parsed.title : "a story";
+      const itemId = typeof parsed.itemId === "string" ? parsed.itemId : null;
+      const reaction = typeof parsed.reaction === "string" ? parsed.reaction : null;
+      const text = typeof parsed.text === "string" ? parsed.text : "";
+      const label = reaction
+        ? mine ? "You reacted to their story" : "Reacted to your story"
+        : mine ? "You replied to their story" : "Replied to your story";
+      return (
+        <View style={[styles.storyReply, { alignItems: mine ? "flex-end" : "flex-start" }]}>
+          <Text style={styles.storyLabel}>{label}</Text>
+          <Pressable
+            onPress={itemId && onSharedPostPress ? () => onSharedPostPress(itemId) : undefined}
+            disabled={!itemId || !onSharedPostPress}
+            accessibilityRole={itemId ? "link" : undefined}
+            accessibilityLabel={`Story: ${title}`}
+            style={styles.storyThumb}
+          >
+            {imageUrl ? (
+              <Image source={{ uri: sizedImage(imageUrl, "card") }} contentFit="cover" style={StyleSheet.absoluteFill} />
+            ) : null}
+            <View style={styles.storyThumbShade}>
+              <Text style={styles.storyThumbTitle} numberOfLines={2}>{title}</Text>
+            </View>
+          </Pressable>
+          {reaction ? (
+            <Text style={styles.storyReaction}>{reaction}</Text>
+          ) : text ? (
+            <View style={[styles.storyBubble, mine ? styles.storyBubbleMine : styles.storyBubbleTheir]}>
+              <Text style={[styles.text, mine ? { color: rd.white } : { color: rd.ink }]}>{text}</Text>
+            </View>
+          ) : null}
+        </View>
       );
     }
     case "shared_post": {
@@ -435,6 +478,15 @@ const styles = StyleSheet.create({
   doneTitle: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
   doneSub: { fontFamily: rf.bold, fontSize: 12.5, color: rd.green, marginTop: 2 },
   doneSubMuted: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 2 },
+  storyReply: { gap: 4 },
+  storyLabel: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
+  storyThumb: { width: 96, height: 150, borderRadius: 12, overflow: "hidden", backgroundColor: rd.lineSoft, justifyContent: "flex-end" },
+  storyThumbShade: { backgroundColor: "rgba(18,20,15,0.45)", paddingHorizontal: 6, paddingVertical: 5 },
+  storyThumbTitle: { fontFamily: rf.semi, fontSize: 11, lineHeight: 13, color: rd.white },
+  storyReaction: { fontSize: 34, lineHeight: 40 },
+  storyBubble: { borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8 },
+  storyBubbleMine: { backgroundColor: rd.green },
+  storyBubbleTheir: { backgroundColor: rd.control },
   sharedCard: {
     borderRadius: 16,
     overflow: "hidden",

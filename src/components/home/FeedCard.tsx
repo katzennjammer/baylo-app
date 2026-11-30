@@ -130,6 +130,7 @@ export const FeedCard = memo(function FeedCard({
   onOpen,
   offerLayout = OFFER_LAYOUT,
   viewerId = null,
+  otherOwnId = null,
 }: {
   item: Item;
   /** A tap on the photo opens the listing. A sideways swipe does not. */
@@ -146,6 +147,12 @@ export const FeedCard = memo(function FeedCard({
   offerLayout?: OfferLayout;
   /** Own listings suppress the offer action even when the item is still listed. */
   viewerId?: string | null;
+  /**
+   * The viewer's other account (the acting shop's, or the person's while
+   * acting as a shop). Its listings are theirs too, and the server refuses an
+   * offer to your own account, so no "Offer trade" on those either.
+   */
+  otherOwnId?: string | null;
 }) {
   // "Rising trader · Lapu-Lapu · 20h ago". The tier moved here from the badge
   // beside the name (1 Oct 2026); the place is the marketplace cards' own
@@ -159,7 +166,7 @@ export const FeedCard = memo(function FeedCard({
   const meta = [standing, area, when].filter(Boolean).join(" · ");
   const wanted = item.wanted?.trim();
   const perishable = item.perishable ?? null;
-  const isOwnListing = viewerId !== null && item.owner.id === viewerId;
+  const isOwnListing = (viewerId !== null && item.owner.id === viewerId) || (otherOwnId !== null && item.owner.id === otherOwnId);
   const { gridReach } = useReach();
   const inReach =
     !isOwnListing && gridReach != null && item.valueLeaves !== null && bracketsBeyondReach(item.valueLeaves, gridReach) === 0;
