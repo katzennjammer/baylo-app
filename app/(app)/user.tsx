@@ -267,10 +267,11 @@ export default function UserProfileScreen() {
             reviews={reviews}
             onSeeAll={() => router.push({ pathname: "/profile-reviews", params: { id: data.user.id, name: org?.name ?? data.user.name } })}
             onReviewer={(rid) => router.push({ pathname: "/user", params: { id: rid } })}
+            tagCounts={data.counts.reviewTags}
           />
         </>
       ) : tab === "reviews" ? (
-        reviews.length > 0 ? <RdReviewSummary average={data.user.rating} total={data.counts.reviews} counts={starCounts(reviews, data.counts.stars)} /> : null
+        reviews.length > 0 ? <RdReviewSummary average={data.user.rating} total={data.counts.reviews} counts={starCounts(reviews, data.counts.stars)} tags={data.counts.reviewTags} /> : null
       ) : org ? (
         <ShopAbout dark={false} org={org} location={data.user.location} completedTrades={org.completedTrades ?? data.counts.completedTrades} />
       ) : (

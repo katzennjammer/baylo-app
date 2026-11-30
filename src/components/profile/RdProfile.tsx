@@ -416,14 +416,43 @@ export function tradedWhat(title: string): string {
 }
 
 /** "What traders say": the summary line and a sideways strip of quote cards. */
-export function RdReviewStrip({ rating, total, onSeeAll, reviews, onReviewer }: {
+/** Review tags given to someone, "On time 5", most-given first (1 Dec 2026). */
+export function RdTagCounts({ tags, pad = true }: { tags?: { tag: string; label: string; count: number }[]; pad?: boolean }) {
+  if (!tags || tags.length === 0) return null;
+  return (
+    <View style={[s.tagCounts, pad && { paddingHorizontal: 16 }]}>
+      {tags.map((t) => (
+        <View key={t.tag} style={s.tagCount} accessibilityLabel={`${t.label}, ${t.count}`}>
+          <Text style={s.tagCountText}>{t.label}</Text>
+          <Text style={s.tagCountNum}>{t.count}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** The tags on one review, small and quiet. */
+function ReviewTags({ tags }: { tags?: { tag: string; label: string }[] }) {
+  if (!tags || tags.length === 0) return null;
+  return (
+    <View style={s.reviewTags}>
+      {tags.map((t) => (
+        <View key={t.tag} style={s.reviewTag}><Text style={s.reviewTagText}>{t.label}</Text></View>
+      ))}
+    </View>
+  );
+}
+
+export function RdReviewStrip({ rating, total, onSeeAll, reviews, onReviewer, tagCounts }: {
   rating: number | null;
   total: number;
   onSeeAll: () => void;
   reviews: ProfileReview[];
   onReviewer: (id: string) => void;
+  /** counts.reviewTags: shown under the heading. */
+  tagCounts?: { tag: string; label: string; count: number }[];
 }) {
-  const quoted = reviews.filter((r) => r.comment?.trim()).slice(0, 6);
+  const quoted = reviews.filter((r) => r.comment?.trim() || (r.tags?.length ?? 0) > 0).slice(0, 6);
   if (total === 0 && quoted.length === 0) return null;
   return (
     <View style={s.say}>
@@ -434,6 +463,7 @@ export function RdReviewStrip({ rating, total, onSeeAll, reviews, onReviewer }: 
           <Text onPress={onSeeAll} accessibilityRole="link" style={{ color: rd.ink }}>See all</Text>
         </Text>
       </View>
+      {tagCounts && tagCounts.length > 0 ? <View style={{ paddingBottom: 10 }}><RdTagCounts tags={tagCounts} /></View> : null}
       {quoted.length > 0 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.sayRow}>
           {quoted.map((r) => (
@@ -442,7 +472,8 @@ export function RdReviewStrip({ rating, total, onSeeAll, reviews, onReviewer }: 
                 <Text style={s.quoteMark}>{"“"}</Text>
                 <RdStars rating={r.rating} size={14} />
               </View>
-              <Text style={s.quoteText} numberOfLines={3}>{r.comment!.trim()}</Text>
+              {r.comment?.trim() ? <Text style={s.quoteText} numberOfLines={3}>{r.comment.trim()}</Text> : null}
+              <ReviewTags tags={r.tags} />
               <Tappable onPress={() => onReviewer(r.reviewer.id)} accessibilityRole="button" style={s.quoteBy}>
                 <RdFace uri={r.reviewer.avatar} name={r.reviewer.name} size={28} fontSize={12} />
                 <View style={{ minWidth: 0, flex: 1 }}>
@@ -474,9 +505,10 @@ export function RdReviewRow({ review, onReviewer, onItem }: { review: ProfileRev
       </View>
       {words ? (
         <Text style={s.quoteText}>{words}</Text>
-      ) : (
+      ) : (review.tags?.length ?? 0) > 0 ? null : (
         <Text style={s.reviewNoWords}>{`Rated ${review.rating} ${review.rating === 1 ? "star" : "stars"}, no words.`}</Text>
       )}
+      <ReviewTags tags={review.tags} />
       <View style={s.reviewFoot}>
         <Tappable onPress={onReviewer} accessibilityRole="button" style={s.reviewBy}>
           <RdFace uri={review.reviewer.avatar} name={review.reviewer.name} size={28} fontSize={12} />
@@ -502,9 +534,10 @@ export function RdReviewRow({ review, onReviewer, onItem }: { review: ProfileRev
 }
 
 /** The big average, its stars, and the 5-to-1 bars (board 7c). */
-export function RdReviewSummary({ average, total, counts }: { average: number; total: number; counts: number[] }) {
+export function RdReviewSummary({ average, total, counts, tags }: { average: number; total: number; counts: number[]; tags?: { tag: string; label: string; count: number }[] }) {
   const most = Math.max(1, counts.reduce((a, b) => a + b, 0));
   return (
+    <View>
     <View style={s.summary}>
       <View style={s.summaryLeft}>
         <Text style={s.summaryBig}>{total > 0 ? average.toFixed(1) : "–"}</Text>
@@ -523,6 +556,8 @@ export function RdReviewSummary({ average, total, counts }: { average: number; t
           );
         })}
       </View>
+    </View>
+    {tags && tags.length > 0 ? <View style={{ paddingBottom: 12 }}><RdTagCounts tags={tags} /></View> : null}
     </View>
   );
 }
@@ -616,6 +651,13 @@ const s = StyleSheet.create({
   quoteTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   quoteMark: { fontFamily: rf.display, fontSize: 34, lineHeight: 30, height: 22, color: rd.chipLine, paddingTop: 2 },
   quoteText: { fontFamily: rf.medium, fontSize: 14.5, lineHeight: 20, color: rd.ink },
+  tagCounts: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
+  tagCount: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#e7f3e9", borderRadius: 999, paddingVertical: 5, paddingHorizontal: 11 },
+  tagCountText: { fontFamily: rf.semi, fontSize: 12.5, color: rd.green },
+  tagCountNum: { fontFamily: rf.bold, fontSize: 12.5, color: rd.green },
+  reviewTags: { flexDirection: "row", flexWrap: "wrap", gap: 5, marginTop: 6 },
+  reviewTag: { backgroundColor: rd.lineSoft, borderRadius: 999, paddingVertical: 3, paddingHorizontal: 9 },
+  reviewTagText: { fontFamily: rf.medium, fontSize: 11.5, color: rd.ink2 },
   quoteBy: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: "auto" },
   quoteName: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
   quoteSub: { fontFamily: rf.regular, fontSize: 11.5, color: rd.muted },

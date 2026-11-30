@@ -557,6 +557,8 @@ export interface ProfileMePayload {
     stars?: Record<"1" | "2" | "3" | "4" | "5", number>;
     /** Badges earned in all, shown or not (30 Nov 2026). Older servers omit it. */
     achievements?: number;
+    /** Review tags given to this person, most-given first (1 Dec 2026). */
+    reviewTags?: { tag: string; label: string; count: number }[];
     followers: number;
     following: number;
   };
@@ -625,7 +627,7 @@ export interface PublicProfilePayload {
       viewerRole?: "OWNER" | null;
     }) | null;
   };
-  counts: Pick<ProfileMePayload["counts"], "listed" | "completedTrades" | "reviews" | "followers" | "following" | "stars" | "achievements">;
+  counts: Pick<ProfileMePayload["counts"], "listed" | "completedTrades" | "reviews" | "followers" | "following" | "stars" | "achievements" | "reviewTags">;
   follow: {
     status: "NONE" | "PENDING" | "ACCEPTED";
     followsYou: boolean;

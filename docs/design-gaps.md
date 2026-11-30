@@ -55,8 +55,10 @@ Updated each phase. Board numbers match the design canvas.
   beside a shop's name.
 - **New message button (5):** there's no "start a chat with anyone" screen. It
   opens the People tab.
-- **Review tags (C3):** "On time", "Friendly" and the others have no field of
-  their own. They're added to the start of the review comment.
+- **Review tags (C3):** done 1 Dec 2026 (new Review.tags, owner-approved).
+  The four tags are saved as their own field, not in the comment. Reviews
+  show their tags, and profiles show the counts ("On time 5") under "What
+  traders say" and on the Reviews tab.
 - **Points balance on Trade complete (C4):** the trade doesn't carry your new
   balance.
 

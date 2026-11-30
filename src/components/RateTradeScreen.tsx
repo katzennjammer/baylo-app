@@ -102,7 +102,7 @@ export default function RateTradeScreen() {
     }
     setError(null);
     submit.mutate(
-      { tradeId: id, stars, comment: [tags.join(" · "), comment.trim()].filter(Boolean).join(". ").slice(0, 400) },
+      { tradeId: id, stars, comment: comment.trim().slice(0, 400), tags },
       {
         onSuccess: () =>
           showDialog(
@@ -230,7 +230,7 @@ export default function RateTradeScreen() {
         {!alreadyRated ? (
           <>
             <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6 }}>
-              {TAGS.map((tag) => {
+              {TAGS.map(({ code: tag, label }) => {
                 const on = tags.includes(tag);
                 return (
                   <Pressable
@@ -240,7 +240,7 @@ export default function RateTradeScreen() {
                     accessibilityState={{ checked: on }}
                     style={[r.tag, on ? r.tagOn : null]}
                   >
-                    <Text style={[r.tagText, on ? { color: rd.white } : null]}>{tag}</Text>
+                    <Text style={[r.tagText, on ? { color: rd.white } : null]}>{label}</Text>
                   </Pressable>
                 );
               })}
@@ -290,8 +290,16 @@ export default function RateTradeScreen() {
   );
 }
 
-/** Board C3's quick tags. They go in front of the comment, so they need no new field. */
-const TAGS = ["On time", "Item as described", "Friendly", "Easy to talk to"] as const;
+/**
+ * Board C3's quick tags, sent as codes in their own field (Review.tags,
+ * 1 Dec 2026). The server knows these four codes and drops anything else.
+ */
+const TAGS = [
+  { code: "ON_TIME", label: "On time" },
+  { code: "AS_DESCRIBED", label: "Item as described" },
+  { code: "FRIENDLY", label: "Friendly" },
+  { code: "EASY_TO_TALK_TO", label: "Easy to talk to" },
+] as const;
 
 const r = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingLeft: 4, paddingRight: 10, borderBottomWidth: 1, borderBottomColor: rd.line },

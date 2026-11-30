@@ -234,10 +234,11 @@ export default function ProfileScreen() {
             reviews={reviews}
             onSeeAll={() => router.push({ pathname: "/profile-reviews", params: { id: user?.id ?? "", name } })}
             onReviewer={(id) => router.push({ pathname: "/user", params: { id } })}
+            tagCounts={profile?.counts.reviewTags}
           />
         </>
       ) : tab === "reviews" ? (
-        reviews.length > 0 ? <RdReviewSummary average={profile?.user.rating ?? 0} total={profile?.counts.reviews ?? reviews.length} counts={starCounts(reviews, profile?.counts.stars)} /> : null
+        reviews.length > 0 ? <RdReviewSummary average={profile?.user.rating ?? 0} total={profile?.counts.reviews ?? reviews.length} counts={starCounts(reviews, profile?.counts.stars)} tags={profile?.counts.reviewTags} /> : null
       ) : (
         <RdShelf
           title={`Saved · ${likedCountLabel(liked.items, !!liked.hasNextPage)}`}
@@ -521,10 +522,11 @@ function ShopView({ orgUserId, onBack, onSwitchShop }: { orgUserId: string; onBa
             reviews={reviews}
             onSeeAll={() => router.push({ pathname: "/profile-reviews", params: { id: data.user.id, name: org.name } })}
             onReviewer={(id) => router.push({ pathname: "/user", params: { id } })}
+            tagCounts={data.counts.reviewTags}
           />
         </>
       ) : tab === "reviews" ? (
-        reviews.length > 0 ? <RdReviewSummary average={data.user.rating} total={data.counts.reviews} counts={starCounts(reviews, data.counts.stars)} /> : null
+        reviews.length > 0 ? <RdReviewSummary average={data.user.rating} total={data.counts.reviews} counts={starCounts(reviews, data.counts.stars)} tags={data.counts.reviewTags} /> : null
       ) : (
         <ShopAbout dark={false} org={org} location={data.user.location} completedTrades={org.completedTrades ?? data.counts.completedTrades} />
       )}

@@ -164,7 +164,7 @@ export function useSubmitTradeReview() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: { tradeId: string; stars: number; comment?: string }) => {
+    mutationFn: async (input: { tradeId: string; stars: number; comment?: string; tags?: string[] }) => {
       const res = await request("/api/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -172,6 +172,8 @@ export function useSubmitTradeReview() {
           tradeId: input.tradeId,
           stars: input.stars,
           ...(input.comment?.trim() ? { comment: input.comment.trim() } : {}),
+          // Tag codes (1 Dec 2026), their own field now instead of the comment.
+          ...(input.tags && input.tags.length > 0 ? { tags: input.tags } : {}),
         }),
       });
       if (!res.ok) return legacyFailure(res, "Could not submit your review.");

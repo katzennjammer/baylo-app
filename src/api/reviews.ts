@@ -6,6 +6,8 @@ export interface ProfileReview {
   id: string;
   rating: number;
   comment: string | null;
+  /** Quick tags ("On time"), as codes with their words. Since 1 Dec 2026. */
+  tags?: { tag: string; label: string }[];
   createdAt: string;
   reviewer: { id: string; name: string; avatar: string | null; premium?: boolean };
   item: {
