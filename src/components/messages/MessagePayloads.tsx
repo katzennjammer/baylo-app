@@ -10,6 +10,8 @@ import { ChatOfferCard } from "./ChatOfferCard";
 
 import { color, font, radius, textStyle, type } from "../../theme/tokens";
 import { sizedImage } from "../../media/image-url";
+import { MASCOT } from "../../media/mascots";
+import { rd, rf } from "../../theme/redesign";
 import {
   cacheMeasuredChatImageSize,
   chatImageFrame,
@@ -184,17 +186,17 @@ export function renderMessageBody({
           : status === "DECLINED"
             ? actorId === tradeDetails?.counterparty.id ? `${actorName} declined your offer` : "You declined the offer"
             : `${actorName} updated your offer`;
-      const pill = (
-        <View style={styles.statusPill}>
+      // An event, not a message: a plain centred line (redesign, Nov 2026).
+      return (
+        <View style={styles.eventLine}>
           <Text style={styles.statusText}>{label}</Text>
           {status === "ACCEPTED" && tradeId && !completed && onOfferPress ? (
-            <Tappable onPress={() => onOfferPress(tradeId)} accessibilityRole="link" accessibilityLabel="Open trade">
+            <Tappable onPress={() => onOfferPress(tradeId)} accessibilityRole="link" accessibilityLabel="Open trade" hitSlop={8}>
               <Text style={styles.statusLink}>Open trade</Text>
             </Tappable>
           ) : null}
         </View>
       );
-      return pill;
     }
     case "trade_completed": {
       const tradeId = typeof parsed.tradeId === "string" ? parsed.tradeId : null;
@@ -202,15 +204,23 @@ export function renderMessageBody({
         ? parsed.partnerName.trim()
         : "your partner";
       const rated = !!tradeId && tradeDetails?.myReview != null;
+      const first = partnerName.split(/\s+/)[0] || partnerName;
+      // A small card with Chiggy, so the rating is one tap from the chat.
       return (
-        <View style={styles.statusPill}>
-          <Text style={styles.statusText}>{rated ? `You rated ${partnerName}` : "Trade completed"}</Text>
-          {!rated && tradeId && onRatePress ? (
-            <Tappable onPress={() => onRatePress(tradeId)} accessibilityRole="link" accessibilityLabel={`Rate ${partnerName}`}>
-              <Text style={styles.statusLink}>Rate {partnerName}</Text>
-            </Tappable>
-          ) : null}
-        </View>
+        <Tappable
+          onPress={!rated && tradeId && onRatePress ? () => onRatePress(tradeId) : undefined}
+          disabled={rated || !tradeId || !onRatePress}
+          accessibilityRole={rated ? undefined : "button"}
+          accessibilityLabel={rated ? `Trade completed. You rated ${first}` : `Trade completed with ${first}. Rate ${first}`}
+          style={styles.doneCard}
+          pressedStyle={{ opacity: 0.85 }}
+        >
+          <Image source={MASCOT.celebrateTrimmed} contentFit="contain" style={{ width: 44, height: 44 }} accessible={false} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.doneTitle} numberOfLines={1}>{`Trade completed with ${first}`}</Text>
+            <Text style={rated ? styles.doneSubMuted : styles.doneSub}>{rated ? `You rated ${first}` : `Rate ${first} ›`}</Text>
+          </View>
+        </Tappable>
       );
     }
     case "shared_post": {
@@ -227,7 +237,7 @@ export function renderMessageBody({
           disabled={!postId || !onSharedPostPress}
           accessibilityRole={postId ? "link" : undefined}
           accessibilityLabel={postId ? `Open listing: ${postItem}` : undefined}
-          style={[styles.sharedCard, { width: sharedWidth }, mine ? styles.mineCard : styles.theirCard]}
+          style={[styles.sharedCard, { width: sharedWidth }]}
         >
           {imageUrl ? (
             <Image
@@ -237,10 +247,8 @@ export function renderMessageBody({
             />
           ) : null}
           <View style={styles.sharedBody}>
-            <Text style={[styles.sharedTitle, mine ? styles.mineText : styles.theirText]}>{postItem}</Text>
-            <Text style={[styles.sharedMeta, mine ? styles.mineMeta : styles.theirMeta]}>
-              by {postUser}
-            </Text>
+            <Text style={styles.sharedTitle} numberOfLines={2}>{postItem}</Text>
+            <Text style={styles.sharedMeta} numberOfLines={1}>{postUser}</Text>
           </View>
         </Pressable>
       );
@@ -395,42 +403,62 @@ const styles = StyleSheet.create({
     backgroundColor: color.control,
     borderColor: color.divider,
   },
-  statusPill: {
+  eventLine: {
     alignSelf: "center",
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    backgroundColor: color.greenWash,
+    alignItems: "center",
+    gap: 2,
+    paddingVertical: 4,
   },
   statusText: {
-    fontFamily: font.sansSemi,
-    fontSize: 12,
-    color: color.ink,
+    fontFamily: rf.regular,
+    fontSize: 12.5,
+    color: rd.muted,
+    textAlign: "center",
   },
   statusLink: {
-    fontFamily: font.sansSemi,
-    fontSize: 12,
-    color: color.forest,
+    fontFamily: rf.bold,
+    fontSize: 12.5,
+    color: rd.green,
   },
+  doneCard: {
+    width: 262,
+    maxWidth: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: rd.line,
+    backgroundColor: rd.white,
+  },
+  doneTitle: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  doneSub: { fontFamily: rf.bold, fontSize: 12.5, color: rd.green, marginTop: 2 },
+  doneSubMuted: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 2 },
   sharedCard: {
-    borderRadius: radius.card,
+    borderRadius: 16,
     overflow: "hidden",
     borderWidth: MEDIA_BORDER,
+    borderColor: rd.line,
+    backgroundColor: rd.white,
   },
   sharedImage: {
     height: 120,
   },
   sharedBody: {
-    padding: 10,
-    gap: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    gap: 2,
   },
   sharedTitle: {
-    fontFamily: font.sansSemi,
+    fontFamily: rf.bold,
     fontSize: 14,
+    color: rd.ink,
   },
   sharedMeta: {
-    fontFamily: font.sans,
-    fontSize: 11,
+    fontFamily: rf.regular,
+    fontSize: 12,
+    color: rd.muted,
   },
   mineMeta: {
     color: color.surface,

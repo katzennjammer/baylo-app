@@ -74,7 +74,7 @@ function separatorLabel(dateIso: string): string {
   const hours = date.getHours();
   const clock = `${hours % 12 || 12}:${String(date.getMinutes()).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  if (date.getTime() >= startOfToday) return clock;
+  if (date.getTime() >= startOfToday) return `Today ${clock}`;
   if (date.getTime() >= startOfToday - 6 * 86400000) return `${WEEKDAYS[date.getDay()]} ${clock}`;
   const year = date.getFullYear() === now.getFullYear() ? "" : ` ${date.getFullYear()}`;
   return `${MONTHS[date.getMonth()]} ${date.getDate()}${year}, ${clock}`;
@@ -825,7 +825,8 @@ export default function MessagesThreadScreen() {
                     kind={isSystem ? "status" : isOffer ? "card" : payloadType === "image" ? "media" : "bubble"}
                     position={position}
                     footer={footer}
-                    avatar={avatarNode(28)}
+                    avatar={avatarNode(24)}
+                    footerFace={footer === "Seen" ? avatarNode(14) : null}
                   >
                     {renderMessageBody({
                       content: displayContent,
@@ -1277,10 +1278,10 @@ const styles = StyleSheet.create({
   },
   separator: {
     alignSelf: "center",
-    fontFamily: font.sansSemi,
-    fontSize: 11,
-    marginTop: 8,
-    marginBottom: 10,
+    fontFamily: font.sans,
+    fontSize: 12,
+    marginTop: 10,
+    marginBottom: 6,
   },
   composer: {
     flexDirection: "row",
