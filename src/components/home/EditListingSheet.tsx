@@ -4,17 +4,16 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
-  useWindowDimensions,
 } from "react-native";
 
 import { Tappable } from "../Tappable";
-import { PinIcon, TrashIcon } from "../icons";
+import { CloseIcon, TrashIcon } from "../icons";
+import { rd, rf } from "../../theme/redesign";
 import { LockIcon } from "../offer/icons";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -24,17 +23,6 @@ import { ApiError } from "../../api/client";
 import { EDIT_LIMITS, useDeleteItem, useUpdateItem } from "../../api/item";
 import { useActiveTrades } from "../../api/trades";
 import { listingRemovalCheck } from "../../lib/listing-removal";
-import {
-  border,
-  color,
-  font,
-  icon,
-  radius,
-  size,
-  space,
-  textStyle,
-  type,
-} from "../../theme/tokens";
 import type { Item } from "../../api/types";
 import { relookingFor } from "../../post/wanted-keywords";
 import { rules } from "../../theme/post-tokens";
@@ -78,14 +66,16 @@ export function EditListingSheet({
   item,
   onClose,
   onEditHubs,
+  onPreview,
 }: {
   /** The listing being edited. Null closes the sheet. */
   item: Item | null;
   onClose: () => void;
   onEditHubs: (item: Item) => void;
+  /** Board 1f's "Preview": the listing as others see it. */
+  onPreview?: (item: Item) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [wanted, setWanted] = useState("");
@@ -223,91 +213,69 @@ export function EditListingSheet({
     ]);
   };
 
+  const posted = new Date(item.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const photos = item.images.slice(0, 3);
+
+  // Board 1f: a full screen, not a sheet. You at the top like the composer,
+  // the photos (set at posting), the three fields you CAN change in outlined
+  // boxes, the facts you can't with a lock, the hubs, then Save and Remove.
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={close} statusBarTranslucent>
-      <Pressable style={s.scrim} onPress={close} accessibilityLabel="Close editor" />
-
-      {/*
-        The description box is three lines tall and sits near the bottom of the
-        screen, so on iOS the keyboard covers it outright. `padding` is the
-        behaviour that works for a sheet anchored to the bottom edge; Android
-        resizes the window itself (`softwareKeyboardLayoutMode: "resize"` in
-        app.json) and needs nothing here, which is why the behaviour is null
-        there rather than "height".
-      */}
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        {/*
-          maxHeight in pixels, not "88%": a percentage of the keyboard
-          wrapper, which grows to fill the modal, left a band at the bottom
-          where the listing behind showed through.
-        */}
-        <View style={[s.sheet, { paddingBottom: insets.bottom + 12, maxHeight: Math.round(windowHeight * 0.9) }]}>
-          <View style={s.handle} />
-
-          {/*
-            Cancel and Save in the header, so the form ends where the content
-            ends. The old bottom bar sat above Android's navigation area and
-            let the listing behind show through under it.
-          */}
-          <View style={s.header}>
-            <Tappable onPress={close} accessibilityRole="button" style={s.headerSide} pressedStyle={s.pressedText}>
-              <Text style={[textStyle(type.secondaryButton), { color: color.inkSecondary }]}>Cancel</Text>
+    <Modal visible animationType="slide" onRequestClose={close} statusBarTranslucent>
+      <KeyboardAvoidingView style={[s.screen, { paddingTop: insets.top }]} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <View style={s.bar}>
+          <Tappable onPress={close} accessibilityRole="button" accessibilityLabel="Close" style={s.barBtn} pressedStyle={s.pressedText}>
+            <CloseIcon size={22} stroke={2.2} color={rd.ink} />
+          </Tappable>
+          <Text style={s.barTitle} accessibilityRole="header">Edit listing</Text>
+          {onPreview ? (
+            <Tappable onPress={() => onPreview(item)} accessibilityRole="link" style={s.preview} pressedStyle={s.pressedText}>
+              <Text style={s.previewText}>Preview</Text>
             </Tappable>
-            <Text style={[textStyle(type.sheetTitle), s.title]}>Edit listing</Text>
-            <Tappable
-              onPress={save}
-              disabled={blocked}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: blocked }}
-              style={[s.headerSide, { alignItems: "flex-end" }]}
-              pressedStyle={s.pressedText}
-            >
-              {update.isPending ? (
-                <ActivityIndicator color={color.forest} />
-              ) : (
-                <Text style={[textStyle(type.primaryButton), { color: blocked ? color.inkMuted : color.forest }]}>Save</Text>
-              )}
-            </Tappable>
+          ) : null}
+        </View>
+
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }} keyboardShouldPersistTaps="handled">
+          <View style={s.you}>
+            {item.owner.avatar ? (
+              <Image source={{ uri: sizedImage(item.owner.avatar, "thumb") }} contentFit="cover" style={s.face} />
+            ) : (
+              <View style={[s.face, s.faceFallback]}>
+                <Text style={s.faceInitial}>{item.owner.name.trim().charAt(0).toUpperCase() || "?"}</Text>
+              </View>
+            )}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={s.youName} numberOfLines={1}>{item.owner.name}</Text>
+              <Text style={s.youMeta} numberOfLines={1}>{[item.status === "AVAILABLE" ? "Live" : item.status === "PENDING_REVIEW" ? "Waiting for a check" : "Not live", `posted ${posted}`].join(" · ")}</Text>
+            </View>
           </View>
 
-          <ScrollView style={s.body} contentContainerStyle={s.bodyContent} keyboardShouldPersistTaps="handled">
-            {/*
-              What this screen does not change, shown as the listing itself
-              rather than a paragraph of small print. Changing any of it
-              re-prices the listing, which happens in the posting flow.
-            */}
-            <View style={s.locked} accessible accessibilityLabel={`${item.categoryLabel}, ${item.conditionLabel}${bracket ? `, ${bracket}` : ""}. Photos, category, condition and value are set when you post.`}>
-              {item.images[0] ? (
-                <Image source={{ uri: sizedImage(item.images[0], "thumb") }} contentFit="cover" style={s.lockedThumb} />
-              ) : (
-                <View style={s.lockedThumb} />
-              )}
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text style={s.lockedFacts} numberOfLines={1}>
-                  {[item.categoryLabel, item.conditionLabel, bracket].filter(Boolean).join(" · ")}
-                </Text>
-                <Text style={s.lockedNote}>Photos, category, condition and value are set when you post.</Text>
+          <View style={s.photoRow}>
+            {photos.map((uri, i) => (
+              <View key={`${uri}-${i}`} style={s.photo}>
+                <Image source={{ uri: sizedImage(uri, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} />
+                {i === 0 ? (
+                  <View style={s.coverTag}>
+                    <Text style={s.coverText}>Cover</Text>
+                  </View>
+                ) : null}
               </View>
-              <LockIcon size={16} stroke={2} color={color.inkMuted} />
+            ))}
+            <View style={s.photoNote}>
+              <LockIcon size={16} stroke={2} color={rd.muted} />
+              <Text style={s.photoNoteText}>Photos are set when you post</Text>
             </View>
+          </View>
 
-            <Field
-              label="Title"
-              value={title}
-              onChange={setTitle}
-              maxLength={EDIT_LIMITS.title}
-              placeholder="What is it?"
-            />
-
+          <View style={s.fields}>
+            <Field label="Title" value={title} onChange={setTitle} maxLength={EDIT_LIMITS.title} placeholder="What is it?" />
             <Field
               label="Description"
               value={description}
               onChange={setDescription}
               maxLength={EDIT_LIMITS.description}
-              placeholder="Anything a trader should know — marks, missing parts, how long you have had it."
+              placeholder="Anything a trader should know: marks, missing parts, how long you have had it."
               multiline
             />
-
             <Field
               label="What you want in return"
               value={wanted}
@@ -316,47 +284,52 @@ export function EditListingSheet({
               placeholder="Optional. Leave empty and you are open to offers."
               multiline
             />
+          </View>
 
-            <View style={s.locationGroup}>
-              <View style={s.labelRow}>
-                <Text style={[textStyle(type.sheetLabel), s.label]}>Meeting locations</Text>
-                <Tappable onPress={editHubs} disabled={busy} accessibilityRole="button" accessibilityLabel="Change meeting locations" pressedStyle={s.pressedText}>
-                  <Text style={[textStyle(type.secondaryButton), { color: color.forest }]}>Change</Text>
-                </Tappable>
+          <View style={s.band} />
+
+          <View style={s.facts}>
+            {[
+              ["Category", item.categoryLabel],
+              ["Condition", item.conditionLabel],
+              ["Value", item.valueLeaves !== null ? `${item.valueLeaves.toLocaleString("en-US")} · ${bracket}` : "Not set"],
+            ].map(([k, v], i) => (
+              <View key={k} style={[s.fact, i < 2 && s.factLine]} accessible accessibilityLabel={`${k}: ${v}. Locked.`}>
+                <Text style={s.factKey}>{k}</Text>
+                <Text style={s.factValue}>{v}</Text>
+                <LockIcon size={15} stroke={2} color="#8a8f85" />
               </View>
-              {hubs.length > 0 ? (
-                hubs.map((h, i) => (
-                  <View key={h.id} style={[s.hubRow, i > 0 && s.hubDivider]}>
-                    <PinIcon size={16} stroke={2} color={color.forest} />
-                    <Text style={[textStyle(type.detailBody), { flex: 1, color: color.ink }]} numberOfLines={1}>{h.name}</Text>
-                  </View>
-                ))
-              ) : (
-                <Text style={[textStyle(type.gridMeta), s.locationHint]}>
-                  None yet. Add up to five public hubs where traders can meet you.
-                </Text>
-              )}
-            </View>
+            ))}
+            <Text style={s.factNote}>Set when you post, so a bracket can&apos;t be changed after offers come in.</Text>
+          </View>
 
-            {/* At the end of the form, away from Save. The dialog does the asking. */}
-            <Tappable
-              onPress={confirmRemove}
-              disabled={busy}
-              accessibilityRole="button"
-              accessibilityLabel="Remove listing"
-              style={s.remove}
-              pressedStyle={s.pressedText}
-            >
-              {remove.isPending ? (
-                <ActivityIndicator color={color.urgent} />
-              ) : (
-                <>
-                  <TrashIcon size={18} stroke={2} color={color.urgent} />
-                  <Text style={[textStyle(type.secondaryButton), { color: color.urgent }]}>Remove listing</Text>
-                </>
-              )}
-            </Tappable>
-          </ScrollView>
+          <View style={s.band} />
+
+          <Tappable onPress={editHubs} disabled={busy} accessibilityRole="button" accessibilityLabel="Change where you can meet" style={s.hubs} pressedStyle={{ backgroundColor: rd.canvas }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={s.hubsTitle}>Where you can meet</Text>
+              <Text style={s.hubsSub} numberOfLines={2}>
+                {hubs.length > 0 ? hubs.map((h) => h.name).join(" · ") : "None yet. Add up to five public hubs where traders can meet you."}
+              </Text>
+            </View>
+            <Text style={s.change}>Change</Text>
+          </Tappable>
+        </ScrollView>
+
+        <View style={[s.footer, { paddingBottom: insets.bottom + 14 }]}>
+          <Tappable
+            onPress={save}
+            disabled={blocked}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: blocked }}
+            style={[s.save, blocked && { opacity: 0.45 }]}
+            pressedStyle={{ opacity: 0.85 }}
+          >
+            {update.isPending ? <ActivityIndicator color={rd.white} /> : <Text style={s.saveText}>Save changes</Text>}
+          </Tappable>
+          <Tappable onPress={confirmRemove} disabled={busy} accessibilityRole="button" accessibilityLabel="Remove listing" style={s.trash} pressedStyle={{ opacity: 0.8 }}>
+            {remove.isPending ? <ActivityIndicator color={rd.red} /> : <TrashIcon size={20} stroke={2} color={rd.ink} />}
+          </Tappable>
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -391,137 +364,66 @@ function Field({
   const near = left <= Math.round(maxLength / 5);
 
   return (
-    <View style={s.group}>
+    <View style={s.box}>
       <View style={s.labelRow}>
-        <Text style={[textStyle(type.sheetLabel), s.label]}>{label}</Text>
-        {near ? (
-          <Text
-            style={[
-              textStyle(type.gridMeta),
-              { color: left === 0 ? color.urgent : color.inkMuted },
-            ]}
-          >
-            {`${left} left`}
-          </Text>
-        ) : null}
+        <Text style={s.boxLabel}>{label}</Text>
+        <Text style={[s.boxLabel, near && left === 0 ? { color: rd.red } : null]}>{`${value.length} / ${maxLength}`}</Text>
       </View>
-
       <TextInput
         value={value}
         onChangeText={onChange}
         maxLength={maxLength}
         placeholder={placeholder}
-        placeholderTextColor={color.inkMuted}
+        placeholderTextColor="#8a8f85"
         accessibilityLabel={label}
         multiline={multiline}
-        style={[textStyle(type.detailBody), s.input, multiline && s.inputMulti]}
+        style={[s.input, multiline && s.inputMulti]}
       />
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: color.captionFill },
-  sheet: {
-    backgroundColor: color.surface,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    paddingTop: space.sheet.top,
-    paddingBottom: space.sheet.bottom,
-  },
-  handle: {
-    alignSelf: "center",
-    width: size.sheet.handleW,
-    height: size.sheet.handleH,
-    borderRadius: size.sheet.handleH / 2,
-    backgroundColor: color.controlLineStrong,
-  },
-  header: { flexDirection: "row", alignItems: "center", paddingHorizontal: space.sheet.x, marginTop: 10, paddingBottom: 12, borderBottomWidth: border.hairline, borderBottomColor: color.divider },
-  headerSide: { width: 72, minHeight: 44, justifyContent: "center" },
-  title: { flex: 1, textAlign: "center", color: color.ink },
+  screen: { flex: 1, backgroundColor: rd.white },
+  bar: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 8, paddingLeft: 4, paddingRight: 12, borderBottomWidth: 1, borderBottomColor: rd.line },
+  barBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  barTitle: { flex: 1, fontFamily: rf.bold, fontSize: 18, color: rd.ink },
+  preview: { padding: 8 },
+  previewText: { fontFamily: rf.bold, fontSize: 15, color: rd.green },
   pressedText: { opacity: 0.6 },
-  locked: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, marginBottom: space.sheet.groupGap, borderRadius: 14, borderWidth: border.chip, borderColor: color.controlLine },
-  lockedThumb: { width: 48, height: 48, borderRadius: 10, backgroundColor: color.control },
-  lockedFacts: { fontFamily: font.sansSemi, fontSize: 14, color: color.ink },
-  lockedNote: { fontFamily: font.sans, fontSize: 12, lineHeight: 16, color: color.inkMuted },
-  hubRow: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44 },
-  hubDivider: { borderTopWidth: border.hairline, borderTopColor: color.divider },
-  body: { marginTop: 16 },
-  bodyContent: { paddingHorizontal: space.sheet.x, paddingBottom: space.sheet.actionsTop },
-
-  group: { marginBottom: space.sheet.groupGap },
-  labelRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
-  label: { color: color.ink },
-  input: {
-    marginTop: space.sheet.labelToOptions,
-    minHeight: size.sheet.rangeInput,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: radius.rangeInput,
-    borderWidth: border.chip,
-    borderColor: color.controlLine,
-    backgroundColor: color.control,
-    color: color.ink,
-  },
+  you: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 12, paddingHorizontal: 16, paddingBottom: 10 },
+  face: { width: 40, height: 40, borderRadius: 20, backgroundColor: rd.control },
+  faceFallback: { alignItems: "center", justifyContent: "center", backgroundColor: "#cfe3c8" },
+  faceInitial: { fontFamily: rf.bold, fontSize: 16, color: rd.green },
+  youName: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  youMeta: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  photoRow: { flexDirection: "row", gap: 8, paddingHorizontal: 16 },
+  photo: { width: 84, height: 84, borderRadius: 10, overflow: "hidden", backgroundColor: rd.control },
+  coverTag: { position: "absolute", left: 4, top: 4, backgroundColor: rd.scrimBadge, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 },
+  coverText: { fontFamily: rf.bold, fontSize: 10.5, color: rd.white },
+  photoNote: { flex: 1, height: 84, borderRadius: 10, backgroundColor: "#f6f7f4", borderWidth: 1, borderColor: rd.line, alignItems: "center", justifyContent: "center", gap: 2, paddingHorizontal: 6 },
+  photoNoteText: { fontFamily: rf.regular, fontSize: 11.5, color: rd.muted, textAlign: "center" },
+  fields: { paddingTop: 14, paddingHorizontal: 16, gap: 10 },
+  box: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 10, paddingTop: 7, paddingHorizontal: 12, paddingBottom: 9 },
+  labelRow: { flexDirection: "row", justifyContent: "space-between" },
+  boxLabel: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
+  input: { fontFamily: rf.regular, fontSize: 15, lineHeight: 21, color: rd.ink, paddingVertical: 2, paddingHorizontal: 0 },
   // textAlignVertical is the Android-only fix for multiline text starting
   // vertically centred; iOS already tops it out and ignores the property.
-  inputMulti: { minHeight: 96, textAlignVertical: "top" },
-
-  locationGroup: { marginBottom: space.sheet.groupGap },
-  locationHint: { color: color.inkMuted, marginTop: 4 },
-  locationButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    minHeight: 56,
-    marginTop: 10,
-    paddingHorizontal: 12,
-    borderRadius: radius.filterButton,
-    borderWidth: border.chip,
-    borderColor: color.greenLine,
-    backgroundColor: color.greenWash,
-  },
-  locationPressed: { opacity: 0.8 },
-  locationIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: color.surface,
-  },
-  locationButtonText: { color: color.forest, flex: 1 },
-
-  note: { color: color.inkMuted },
-  remove: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, marginTop: 4 },
-  removePressed: { opacity: 0.8 },
-
-  actions: {
-    flexDirection: "row",
-    gap: space.sheet.actionGap,
-    paddingHorizontal: space.sheet.x,
-    paddingTop: space.sheet.actionsTop,
-    borderTopWidth: border.hairline,
-    borderTopColor: color.divider,
-  },
-  secondary: {
-    height: size.sheet.action,
-    paddingHorizontal: 18,
-    borderRadius: radius.primaryButton,
-    borderWidth: border.chip,
-    borderColor: color.controlLine,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  secondaryPressed: { backgroundColor: color.control },
-  primary: {
-    flex: 1,
-    height: size.sheet.action,
-    borderRadius: radius.primaryButton,
-    backgroundColor: color.green,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  primaryDisabled: { opacity: 0.45 },
-  primaryPressed: { opacity: 0.85 },
+  inputMulti: { minHeight: 64, textAlignVertical: "top" },
+  band: { height: 8, backgroundColor: rd.lineSoft, marginTop: 14 },
+  facts: { paddingTop: 4, paddingHorizontal: 16 },
+  fact: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 11 },
+  factLine: { borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
+  factKey: { flex: 1, fontFamily: rf.regular, fontSize: 14, color: rd.muted },
+  factValue: { fontFamily: rf.semi, fontSize: 14, color: rd.ink },
+  factNote: { fontFamily: rf.regular, fontSize: 12, color: "#8a8f85", marginTop: -2 },
+  hubs: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 16 },
+  hubsTitle: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
+  hubsSub: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
+  change: { fontFamily: rf.semi, fontSize: 14, color: rd.green },
+  footer: { flexDirection: "row", gap: 8, paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: rd.line },
+  save: { flex: 1, height: 50, borderRadius: 12, backgroundColor: rd.green, alignItems: "center", justifyContent: "center" },
+  saveText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
+  trash: { width: 52, height: 50, borderRadius: 12, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
 });
