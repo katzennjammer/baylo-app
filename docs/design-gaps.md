@@ -1,0 +1,72 @@
+# Design gaps: what the boards show that the app can't do yet
+
+The redesign follows the "Baylo social redesign" boards. Where a board shows
+something the app has no data or feature for, the screen leaves it out or
+uses the closest real thing. This list keeps every such spot so they can be
+solved together after all the phases. Most need server or schema changes,
+which need the owner's OK first.
+
+Updated each phase. Board numbers match the design canvas.
+
+## Phase 1: top bar, Home, People
+
+- **People tab follow requests (1i):** the board shows a follow-requests list.
+  What the app can show depends on the follow data it already has, so the
+  full board layout isn't there yet.
+
+## Phase 2: Market, search, listing page
+
+- **Distances (2, 2e, 3b):** "2 km" on cards and hubs. Needs the viewer's
+  location sent with browse results, or distances worked out on the phone.
+- **Hub opening hours (3b):** the board lists hours per hub. Hubs have no
+  hours field.
+- **"Near me" (2, 2c):** a distance filter needs location-based browse on the
+  server.
+- **Search people: View vs Follow (1j):** the board shows a Follow button on
+  people results. The app shows View.
+
+## Phase 3: Trades, offers, meetup, swap codes
+
+- **"Active now" (11, C1, C2):** no online or last-seen data. The headers say
+  "View profile" or show the person's rating instead.
+- **Trade counts on offer cards (4b, 4c):** the board shows "12 trades". Offers
+  only carry rating and review count, so reviews are shown.
+- **Safe hub reward number (11e):** the chip has no points number, because
+  the meetup screen doesn't know the exact reward.
+- **Arrival time (11d):** "Jamaica is at Gaisano · 9:58 AM". The server saves
+  that someone arrived, not when.
+- **Swap code length (12):** the board shows 4 digits. The server makes 6, so
+  the screen stays at 6.
+- **"Before you type" checklist (12):** the board's checks are item-specific
+  ("charger and memory card included"). Listings have no checklist, so two
+  general checks are used.
+- **Points on completing (12):** "you each get 4 points" isn't promised, since
+  the exact number couldn't be confirmed.
+- **Trade room (11):** restyled with the meetup planner as a separate screen
+  (john's choice), not merged into one screen.
+
+## Phase 4: Chats and finishing a trade
+
+- **Online dots (5, C1, C2):** no presence data, so no green dots.
+- **SHOP tag in the chat list (5):** conversations don't say whether the
+  other side is a shop.
+- **New message button (5):** there's no "start a chat with anyone" screen. It
+  opens the People tab.
+- **Review tags (C3):** "On time", "Friendly" and the others have no field of
+  their own. They're added to the start of the review comment.
+- **Points balance on Trade complete (C4):** the trade doesn't carry your new
+  balance.
+
+## Board updates (30 Nov): Trades lists and Shops
+
+- **Counter-offers (4e):** "Kim countered: add your storage bins" with See
+  counter. The app has no counter-offers. A declined offer shows "Not picked"
+  with a "Find similar" link.
+- **Sent red dot (4):** shows when any sent offer is no longer pending. There's
+  no "seen" state, so it stays until the offer drops off the list.
+- **Verified shops row (2h):** built from the shops in the listings already
+  loaded. A real "shops near you" list needs a server endpoint.
+- **Shop-type chips (2h):** the old chips under Shops only were removed, since
+  the board replaces them with the shops row.
+- **Called-off reasons (4g):** "Paul didn't show up". The app only knows
+  declined or cancelled, not why.
