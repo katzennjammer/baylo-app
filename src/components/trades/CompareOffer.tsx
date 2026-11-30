@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -17,6 +17,7 @@ import { Tappable } from "../Tappable";
 import { Face, firstName, offerRelation } from "./listing-ui";
 import { FailurePopup } from "../FailurePopup";
 import { PremiumName } from "../PremiumName";
+import { CounterSheet } from "./CounterSheet";
 
 /**
  * The received-offer view of /trade (Nov 2026): one offer, compared side by
@@ -78,6 +79,7 @@ export function CompareOffer({
   const myBracket = offer.targetBracket ?? (myValue != null ? bracketOf(myValue) : null);
   const theirBracket = offer.offeredBracket ?? (theirValue != null ? bracketOf(theirValue) : null);
   const rel = offerRelation(offer);
+  const [countering, setCountering] = useState(false);
 
   // A decline goes straight back to the list: there is nothing left to look at.
   useEffect(() => {
@@ -174,6 +176,16 @@ export function CompareOffer({
       />
 
       <ScrollView contentContainerStyle={s.body}>
+        {/* A counter to an offer you sent (1 Dec 2026). */}
+        {offer.counterOf ? (
+          <View style={s.counterNote}>
+            <Text style={s.counterNoteText}>
+              {offer.counterOf.offeredItem
+                ? `${partner} countered your offer of ${offer.counterOf.offeredItem.title}. They'd rather have your ${mine.title}.`
+                : `${partner} countered your offer. They'd rather have your ${mine.title}.`}
+            </Text>
+          </View>
+        ) : null}
         {/* The trade, as two equal tickets: what you give, what you get. */}
         <View style={s.tickets}>
           <Ticket label="YOU GIVE" title={mine.title} image={mine.image ?? null} bracket={myBracket} />
@@ -230,6 +242,19 @@ export function CompareOffer({
         >
           <Text style={s.declineText}>Decline</Text>
         </Tappable>
+        {/* Counter (1 Dec 2026): ask for a different listing of theirs. */}
+        {flow.unavailable ? null : (
+          <Tappable
+            onPress={() => setCountering(true)}
+            disabled={flow.busy}
+            accessibilityRole="button"
+            accessibilityLabel={`Counter ${partner}'s offer`}
+            style={s.decline}
+            pressedStyle={{ opacity: 0.8 }}
+          >
+            <Text style={s.declineText}>Counter</Text>
+          </Tappable>
+        )}
         {/* The item went away: Decline is the only thing left to do. */}
         {flow.unavailable ? null : (
           <Tappable onPress={confirmAccept} disabled={flow.busy} accessibilityRole="button" style={s.accept} pressedStyle={{ opacity: 0.85 }}>
@@ -241,6 +266,7 @@ export function CompareOffer({
           </Tappable>
         )}
       </View>
+      <CounterSheet offer={offer} open={countering} onClose={() => setCountering(false)} onSent={() => { setCountering(false); onBack(); }} />
     </View>
   );
 }
@@ -376,6 +402,8 @@ const s = StyleSheet.create({
   },
   decline: { backgroundColor: rd.control, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 18, alignItems: "center", justifyContent: "center" },
   declineText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  counterNote: { backgroundColor: "#fdf3cf", borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
+  counterNoteText: { fontFamily: rf.semi, fontSize: 13.5, lineHeight: 19, color: rd.ink },
   accept: { flex: 1, backgroundColor: rd.green, borderRadius: 10, paddingVertical: 13, alignItems: "center", justifyContent: "center" },
   acceptText: { fontFamily: rf.bold, fontSize: 15, color: rd.white },
 });

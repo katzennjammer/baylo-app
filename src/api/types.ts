@@ -683,6 +683,11 @@ export interface LiveOffer {
   offeredLeaves: number | null;
   message: string | null;
   /**
+   * Set when this offer is a COUNTER (1 Dec 2026): the offer it answers, and
+   * the item you had first put up there. Older servers omit it.
+   */
+  counterOf?: { id: string; offeredItem: { id: string; title: string } | null } | null;
+  /**
    * `rating` and `trustTier` arrived in Nov 2026 for the offer inbox; an older
    * server omits them, so both are optional and the card simply leaves the
    * badge off.

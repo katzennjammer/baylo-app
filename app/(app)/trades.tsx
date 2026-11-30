@@ -383,6 +383,18 @@ function OfferGroupRow({ group, onPress }: { group: OfferGroup; onPress: () => v
   const what = newest.offeredItems[0]?.title ?? (newest.offeredLeaves ? `${newest.offeredLeaves} points` : "an offer");
   const name = firstName(newest.counterparty.name);
   const bracket = newest.offeredBracket ?? (newest.offeredItems[0]?.valueLeaves != null ? bracketOf(newest.offeredItems[0].valueLeaves) : null);
+  // Board 4e (1 Dec 2026): a counter to your offer reads as one, with See counter.
+  if (n === 1 && newest.counterOf) {
+    return (
+      <ARow
+        image={group.image}
+        title={`${name} countered your offer`}
+        sub={`For your ${lowerFirst(shortTitle(group.title))}, instead of your ${lowerFirst(shortTitle(newest.counterOf.offeredItem?.title ?? "first pick"))} · ${short(newest.createdAt)}`}
+        cta="See counter"
+        onPress={onPress}
+      />
+    );
+  }
   return (
     <ARow
       image={group.image}

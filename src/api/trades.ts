@@ -1196,3 +1196,31 @@ function patchArrival(
     };
   });
 }
+
+/**
+ * POST /api/v1/offers/[id]/counter (1 Dec 2026): answer an offer by asking for
+ * a different listing of theirs. The server sends it as a normal offer the
+ * other way (your listing for the one you picked) and declines the original,
+ * so fees and consent are the usual ones: a CONSENT_REQUIRED refusal means the
+ * counter carries a fee you pay, and is sent again with `consent`.
+ */
+export function useCounterOffer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { offerId: string; itemId: string; message?: string; consent?: Consent | null }) =>
+      apiV1<{ offerId: string; counterOf: string }>(`/api/v1/offers/${encodeURIComponent(input.offerId)}/counter`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itemId: input.itemId,
+          ...(input.message?.trim() ? { message: input.message.trim() } : {}),
+          ...(input.consent ? { consent: input.consent } : {}),
+        }),
+      }),
+    onSettled: () => {
+      invalidateTrades(qc);
+      void qc.invalidateQueries({ queryKey: LIVE_OFFERS_KEY });
+      void qc.invalidateQueries({ queryKey: ["home"] });
+    },
+  });
+}

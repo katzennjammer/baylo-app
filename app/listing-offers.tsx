@@ -233,7 +233,8 @@ function OfferRow({ offer, tint, onPress }: { offer: LiveOffer; tint: number; on
     reviews > 0 && (who.rating ?? 0) > 0
       ? [`${(who.rating ?? 0).toFixed(1)}`, tradeText ?? `${reviews} ${reviews === 1 ? "review" : "reviews"}`].join(" · ")
       : tradeText ?? "New trader";
-  const fee = feeLine(offer, bracket);
+  // A counter to an offer you sent says so first (1 Dec 2026).
+  const fee = `${offer.counterOf ? "Counter · " : ""}${feeLine(offer, bracket)}`;
   return (
     <Tappable
       onPress={onPress}

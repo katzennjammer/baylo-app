@@ -64,9 +64,14 @@ Updated each phase. Board numbers match the design canvas.
 
 ## Board updates (30 Nov): Trades lists and Shops
 
-- **Counter-offers (4e):** "Kim countered: add your storage bins" with See
-  counter. The app has no counter-offers. A declined offer shows "Not picked"
-  with a "Find similar" link.
+- **Counter-offers (4e):** done 1 Dec 2026 (new Trade.counterOfId,
+  owner-approved). Comparing an offer has Decline · Counter · Accept. Counter
+  lists the other person's listings; picking one declines their offer and
+  sends them yours for the one you picked (a normal offer the other way, so
+  the usual fee and consent rules apply). They see "Kim countered your
+  offer" with See counter, and a note on the compare screen. The board's
+  "add your storage bins" (asking for an extra item) isn't possible, since a
+  trade is one item for one item; a counter asks for a different one.
 - **Sent red dot (4):** shows when any sent offer is no longer pending. There's
   no "seen" state, so it stays until the offer drops off the list.
 - **Verified shops row (2h):** done 1 Dec 2026. Comes from the server's
