@@ -69,6 +69,8 @@ export function ShareListingSheet({ item, onClose }: { item: ShareItem; onClose:
     postItem: item.title,
     postUser: item.owner.name,
     imageUrl: item.images[0] ?? null,
+    // For the B# tag on the chat card. Older cards without it show none.
+    valueLeaves: item.valueLeaves ?? null,
   });
 
   const sendTo = (partnerId: string) => {

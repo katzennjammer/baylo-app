@@ -11,6 +11,7 @@ import { ChatOfferCard } from "./ChatOfferCard";
 import { color, font, radius, textStyle, type } from "../../theme/tokens";
 import { sizedImage } from "../../media/image-url";
 import { MASCOT } from "../../media/mascots";
+import { bracketOf } from "../../lib/brackets";
 import { rd, rf } from "../../theme/redesign";
 import {
   cacheMeasuredChatImageSize,
@@ -273,6 +274,8 @@ export function renderMessageBody({
       // A definite width, so the photo is sized in px from it, never as a % of a content-sized card.
       const sharedWidth = Math.min(MEDIA.shared, contentMax);
       const postId = typeof parsed.postId === "string" ? parsed.postId : null;
+      // Phase "phone test" (30 Nov): a clean card, no green bubble round it.
+      const bracket = typeof parsed.valueLeaves === "number" ? bracketOf(parsed.valueLeaves) : null;
 
       return (
         <Pressable
@@ -283,16 +286,29 @@ export function renderMessageBody({
           style={[styles.sharedCard, { width: sharedWidth }]}
         >
           {imageUrl ? (
-            <Image
-              source={{ uri: sizedImage(imageUrl, "card") }}
-              style={[styles.sharedImage, { width: sharedWidth - 2 * MEDIA_BORDER }]}
-              resizeMode="cover"
-            />
+            <View>
+              <Image
+                source={{ uri: sizedImage(imageUrl, "card") }}
+                style={[styles.sharedImage, { width: sharedWidth - 2 * MEDIA_BORDER }]}
+                resizeMode="cover"
+              />
+              {bracket !== null ? (
+                <View style={styles.sharedTag}>
+                  <Text style={styles.sharedTagText}>{`B${bracket}`}</Text>
+                </View>
+              ) : null}
+            </View>
           ) : null}
           <View style={styles.sharedBody}>
+            <Text style={styles.sharedKicker}>LISTING</Text>
             <Text style={styles.sharedTitle} numberOfLines={2}>{postItem}</Text>
             <Text style={styles.sharedMeta} numberOfLines={1}>{postUser}</Text>
           </View>
+          {postId ? (
+            <View style={styles.sharedAction}>
+              <Text style={styles.sharedActionText}>View listing</Text>
+            </View>
+          ) : null}
         </Pressable>
       );
     }
@@ -488,29 +504,67 @@ const styles = StyleSheet.create({
   storyBubbleMine: { backgroundColor: rd.green },
   storyBubbleTheir: { backgroundColor: rd.control },
   sharedCard: {
-    borderRadius: 16,
+    borderRadius: 18,
     overflow: "hidden",
     borderWidth: MEDIA_BORDER,
     borderColor: rd.line,
     backgroundColor: rd.white,
+    shadowColor: rd.ink,
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
   sharedImage: {
-    height: 120,
+    height: 150,
+  },
+  sharedTag: {
+    position: "absolute",
+    left: 8,
+    top: 8,
+    backgroundColor: rd.scrimBadge,
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  sharedTagText: {
+    fontFamily: rf.bold,
+    fontSize: 11,
+    color: rd.white,
   },
   sharedBody: {
-    paddingVertical: 8,
-    paddingHorizontal: 10,
+    paddingTop: 10,
+    paddingBottom: 10,
+    paddingHorizontal: 12,
     gap: 2,
+  },
+  sharedKicker: {
+    fontFamily: rf.bold,
+    fontSize: 10.5,
+    letterSpacing: 0.8,
+    color: rd.green,
   },
   sharedTitle: {
     fontFamily: rf.bold,
-    fontSize: 14,
+    fontSize: 14.5,
+    lineHeight: 19,
     color: rd.ink,
   },
   sharedMeta: {
     fontFamily: rf.regular,
-    fontSize: 12,
+    fontSize: 12.5,
     color: rd.muted,
+  },
+  sharedAction: {
+    borderTopWidth: 1,
+    borderTopColor: rd.lineSoft,
+    paddingVertical: 10,
+    alignItems: "center",
+  },
+  sharedActionText: {
+    fontFamily: rf.bold,
+    fontSize: 13.5,
+    color: rd.green,
   },
   mineMeta: {
     color: color.surface,

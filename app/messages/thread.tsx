@@ -846,7 +846,7 @@ export default function MessagesThreadScreen() {
                   <SwipeToReply enabled={!isSystem && !message.id.startsWith("local-")} onReply={() => setReplyingTo(message)}>
                   <ChatBubble
                     mine={mine}
-                    kind={isSystem ? "status" : isOffer ? "card" : payloadType === "image" || payloadType === "story_reply" ? "media" : "bubble"}
+                    kind={isSystem ? "status" : isOffer ? "card" : payloadType === "image" || payloadType === "story_reply" || payloadType === "shared_post" ? "media" : "bubble"}
                     position={position}
                     footer={footer}
                     avatar={avatarNode(24)}
