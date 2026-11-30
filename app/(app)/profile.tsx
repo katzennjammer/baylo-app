@@ -10,6 +10,7 @@ import { getActingOrgId } from "../../src/api/org-context";
 import { switchToOrganization, useOrganizations, type ActingOrg } from "../../src/api/organizations";
 import { useProfileMe } from "../../src/api/profile";
 import { useFollowRequests } from "../../src/api/follow-requests";
+import { useNewFollowers } from "../../src/api/notifications";
 import { CommunityIcon } from "../../src/components/icons";
 import { useDockScroll, useDockSpace } from "../../src/lib/dock";
 import { useQuests } from "../../src/api/quests";
@@ -53,6 +54,8 @@ export default function MenuScreen() {
   const acting = actingId ? shops.find((o) => o.id === actingId) : undefined;
   const requests = useFollowRequests();
   const requestCount = requests.data?.length ?? 0;
+  const newFollowers = useNewFollowers().count;
+  const peopleCount = requestCount + newFollowers;
   const dockSpace = useDockSpace();
   const onDockScroll = useDockScroll();
 
@@ -173,7 +176,7 @@ export default function MenuScreen() {
         <Tappable
           onPress={() => router.push("/(app)/people")}
           accessibilityRole="button"
-          accessibilityLabel={requestCount > 0 ? `People, ${requestCount} follow requests` : "People"}
+          accessibilityLabel={peopleCount > 0 ? `People, ${peopleCount} new` : "People"}
           style={[s.card, s.you]}
         >
           <View style={s.peopleIcon}>
@@ -183,6 +186,7 @@ export default function MenuScreen() {
             <Text style={s.switchTitle}>People</Text>
             <Text style={s.switchSub} numberOfLines={1}>
               {[
+                newFollowers > 0 ? `${newFollowers} new ${newFollowers === 1 ? "follower" : "followers"}` : null,
                 requestCount > 0 ? `${requestCount} follow ${requestCount === 1 ? "request" : "requests"}` : null,
                 profile ? `${profile.counts.followers} ${profile.counts.followers === 1 ? "follower" : "followers"}` : null,
                 profile ? `${profile.counts.following} following` : null,
@@ -191,9 +195,9 @@ export default function MenuScreen() {
                 .join(" · ") || "Followers, following and requests"}
             </Text>
           </View>
-          {requestCount > 0 ? (
+          {peopleCount > 0 ? (
             <View style={s.countPill}>
-              <Text style={s.countText}>{requestCount > 99 ? "99+" : requestCount}</Text>
+              <Text style={s.countText}>{peopleCount > 99 ? "99+" : peopleCount}</Text>
             </View>
           ) : null}
           <RdChevron size={18} color={rd.muted} />

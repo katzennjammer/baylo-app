@@ -387,4 +387,4 @@ Built from the live mockup john approved ("Baylo dock and Home").
 - Followers / following open their own page (design 2/3): dark-pill switch with counts, grey search, plain rows with pill buttons. The list inside the profile is gone.
 - People tab (design Y2): the same switch, search and rows for you. No "No follow requests" box: following is immediate on the server already (POST /api/follows writes ACCEPTED). Only an older pending request shows above the list.
 - Chats: Chiggy is no longer first in the people strip.
-- Gap: no red dot on the You tab for new followers yet (proposed in the profile mockup, not built).
+- New-follower dot: unread FOLLOW_REQUEST notifications ("started following you") put a red dot on your photo in the dock and "N new followers" with a count on the People row. Opening People marks them read.

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Circle, Path } from "react-native-svg";
 
 import { useHome } from "../api/home";
+import { useNewFollowers } from "../api/notifications";
 import { useQuests } from "../api/quests";
 import { useNeedsTodayCount } from "../api/trades";
 import { DOCK_GAP, DOCK_HEIGHT, dockShown, emitDockReselect, showDock, useDockHidden } from "../lib/dock";
@@ -61,6 +62,7 @@ export function FloatingDock() {
   const { width } = useWindowDimensions();
   const needsToday = useNeedsTodayCount();
   const quests = useQuests();
+  const newFollowers = useNewFollowers();
   const questsLeft = quests.data ? quests.data.quests.filter((q) => !q.completed).length : 0;
   // Five tabs: the open tab's name only shows where the pill has room for it.
   const labels = width >= 380;
@@ -168,7 +170,10 @@ export function FloatingDock() {
           {TABS.map((tab) => {
             const on = tab.key === current;
             const ink = on ? rd.ink : rd.white;
-            const badge = tab.key === "trades" && needsToday > 0 && !on;
+            const badge =
+              (tab.key === "trades" && needsToday > 0 && !on) ||
+              // New followers: a red dot on your photo until you open People.
+              (tab.key === "profile" && !acting && newFollowers.count > 0);
             const count = tab.key === "quests" && questsLeft > 0 && !on ? questsLeft : 0;
             return (
               <Pressable
@@ -295,7 +300,7 @@ const s = StyleSheet.create({
   countText: { fontFamily: rf.bold, fontSize: 10, lineHeight: 12, color: rd.white },
   tabLabel: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
   face: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  badge: { position: "absolute", top: 8, right: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: rd.red, borderWidth: 2, borderColor: rd.ink },
+  badge: { position: "absolute", top: 4, right: 4, width: 9, height: 9, borderRadius: 5, backgroundColor: rd.red, borderWidth: 2, borderColor: rd.ink },
   // A touch smaller than the dock so the dock leads (design D2, john, 30 Nov
   // 2026): at the dock's own 64 the yellow + was the loudest thing on screen.
   fab: {

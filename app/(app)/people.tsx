@@ -1,8 +1,9 @@
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { useAnswerFollowRequest, useFollowRequests, type FollowRequest } from "../../src/api/follow-requests";
+import { useMarkNotificationsRead, useNewFollowers } from "../../src/api/notifications";
 import { useSession } from "../../src/auth/session";
 import { ConnectionsView, type ConnectionKind } from "../../src/components/profile/ConnectionsView";
 import { showDialog } from "../../src/components/dialog";
@@ -30,6 +31,18 @@ export default function PeopleScreen() {
   const [kind, setKind] = useState<ConnectionKind>("followers");
   const dockSpace = useDockSpace();
   const onDockScroll = useDockScroll();
+
+  // Opening People is "I've seen my new followers": the dock's red dot and
+  // the People row's count clear.
+  const newFollowers = useNewFollowers();
+  const markRead = useMarkNotificationsRead();
+  const unreadKey = newFollowers.ids.join(",");
+  useFocusEffect(
+    useCallback(() => {
+      if (unreadKey && !markRead.isPending) markRead.mutate(unreadKey.split(","));
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [unreadKey]),
+  );
 
   const respond = (r: FollowRequest, action: "accept" | "decline") =>
     answer.mutate(
