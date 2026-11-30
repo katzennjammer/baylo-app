@@ -219,9 +219,9 @@ export default function ProfileScreen() {
             tiles={tiles}
             empty={<MascotEmptyState pose="box" size={96} title="Your listings show here" message="Post something you don't use any more." action={{ label: "Post an item", onPress: () => router.push("/post-item") }} />}
           />
-          {!showAll && shelf.length > 6 ? (
-            <Tappable onPress={() => setShowAll(true)} accessibilityRole="button" style={s.moreTiles}>
-              <Text style={s.moreTilesText}>{`See all ${shelf.length}`}</Text>
+          {shelf.length > 6 ? (
+            <Tappable onPress={() => setShowAll((v) => !v)} accessibilityRole="button" style={s.moreTiles}>
+              <Text style={s.moreTilesText}>{showAll ? "See less" : `See all ${shelf.length}`}</Text>
             </Tappable>
           ) : null}
           <RdReviewStrip
@@ -502,9 +502,9 @@ function ShopView({ orgUserId, onBack, onSwitchShop }: { orgUserId: string; onBa
             tiles={tiles}
             empty={<StorefrontEmpty dark={false} title="No listings yet" body={canPost ? "Tap Post an item to add your first one." : "Listings posted as this shop appear here."} pose="box" />}
           />
-          {!showAll && shelf.length > 6 ? (
-            <Tappable onPress={() => setShowAll(true)} accessibilityRole="button" style={s.moreTiles}>
-              <Text style={s.moreTilesText}>{`See all ${shelf.length}`}</Text>
+          {shelf.length > 6 ? (
+            <Tappable onPress={() => setShowAll((v) => !v)} accessibilityRole="button" style={s.moreTiles}>
+              <Text style={s.moreTilesText}>{showAll ? "See less" : `See all ${shelf.length}`}</Text>
             </Tappable>
           ) : null}
           <RdReviewStrip

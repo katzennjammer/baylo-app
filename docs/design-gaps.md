@@ -134,3 +134,15 @@ Updated each phase. Board numbers match the design canvas.
 - **"Your first listing earns 15 points" (18):** shown only when the task list
   has a listing reward and you have never listed.
 - **Hub map search (13):** searches hub names on the phone, not addresses.
+
+## Fixes from the phone test (30 Nov 2026)
+
+- **Reviews (7c):** the traded item shows as a small photo with its title.
+  Old reviews whose item has no photo show Chiggy with the box.
+- **Ended trades:** called off, declined and finished trades no longer offer
+  "Message" in the bottom bar, the result card or the ⋯ menu. The Messages
+  tab still keeps the conversation.
+- **Perishable guess:** the photo check can say "perishable" about a bag. The
+  app now only takes that guess for Food, Plants or Other, and drops it if the
+  category changes to something that can't spoil. A person can still set
+  anything as perishable by hand. The server's guess itself is unchanged.

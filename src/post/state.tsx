@@ -413,6 +413,26 @@ export const DESCRIPTION_MAX = 1000;
 
 export const LAST_STEP = 4;
 
+/**
+ * The categories a listing can be perishable in. The identify call guesses
+ * `perishable` on its own and can disagree with its own category: a
+ * colorblock backpack came back BAGS and perishable (30 Nov 2026). The
+ * category is the stronger read, so a "perishable" on anything that is not
+ * food, a plant, or not yet known is ignored. The toggle itself stays free:
+ * the person can still set a bag as perishable by hand.
+ */
+const PERISHABLE_CATEGORIES: ReadonlySet<Category> = new Set<Category>(["FOOD", "PLANTS", "OTHER"]);
+
+export function canBePerishable(category: Category | null | undefined): boolean {
+  return category == null || PERISHABLE_CATEGORIES.has(category);
+}
+
+/** A perishable only the photo chose goes back to Standard when the category rules it out. */
+function settlePrefilledPerishable(s: PostState): PostState {
+  if (!s.perishablePrefilled || !s.isPerishable || canBePerishable(s.category)) return s;
+  return { ...s, isPerishable: false, perishablePrefilled: false, quantity: "", quantityUnit: "PCS", tradeWithinHours: 24 };
+}
+
 /** The value step, which the post goes back to when its AI ticket is refused. */
 export const VALUE_STEP = 2;
 
@@ -544,7 +564,7 @@ function step(s: PostState, a: PostAction): PostState {
         conditionPrefilled: true,
         // Perishable is preselected from the photo, with the amount it could
         // count, unless the person already set the item type themselves.
-        ...(a.result.perishable && !s.perishablePrefilled && !s.isPerishable && s.quantity === ""
+        ...(a.result.perishable && canBePerishable(a.result.category) && !s.perishablePrefilled && !s.isPerishable && s.quantity === ""
           ? {
               isPerishable: true,
               perishablePrefilled: true,
@@ -561,22 +581,22 @@ function step(s: PostState, a: PostAction): PostState {
       return { ...s, detection: { ...s.detection, phase: "failed", slow: false } };
 
     case "detect/correct":
-      return {
+      return settlePrefilledPerishable({
         ...s,
         detection: { ...s.detection, phase: "corrected" },
         category: a.category,
         title: a.title,
-      };
+      });
 
     case "detect/undo": {
       const original = s.detection.original;
       if (!original) return s;
-      return {
+      return settlePrefilledPerishable({
         ...s,
         detection: { ...s.detection, phase: "detected" },
         category: original.category,
         title: sentenceCase(original.name),
-      };
+      });
     }
 
     /* ── fields ── */
@@ -594,7 +614,8 @@ function step(s: PostState, a: PostAction): PostState {
       // A category change invalidates the valuation — the suggestion is a
       // function of (category, condition) and a stale one would put the slider
       // on a band the server will not accept.
-      return { ...s, category: a.value, valuation: null };
+      // A perishable the photo chose follows the category back to Standard.
+      return settlePrefilledPerishable({ ...s, category: a.value, valuation: null });
 
     case "field/condition":
       return {
@@ -783,7 +804,8 @@ function step(s: PostState, a: PostAction): PostState {
     case "restore":
       // A draft saved before AI valuation existed has neither field; absent
       // must read as "not asked yet", not as something else.
-      return { ...a.state, aiValuation: a.state.aiValuation ?? null, aiNotice: a.state.aiNotice ?? null };
+      // A draft saved with a bag wrongly set as perishable is put right too.
+      return settlePrefilledPerishable({ ...a.state, aiValuation: a.state.aiValuation ?? null, aiNotice: a.state.aiNotice ?? null });
 
     default:
       return s;

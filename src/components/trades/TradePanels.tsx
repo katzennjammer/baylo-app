@@ -409,7 +409,8 @@ export function WaitingPanel({
 /* ──────────────────────────── finished trades ───────────────────────── */
 
 /** Board C4: a finished trade, with Chiggy, the rewards and what's next. */
-export function DonePanel({ trade, onOpenChat }: { trade: ActiveTrade; onOpenChat?: () => void }) {
+/** A finished or called-off trade. No message button: the trade is over (john, 30 Nov 2026). */
+export function DonePanel({ trade }: { trade: ActiveTrade }) {
   const router = useRouter();
   const partner = present.firstName(trade.counterparty.name);
   const when = new Date(trade.updatedAt);
@@ -478,11 +479,6 @@ export function DonePanel({ trade, onOpenChat }: { trade: ActiveTrade; onOpenCha
             pressedStyle={{ opacity: 0.85 }}
           >
             <Text style={[d.btnText, { color: rd.white }]}>{`Rate ${partner}`}</Text>
-          </Tappable>
-        ) : null}
-        {onOpenChat ? (
-          <Tappable onPress={onOpenChat} accessibilityRole="button" style={[d.btn, { backgroundColor: rd.control }]} pressedStyle={{ opacity: 0.85 }}>
-            <Text style={[d.btnText, { color: rd.ink }]}>Open the chat</Text>
           </Tappable>
         ) : null}
       </View>

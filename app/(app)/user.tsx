@@ -216,8 +216,8 @@ export default function UserProfileScreen() {
         <>
           <RdShelf
             title={`Trading now · ${available.length}`}
-            action={!showAll && shelf.length > 6 ? "See all" : undefined}
-            onAction={() => setShowAll(true)}
+            action={shelf.length > 6 ? (showAll ? "See less" : "See all") : undefined}
+            onAction={() => setShowAll((v) => !v)}
             tiles={tiles}
             empty={org
               ? <StorefrontEmpty dark={false} title="No listings yet" body="This shop hasn't listed anything yet." pose="box" />

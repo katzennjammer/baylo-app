@@ -394,8 +394,18 @@ export function RdReviewRow({ review, onReviewer, onItem }: { review: ProfileRev
       </Tappable>
       {review.comment?.trim() ? <Text style={s.reviewText}>{review.comment.trim()}</Text> : null}
       {review.item ? (
-        <Tappable onPress={onItem} disabled={!onItem} accessibilityRole="button" style={s.reviewItem}>
-          <Text style={s.reviewItemText} numberOfLines={1}>{`Traded ${tradedWhat(review.item.title)}`}</Text>
+        <Tappable onPress={onItem} disabled={!onItem} accessibilityRole="button" accessibilityLabel={`Traded ${review.item.title}`} style={s.reviewItem}>
+          <View style={s.reviewItemThumb}>
+            {review.item.image ? (
+              <Image source={{ uri: sizedImage(review.item.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
+            ) : (
+              <Image source={MASCOT.box} contentFit="contain" style={s.reviewItemMascot} accessibilityIgnoresInvertColors />
+            )}
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.reviewItemLabel}>Traded</Text>
+            <Text style={s.reviewItemText} numberOfLines={1}>{review.item.title}</Text>
+          </View>
         </Tappable>
       ) : null}
     </View>
@@ -513,8 +523,11 @@ const s = StyleSheet.create({
   reviewMeta: { flexDirection: "row", alignItems: "center" },
   reviewDate: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
   reviewText: { fontFamily: rf.regular, fontSize: 14.5, lineHeight: 21, color: rd.ink, marginTop: 8 },
-  reviewItem: { alignSelf: "flex-start", marginTop: 8, backgroundColor: rd.lineSoft, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 4 },
-  reviewItemText: { fontFamily: rf.regular, fontSize: 12, color: rd.ink2 },
+  reviewItem: { flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch", marginTop: 10, backgroundColor: rd.lineSoft, borderRadius: 10, padding: 6, paddingRight: 12 },
+  reviewItemThumb: { width: 44, height: 44, borderRadius: 8, overflow: "hidden", backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
+  reviewItemMascot: { width: 30, height: 30 },
+  reviewItemLabel: { fontFamily: rf.regular, fontSize: 11.5, color: rd.muted },
+  reviewItemText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink },
 
   summary: { flexDirection: "row", gap: 18, alignItems: "center", paddingVertical: 14, paddingHorizontal: 16 },
   summaryLeft: { alignItems: "center" },

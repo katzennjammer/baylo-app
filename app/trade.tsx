@@ -12,7 +12,7 @@ import {
   useTradeDecision,
   useTradeHistory,
 } from "../src/api/trades";
-import type { ActiveTrade, LiveOffer, SafeZoneHub } from "../src/api/types";
+import type { ActiveTrade, LiveOffer, SafeZoneHub, TradeStatus } from "../src/api/types";
 import { useKeyboardState } from "../src/components/auth-sheet";
 import { useMeasuredKeyboardOverlap } from "../src/lib/keyboard-overlap";
 import { Splash } from "../src/components/Splash";
@@ -101,6 +101,9 @@ import { PinIcon } from "../src/components/icons";
  */
 /** Trades already asked "Are you at the hub?" automatically, this app session. */
 const askedNearHub = new Set<string>();
+
+/** A trade that is over: swapped, declined or called off. Nothing left to message about here. */
+const ENDED: ReadonlySet<TradeStatus> = new Set<TradeStatus>(["COMPLETED", "REJECTED", "CANCELLED"]);
 
 export default function TradeScreen() {
   const router = useRouter();
@@ -497,7 +500,7 @@ export default function TradeScreen() {
   } else if (trade!.status === "ACCEPTED") {
     panel = <HubStepPanel trade={trade!} />;
   } else {
-    panel = <DonePanel trade={trade!} onOpenChat={openChat} />;
+    panel = <DonePanel trade={trade!} />;
   }
 
   /* ── The ⋯ menu: what is still the viewer's to do, and nothing else. ── */
@@ -541,13 +544,17 @@ export default function TradeScreen() {
       />,
     );
   }
+  if (!trade || !ENDED.has(trade.status)) {
+    menuRows.push(
+      <SheetRow
+        key="message"
+        glyph={rowIcon(MessageIcon)}
+        label={copy.tradeScreen.message(partner)}
+        onPress={close(() => router.push(`/(app)/messages?partner=${encodeURIComponent(counterparty.id)}`))}
+      />,
+    );
+  }
   menuRows.push(
-    <SheetRow
-      key="message"
-      glyph={rowIcon(MessageIcon)}
-      label={copy.tradeScreen.message(partner)}
-      onPress={close(() => router.push(`/(app)/messages?partner=${encodeURIComponent(counterparty.id)}`))}
-    />,
     <SheetRow
       key="profile"
       glyph={rowIcon(PersonIcon)}
@@ -677,7 +684,7 @@ export default function TradeScreen() {
       </ScrollView>
 
       {/* The chat is its own screen; this bar opens it. */}
-      {keyboardUp || atHubPanel || handoff || trade?.status === "COMPLETED" ? null : (
+      {keyboardUp || atHubPanel || handoff || (trade && ENDED.has(trade.status)) ? null : (
         <View style={s.composer}>
           <Tappable
             onPress={openChat}
