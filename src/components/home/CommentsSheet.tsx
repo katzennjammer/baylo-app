@@ -27,7 +27,7 @@ export function CommentsSheet({ item, onClose }: { item: Item | null; onClose: (
   const { comments, isPending, isError, error, fetchNextPage, hasNextPage, isFetchingNextPage, refetch } = useComments(item?.id ?? null, item !== null);
   const add = useAddComment(item?.id ?? null);
   const insets = useSafeAreaInsets();
-  const drag = useDragToClose(onClose);
+  const drag = useDragToClose(onClose, item !== null);
   const { rootRef, onRootLayout, overlap } = useKeyboardOverlap(item !== null);
   useEffect(() => { setDraft(""); setReplyTo(null); }, [item?.id]);
   // A push about THIS listing while the sheet is open (a new comment or

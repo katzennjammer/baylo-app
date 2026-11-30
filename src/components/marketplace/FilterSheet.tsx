@@ -56,7 +56,7 @@ export function FilterSheet({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const drag = useDragToClose(onClose);
+  const drag = useDragToClose(onClose, visible);
   const [categories, setCategories] = useState<string[]>([]);
   const [condition, setCondition] = useState<string | null>(null);
   const [minBracket, setMinBracket] = useState<Bracket | null>(null);

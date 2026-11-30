@@ -282,7 +282,7 @@ Boards: Login, LoginEmail, Register, RegisterShop, VerifyEmail. The band is stil
   "you + nearby hubs" and none were marked. Matches now count as nearby, a
   results list drops down while typing (name, type, city, distance), picking
   one centres the map on it, and "Ask Baylo to add it as a Safe Hub" opens an
-  email to hello@baylo.ph with the place filled in.
+  email to bayloplatform@gmail.com with the place filled in.
 - **People tab:** Your followers / Following open inline under the chips, with
   counts. The profile's ··· "Followers and following" opens the inline list too.
 - **Chat quick chips:** the canned replies are gone. Chips now open the next
@@ -348,3 +348,8 @@ Built from the live mockup john approved ("Baylo dock and Home").
   for All / Completed / Called off, and a two-column grid of what you got with
   your stars or a yellow Rate tag on the photo and what you gave in the corner.
   The back button on these screens is now a full arrow in a light circle.
+- **9:41 PM fixes:** dragging a sheet down no longer flashes it back up
+  before it closes; the chat thread lost "See your offer" / "Open the trade"
+  chips (the pinned deal bar does that); Need help keeps the whole chat
+  (up to 12 questions, with a New chat button) instead of replacing the last
+  answer; the support and "add this place" email is bayloplatform@gmail.com.

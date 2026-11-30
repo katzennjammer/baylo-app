@@ -557,25 +557,19 @@ export default function MessagesThreadScreen() {
   // QUICK ACTIONS, not canned replies (john, 30 Nov: "Is this still
   // available?" went nowhere). Each chip opens the next real step of the live
   // trade or offer with this person; with neither, there are no chips.
+  // Nothing that only opens the trade or offer: the deal bar pinned at the top
+  // already does that (john, 30 Nov 2026: "See your offer" went).
   const quickActions = useMemo(() => {
     if (!partner || !activeTrades.data) return [] as { label: string; href: string }[];
     const trade = activeTrades.data.trades.find((t) => t.counterparty.id === partner);
     if (trade) {
-      if (trade.status === "PENDING") return [{ label: trade.direction === "sent" ? "See your request" : "Review the request", href: tradeHref(trade.id) }];
+      if (trade.status === "PENDING") return [] as { label: string; href: string }[];
       if (trade.status === "ACCEPTED" && !trade.meetup?.agreedAt) {
-        return [
-          { label: "Plan the meetup", href: `/trade-meetup?id=${encodeURIComponent(trade.id)}` },
-          { label: "Open the trade", href: tradeHref(trade.id) },
-        ];
+        return [{ label: "Plan the meetup", href: `/trade-meetup?id=${encodeURIComponent(trade.id)}` }];
       }
       if (trade.status === "CONFIRMING") return [{ label: "Swap codes", href: tradeHref(trade.id) }];
-      return [
-        { label: "Open the trade", href: tradeHref(trade.id) },
-        ...(trade.status === "ACCEPTED" ? [{ label: "Change the meetup", href: `/trade-meetup?id=${encodeURIComponent(trade.id)}` }] : []),
-      ];
+      return trade.status === "ACCEPTED" ? [{ label: "Change the meetup", href: `/trade-meetup?id=${encodeURIComponent(trade.id)}` }] : [];
     }
-    const offer = activeTrades.data.offers.find((o) => o.counterparty.id === partner && o.status === "PENDING");
-    if (offer) return [{ label: offer.direction === "sent" ? "See your offer" : "Review the offer", href: offerHref(offer.id) }];
     return [];
   }, [partner, activeTrades.data]);
 

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Animated, PanResponder, type GestureResponderHandlers } from "react-native";
 
 /**
@@ -14,13 +14,24 @@ import { Animated, PanResponder, type GestureResponderHandlers } from "react-nat
  * PanResponder rather than gesture-handler, like Movable: the app has no
  * gesture root, and a Modal is its own window anyway.
  */
-export function useDragToClose(onClose: () => void): {
+export function useDragToClose(
+  onClose: () => void,
+  /** Whether the sheet is showing. Each time it opens it starts at rest. */
+  open = true,
+): {
   panHandlers: GestureResponderHandlers;
   style: { transform: { translateY: Animated.Value }[] };
 } {
   const y = useRef(new Animated.Value(0)).current;
   const close = useRef(onClose);
   close.current = onClose;
+
+  // Back at rest only when the sheet opens again. Resetting right after the
+  // close (as this did at first) drew the sheet back up for a frame before
+  // it went (john, 30 Nov 2026: "it gets back up for 1 second").
+  useEffect(() => {
+    if (open) y.setValue(0);
+  }, [open, y]);
 
   const responder = useMemo(
     () =>
@@ -30,12 +41,7 @@ export function useDragToClose(onClose: () => void): {
         onPanResponderMove: (_e, g) => y.setValue(Math.max(0, g.dy)),
         onPanResponderRelease: (_e, g) => {
           if (g.dy > 110 || g.vy > 0.8) {
-            Animated.timing(y, { toValue: 900, duration: 180, useNativeDriver: true }).start(() => {
-              close.current();
-              // The sheet usually unmounts; if it stays (a sheet that hides
-              // itself with `visible`), it must come back at rest.
-              y.setValue(0);
-            });
+            Animated.timing(y, { toValue: 1200, duration: 200, useNativeDriver: true }).start(() => close.current());
           } else {
             Animated.spring(y, { toValue: 0, damping: 20, stiffness: 220, useNativeDriver: true }).start();
           }

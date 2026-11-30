@@ -38,7 +38,7 @@ import {
   type HelperChip,
   type HelperFilters,
 } from "../../search-helper/match";
-import { setHelperState, useHelperState } from "../../search-helper/store";
+import { addHelperTurn, clearHelperChat, updateHelperTurn, useHelperState, type HelperTurn } from "../../search-helper/store";
 import { rd, rf } from "../../theme/redesign";
 import { RdArrowRight, RdClose } from "../market/glyphs";
 import { Tappable } from "../Tappable";
@@ -171,13 +171,13 @@ function HelperPanel({
   const { height } = useWindowDimensions();
   const { session } = useSession();
   const viewerId = session?.user.id ?? null;
-  const last = useHelperState(viewerId);
+  const chat = useHelperState(viewerId);
   const [draft, setDraft] = useState("");
   const inputRef = useRef<TextInput>(null);
   const scroller = useRef<ScrollView>(null);
 
   useEffect(() => {
-    if (last.match) return;
+    if (chat.turns.length > 0) return;
     const t = setTimeout(() => inputRef.current?.focus(), 250);
     return () => clearTimeout(t);
     // Once, on open.
@@ -189,19 +189,15 @@ function HelperPanel({
       const trimmed = text.trim().slice(0, 200);
       if (!trimmed) return;
       setDraft("");
-      setHelperState({ owner: viewerId, text: trimmed, match: matchSearch(trimmed) });
+      addHelperTurn(viewerId, trimmed, matchSearch(trimmed));
       setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 120);
     },
     [viewerId],
   );
 
-  const setFilters = useCallback(
-    (filters: HelperFilters) => {
-      if (!last.match) return;
-      setHelperState({ ...last, match: { ...last.match, filters } });
-    },
-    [last],
-  );
+  const setFilters = useCallback((turn: HelperTurn, filters: HelperFilters) => {
+    updateHelperTurn(turn.id, { ...turn.match, filters });
+  }, []);
 
   const seeAll = useCallback(
     (filters: HelperFilters) => {
@@ -221,8 +217,7 @@ function HelperPanel({
     [onClose, router],
   );
 
-  const match = last.match;
-  const chips = match ? chipsOf(match.filters) : [];
+  const turns = chat.turns;
   const keyboard = useKeyboardHeight();
   const bottom = lift ?? 22 + insets.bottom;
   // Keyboard up: sit just above it and shrink to fit under the status bar.
@@ -259,6 +254,18 @@ function HelperPanel({
                 <Text style={s.headTitle}>Help me find</Text>
                 <Text style={s.headSub}>Tell Chiggy what you need</Text>
               </View>
+              {turns.length > 0 ? (
+                <Tappable
+                  onPress={() => clearHelperChat(viewerId)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Start a new chat"
+                  hitSlop={6}
+                  style={s.newChat}
+                  pressedStyle={{ opacity: 0.7 }}
+                >
+                  <Text style={s.newChatText}>New chat</Text>
+                </Tappable>
+              ) : null}
               <Tappable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={s.headClose}>
                 <RdClose size={14} color={rd.ink} w={2.6} />
               </Tappable>
@@ -269,65 +276,23 @@ function HelperPanel({
               style={s.body}
               contentContainerStyle={s.bodyContent}
               keyboardShouldPersistTaps="handled"
-              onContentSizeChange={() => (match ? scroller.current?.scrollToEnd({ animated: false }) : undefined)}
+              onContentSizeChange={() => (turns.length > 0 ? scroller.current?.scrollToEnd({ animated: false }) : undefined)}
             >
               <Bot>
                 <Text style={s.botText}>
                   Hi! What are you looking for? Try &quot;bike&quot; or &quot;cheap kitchen stuff&quot;.
                 </Text>
               </Bot>
-              {match ? (
-                <>
-                  <View style={s.me}>
-                    <Text style={s.meText}>{last.text}</Text>
-                  </View>
-                  {match.talk ? (
-                    <Bot>
-                      <Text style={s.botText}>{talkReply(match.talk)}</Text>
-                    </Bot>
-                  ) : !match.understood ? (
-                    <Bot>
-                      <Text style={s.botText}>
-                        Hmm, I&apos;m not sure what to look for there. Try the name of a thing, like &quot;bike&quot; or
-                        &quot;rice cooker&quot;, or add &quot;cheap&quot;, &quot;like new&quot; or &quot;from shops&quot;. Or tap
-                        a chip below.
-                      </Text>
-                    </Bot>
-                  ) : chips.length === 0 ? (
-                    <Bot>
-                      <Text style={s.botText}>Nothing left to search by. Type a new search below.</Text>
-                    </Bot>
-                  ) : (
-                    <Bot wide>
-                      <Text style={s.botText}>Here&apos;s what I looked for. Tap × to drop one:</Text>
-                      <View style={s.chips}>
-                        {chips.map((chip) => (
-                          <Tappable
-                            key={chip.key}
-                            onPress={() => setFilters(withoutChip(match.filters, chip))}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Remove ${chipLabel(chip)}`}
-                            style={s.chip}
-                            pressedStyle={{ opacity: 0.8 }}
-                          >
-                            <Text style={s.chipText}>{chipLabel(chip)}</Text>
-                            <RdClose size={11} color={rd.white} w={3} />
-                          </Tappable>
-                        ))}
-                      </View>
-                      {match.ignored.length > 0 ? (
-                        <Text style={s.note}>{`Didn't use: ${match.ignored.join(", ")}`}</Text>
-                      ) : null}
-                      {match.notes.map((n) => (
-                        <Text key={n} style={s.note}>
-                          {n}
-                        </Text>
-                      ))}
-                      <Results filters={match.filters} viewerId={viewerId} onOpen={openItem} onSeeAll={() => seeAll(match.filters)} />
-                    </Bot>
-                  )}
-                </>
-              ) : null}
+              {turns.map((turn) => (
+                <Turn
+                  key={turn.id}
+                  turn={turn}
+                  viewerId={viewerId}
+                  onSetFilters={(filters) => setFilters(turn, filters)}
+                  onOpen={openItem}
+                  onSeeAll={() => seeAll(turn.match.filters)}
+                />
+              ))}
             </ScrollView>
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.quick} style={{ flexGrow: 0 }}>
@@ -388,6 +353,73 @@ function HelperPanel({
         </Tappable>
       ) : null}
     </Modal>
+  );
+}
+
+/** One question and Chiggy's answer, in the chat. */
+function Turn({
+  turn,
+  viewerId,
+  onSetFilters,
+  onOpen,
+  onSeeAll,
+}: {
+  turn: HelperTurn;
+  viewerId: string | null;
+  onSetFilters: (filters: HelperFilters) => void;
+  onOpen: (item: Item) => void;
+  onSeeAll: () => void;
+}) {
+  const match = turn.match;
+  const chips = chipsOf(match.filters);
+  return (
+    <>
+      <View style={s.me}>
+        <Text style={s.meText}>{turn.text}</Text>
+      </View>
+      {match.talk ? (
+        <Bot>
+          <Text style={s.botText}>{talkReply(match.talk)}</Text>
+        </Bot>
+      ) : !match.understood ? (
+        <Bot>
+          <Text style={s.botText}>
+            Hmm, I&apos;m not sure what to look for there. Try the name of a thing, like &quot;bike&quot; or &quot;rice
+            cooker&quot;, or add &quot;cheap&quot;, &quot;like new&quot; or &quot;from shops&quot;. Or tap a chip below.
+          </Text>
+        </Bot>
+      ) : chips.length === 0 ? (
+        <Bot>
+          <Text style={s.botText}>Nothing left to search by. Type a new search below.</Text>
+        </Bot>
+      ) : (
+        <Bot wide>
+          <Text style={s.botText}>Here&apos;s what I looked for. Tap × to drop one:</Text>
+          <View style={s.chips}>
+            {chips.map((chip) => (
+              <Tappable
+                key={chip.key}
+                onPress={() => onSetFilters(withoutChip(match.filters, chip))}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${chipLabel(chip)}`}
+                style={s.chip}
+                pressedStyle={{ opacity: 0.8 }}
+              >
+                <Text style={s.chipText}>{chipLabel(chip)}</Text>
+                <RdClose size={11} color={rd.white} w={3} />
+              </Tappable>
+            ))}
+          </View>
+          {match.ignored.length > 0 ? <Text style={s.note}>{`Didn't use: ${match.ignored.join(", ")}`}</Text> : null}
+          {match.notes.map((n) => (
+            <Text key={n} style={s.note}>
+              {n}
+            </Text>
+          ))}
+          <Results filters={match.filters} viewerId={viewerId} onOpen={onOpen} onSeeAll={onSeeAll} />
+        </Bot>
+      )}
+    </>
   );
 }
 
@@ -616,6 +648,8 @@ const s = StyleSheet.create({
   },
   meText: { fontFamily: rf.regular, fontSize: 14, lineHeight: 19, color: rd.white },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
+  newChat: { borderRadius: 999, borderWidth: 1, borderColor: rd.chipLine, paddingHorizontal: 10, paddingVertical: 5, marginRight: 8 },
+  newChatText: { fontFamily: rf.semi, fontSize: 12.5, color: rd.ink },
   chip: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,7 +1,7 @@
 import { ApiError } from "../api/client";
 
 /** Where a suspended account writes to appeal. The API's SUPPORT_EMAIL. */
-export const SUPPORT_EMAIL = "hello@baylo.ph";
+export const SUPPORT_EMAIL = "bayloplatform@gmail.com";
 
 /** What the server says about a suspension, when it refuses a sign-in for one. */
 export interface SuspensionNotice {

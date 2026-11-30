@@ -243,7 +243,7 @@ function HubCard({ hub, here, bottom, onOpen, onItem }: { hub: SafeZoneHub; here
 }
 
 /**
- * "Ask Baylo to add it": opens the phone's mail app to hello@baylo.ph with the
+ * "Ask Baylo to add it": opens the phone's mail app to bayloplatform@gmail.com with the
  * place filled in. Safe Hubs are checked by hand (all 22 coordinates were
  * confirmed in person), so a request is a message to a person, not a form.
  */
