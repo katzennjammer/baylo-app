@@ -554,16 +554,30 @@ export default function MessagesThreadScreen() {
     );
   };
 
-  // Quick replies ("Is this still available?") only make sense once the chat
-  // is about a listing: an offer, a shared listing or a story reply in it.
-  const aboutAListing = useMemo(
-    () =>
-      sortedMessages.some((m) => {
-        const k = payloadTypeOf(m.content);
-        return k === "offer" || k === "offer_update" || k === "shared_post" || k === "story_reply" || k === "trade_completed";
-      }),
-    [sortedMessages],
-  );
+  // QUICK ACTIONS, not canned replies (john, 30 Nov: "Is this still
+  // available?" went nowhere). Each chip opens the next real step of the live
+  // trade or offer with this person; with neither, there are no chips.
+  const quickActions = useMemo(() => {
+    if (!partner || !activeTrades.data) return [] as { label: string; href: string }[];
+    const trade = activeTrades.data.trades.find((t) => t.counterparty.id === partner);
+    if (trade) {
+      if (trade.status === "PENDING") return [{ label: trade.direction === "sent" ? "See your request" : "Review the request", href: tradeHref(trade.id) }];
+      if (trade.status === "ACCEPTED" && !trade.meetup?.agreedAt) {
+        return [
+          { label: "Plan the meetup", href: `/trade-meetup?id=${encodeURIComponent(trade.id)}` },
+          { label: "Open the trade", href: tradeHref(trade.id) },
+        ];
+      }
+      if (trade.status === "CONFIRMING") return [{ label: "Swap codes", href: tradeHref(trade.id) }];
+      return [
+        { label: "Open the trade", href: tradeHref(trade.id) },
+        ...(trade.status === "ACCEPTED" ? [{ label: "Change the meetup", href: `/trade-meetup?id=${encodeURIComponent(trade.id)}` }] : []),
+      ];
+    }
+    const offer = activeTrades.data.offers.find((o) => o.counterparty.id === partner && o.status === "PENDING");
+    if (offer) return [{ label: offer.direction === "sent" ? "See your offer" : "Review the offer", href: offerHref(offer.id) }];
+    return [];
+  }, [partner, activeTrades.data]);
 
   // Messenger's layout, computed once per message list: a centred time where
   // the gap is long, runs of one sender's messages (only the run's last bubble
@@ -938,11 +952,11 @@ export default function MessagesThreadScreen() {
                 <Text style={styles.trayText}>Photos</Text>
               </Tappable>
             </View>
-          ) : !composing && !replyingTo && !keyboardUp && aboutAListing ? (
+          ) : !composing && !replyingTo && !keyboardUp && quickActions.length > 0 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={styles.quickRow}>
-              {QUICK_REPLIES.map((q) => (
-                <Tappable key={q} onPress={() => void onSend(q)} disabled={sending} accessibilityRole="button" accessibilityLabel={`Send: ${q}`} style={styles.quick} pressedStyle={{ backgroundColor: rd.lineSoft }}>
-                  <Text style={styles.quickText}>{q}</Text>
+              {quickActions.map((q) => (
+                <Tappable key={q.label} onPress={() => router.push(q.href as never)} accessibilityRole="button" accessibilityLabel={q.label} style={styles.quick} pressedStyle={{ backgroundColor: rd.lineSoft }}>
+                  <Text style={styles.quickText}>{`${q.label} ›`}</Text>
                 </Tappable>
               ))}
             </ScrollView>
@@ -1151,7 +1165,6 @@ const darkColors = {
 const HEADER_HEIGHT = 60;
 
 /** Quick replies, shown while the message box is empty. */
-const QUICK_REPLIES = ["Is this still available?", "Where can we meet?", "Sounds good!"] as const;
 
 const styles = StyleSheet.create({
   replyBar: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginHorizontal: 12, marginTop: 8, paddingVertical: 6, paddingHorizontal: 10, borderLeftWidth: 3, borderLeftColor: rd.green, borderRadius: 6, backgroundColor: "#f7f9f5" },

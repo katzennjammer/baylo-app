@@ -3,6 +3,8 @@ import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, StyleShe
 
 import { useAnswerFollowRequest, useFollowRequests, type FollowRequest } from "../../src/api/follow-requests";
 import { useSession } from "../../src/auth/session";
+import { useProfileMe } from "../../src/api/profile";
+import { useInlineConnections } from "../../src/components/profile/ConnectionsInline";
 import { MascotEmptyState } from "../../src/components/MascotEmptyState";
 import { showDialog } from "../../src/components/dialog";
 import { sizedImage } from "../../src/media/image-url";
@@ -32,8 +34,15 @@ export default function PeopleScreen() {
       },
     );
 
-  const openList = (kind: "followers" | "following") =>
-    me && router.push({ pathname: "/connections", params: { userId: me, kind } });
+  // Followers / Following open RIGHT HERE, under the chips (john, 30 Nov:
+  // "it opens to another page"). The same inline panel as the profile; its
+  // "See all" still leads to the full list with search.
+  const conn = useInlineConnections();
+  const profile = useProfileMe();
+  const counts = {
+    followers: profile.data?.counts.followers ?? 0,
+    following: profile.data?.counts.following ?? 0,
+  };
 
   const list = requests.data ?? [];
 
@@ -48,13 +57,18 @@ export default function PeopleScreen() {
         ListHeaderComponent={
           <View>
             <View style={s.links}>
-              <Pressable style={s.linkChip} onPress={() => openList("followers")} accessibilityRole="button">
-                <Text style={s.linkText}>Your followers</Text>
+              <Pressable style={[s.linkChip, conn.open === "followers" && s.linkChipOn]} onPress={conn.onFollowers} accessibilityRole="button" accessibilityState={{ expanded: conn.open === "followers" }}>
+                <Text style={[s.linkText, conn.open === "followers" && s.linkTextOn]}>
+                  {profile.data ? `${counts.followers} ${counts.followers === 1 ? "follower" : "followers"}` : "Your followers"}
+                </Text>
               </Pressable>
-              <Pressable style={s.linkChip} onPress={() => openList("following")} accessibilityRole="button">
-                <Text style={s.linkText}>Following</Text>
+              <Pressable style={[s.linkChip, conn.open === "following" && s.linkChipOn]} onPress={conn.onFollowing} accessibilityRole="button" accessibilityState={{ expanded: conn.open === "following" }}>
+                <Text style={[s.linkText, conn.open === "following" && s.linkTextOn]}>
+                  {profile.data ? `${counts.following} following` : "Following"}
+                </Text>
               </Pressable>
             </View>
+            {conn.panel(me, counts)}
             <View style={s.titleRow}>
               <Text style={s.title}>Follow requests</Text>
               {list.length > 0 ? <Text style={s.count}>{list.length}</Text> : null}
@@ -137,6 +151,8 @@ const s = StyleSheet.create({
   links: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 12 },
   linkChip: { backgroundColor: "#eef0eb", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   linkText: { fontFamily: font.sansSemi, fontSize: 14, color: color.ink },
+  linkChipOn: { backgroundColor: "#0f6a24" },
+  linkTextOn: { color: "#ffffff" },
   titleRow: { flexDirection: "row", alignItems: "baseline", gap: 8, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 6 },
   title: { fontFamily: font.displaySemi, fontSize: 20, color: color.ink },
   count: { fontFamily: font.sansBold, fontSize: 16, color: "#d93025" },

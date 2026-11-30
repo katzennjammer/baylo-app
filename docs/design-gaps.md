@@ -274,3 +274,17 @@ Boards: Login, LoginEmail, Register, RegisterShop, VerifyEmail. The band is stil
 - **Tour:** the welcome and done cards sit a little above centre.
 - **Still open:** "Near me" filtering and distances on /browse rows without
   a pickup point need the server (hubs in /browse, or a distance filter).
+
+## Phone test fixes (30 Nov 2026, afternoon)
+
+- **Share to story:** the Ends tool is gone (john). Hub stays.
+- **Hub map search:** matched hubs were off screen because the map opened on
+  "you + nearby hubs" and none were marked. Matches now count as nearby, a
+  results list drops down while typing (name, type, city, distance), picking
+  one centres the map on it, and "Ask Baylo to add it as a Safe Hub" opens an
+  email to hello@baylo.ph with the place filled in.
+- **People tab:** Your followers / Following open inline under the chips, with
+  counts. The profile's ··· "Followers and following" opens the inline list too.
+- **Chat quick chips:** the canned replies are gone. Chips now open the next
+  real step with this person (Review the offer, Plan the meetup, Open the
+  trade, Swap codes), and there are none without a live trade or offer.

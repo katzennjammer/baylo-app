@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Keyboard, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useHubItems, useHubs } from "../src/api/hubs";
@@ -12,10 +12,13 @@ import { MapErrorBoundary } from "../src/components/map/MapErrorBoundary";
 import type { MapHub } from "../src/components/map/map-html";
 import { PostBack, PostSearch, PostX } from "../src/components/post/rd-post";
 import { Tappable } from "../src/components/Tappable";
+import { RdPin } from "../src/components/market/glyphs";
 import { bracketLabel, bracketOf } from "../src/lib/brackets";
 import { goBack } from "../src/lib/go-back";
 import { distanceKm, formatDistanceKm } from "../src/lib/hub-distance";
 import { ensureLocation } from "../src/lib/location-ask";
+import { SUPPORT_EMAIL } from "../src/lib/suspension";
+import { showDialog } from "../src/components/dialog";
 import { sizedImage } from "../src/media/image-url";
 import { rd, rf } from "../src/theme/redesign";
 
@@ -43,6 +46,8 @@ export default function HubMapScreen() {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(focusId ?? null);
+  /** The results list under the search box (30 Nov 2026, john's phone test). */
+  const [listOpen, setListOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -60,8 +65,16 @@ export default function HubMapScreen() {
   }, [hubsQuery.data?.hubs, here]);
   const types = FILTERS.find((f) => f.key === filter)?.types ?? null;
   const needle = q.trim().toLowerCase();
-  const visible = hubs.filter((h) => (!types || types.includes(h.type)) && (!needle || `${h.name} ${h.city}`.toLowerCase().includes(needle)));
-  const mapHubs: MapHub[] = visible.map((h) => ({ id: h.id, name: h.name, type: h.type, latitude: h.latitude, longitude: h.longitude, isActive: h.isActive }));
+  // Name, city, landmark and street address all count, so "Gaisano", "Mandaue"
+  // and "A.C. Cortes" each find the hub.
+  const visible = hubs.filter((h) => (!types || types.includes(h.type)) && (!needle || `${h.name} ${h.city} ${h.landmark ?? ""} ${h.address ?? ""}`.toLowerCase().includes(needle)));
+  // THE SEARCH BUG (john's phone test, 30 Nov): with a position, the map
+  // opens on "you + the hubs marked nearby", and nothing was marked, so the
+  // matches for "Gaisano" sat off screen while the map stayed on you. Marking
+  // the matches as nearby makes the map fit you AND them.
+  const mapHubs: MapHub[] = visible.map((h) => ({ id: h.id, name: h.name, type: h.type, latitude: h.latitude, longitude: h.longitude, isActive: h.isActive, nearby: !!needle }));
+  /** A hub picked from the results list: the map opens centred on it. */
+  const [picked, setPicked] = useState<string | undefined>(undefined);
 
   // With a position and nothing chosen, the nearest hub is shown in the sheet.
   useEffect(() => {
@@ -82,7 +95,7 @@ export default function HubMapScreen() {
             hubs={mapHubs}
             userLocation={here}
             interactive
-            focusHubId={focusId}
+            focusHubId={picked ?? focusId}
             selectedHubId={selectedId}
             onSelectHub={setSelectedId}
             attributionAt="top"
@@ -98,8 +111,16 @@ export default function HubMapScreen() {
           <PostSearch />
           <TextInput
             value={q}
-            onChangeText={(v) => { setQ(v); setSelectedId(null); }}
-            onSubmitEditing={() => Keyboard.dismiss()}
+            onChangeText={(v) => { setQ(v); setSelectedId(null); setListOpen(true); }}
+            onFocus={() => setListOpen(true)}
+            onSubmitEditing={() => {
+              Keyboard.dismiss();
+              setListOpen(false);
+              if (visible[0]) {
+                setSelectedId(visible[0].id);
+                setPicked(visible[0].id);
+              }
+            }}
             placeholder={city ? `Search hubs in ${city}` : "Search hubs"}
             placeholderTextColor={rd.muted}
             style={s.searchInput}
@@ -107,10 +128,56 @@ export default function HubMapScreen() {
             autoCorrect={false}
             accessibilityLabel="Search hubs"
           />
-          {q ? <Tappable onPress={() => setQ("")} accessibilityRole="button" accessibilityLabel="Clear" hitSlop={10}><PostX /></Tappable> : null}
+          {q ? <Tappable onPress={() => { setQ(""); setListOpen(false); }} accessibilityRole="button" accessibilityLabel="Clear" hitSlop={10}><PostX /></Tappable> : null}
         </View>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[s.chipsWrap, { top: insets.top + 66 }]} contentContainerStyle={s.chips}>
+      {listOpen && needle && hubsQuery.isSuccess ? (
+        <View style={[s.results, { top: insets.top + 62 }]}>
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 300 }}>
+            {visible.slice(0, 8).map((h) => (
+              <Tappable
+                key={h.id}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setListOpen(false);
+                  setSelectedId(h.id);
+                  setPicked(h.id);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`${h.name}, ${h.city}`}
+                style={s.resultRow}
+                pressedStyle={{ backgroundColor: rd.lineSoft }}
+              >
+                <View style={s.resultPin}><RdPin size={18} color={rd.green} /></View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={s.resultName} numberOfLines={1}>{h.name}</Text>
+                  <Text style={s.resultMeta} numberOfLines={1}>
+                    {[h.typeLabel, h.city?.replace(/\s+city$/i, ""), here ? formatDistanceKm(distanceKm(here.latitude, here.longitude, h)) : null].filter(Boolean).join(" · ")}
+                  </Text>
+                </View>
+              </Tappable>
+            ))}
+            {/* Always offered, and the only row when nothing matches: a place
+                that is not a Safe Hub yet can be suggested to Baylo by email. */}
+            <Tappable
+              onPress={() => requestHub(q.trim())}
+              accessibilityRole="button"
+              accessibilityLabel={`Ask Baylo to add ${q.trim()} as a Safe Hub`}
+              style={[s.resultRow, visible.length > 0 && s.resultAskTop]}
+              pressedStyle={{ backgroundColor: rd.lineSoft }}
+            >
+              <View style={[s.resultPin, { backgroundColor: "#e7f3e9" }]}><Text style={s.plus}>+</Text></View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={s.resultName} numberOfLines={1}>
+                  {visible.length === 0 ? `No Safe Hub called "${q.trim()}"` : "Not the place you meant?"}
+                </Text>
+                <Text style={[s.resultMeta, { color: rd.green, fontFamily: rf.semi }]} numberOfLines={1}>Ask Baylo to add it as a Safe Hub</Text>
+              </View>
+            </Tappable>
+          </ScrollView>
+        </View>
+      ) : null}
+      {listOpen && needle ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[s.chipsWrap, { top: insets.top + 66 }]} contentContainerStyle={s.chips}>
         {FILTERS.map((f) => {
           const on = f.key === filter;
           return (
@@ -119,7 +186,7 @@ export default function HubMapScreen() {
             </Tappable>
           );
         })}
-      </ScrollView>
+      </ScrollView>}
 
       {selected ? (
         <HubCard hub={selected} here={here} bottom={insets.bottom} onOpen={() => router.push({ pathname: "/hub", params: { id: selected.id } })} onItem={(id) => router.push({ pathname: "/item", params: { id } })} />
@@ -175,6 +242,21 @@ function HubCard({ hub, here, bottom, onOpen, onItem }: { hub: SafeZoneHub; here
   );
 }
 
+/**
+ * "Ask Baylo to add it": opens the phone's mail app to hello@baylo.ph with the
+ * place filled in. Safe Hubs are checked by hand (all 22 coordinates were
+ * confirmed in person), so a request is a message to a person, not a form.
+ */
+function requestHub(place: string) {
+  const subject = `Safe Hub request: ${place}`;
+  const body =
+    `Hi Baylo,\n\nPlease add this place as a Safe Hub:\n\nName: ${place}\nCity or barangay: \nWhy it's a good meetup spot (guards, CCTV, open late...): \n\nThanks!`;
+  const url = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  void Linking.openURL(url).catch(() =>
+    showDialog("No mail app found", `Email ${SUPPORT_EMAIL} with the place's name and city, and we'll look at it.`),
+  );
+}
+
 const shadow = { shadowColor: rd.ink, shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 };
 
 const s = StyleSheet.create({
@@ -183,6 +265,13 @@ const s = StyleSheet.create({
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: rd.white, alignItems: "center", justifyContent: "center", ...shadow },
   search: { flex: 1, height: 44, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: rd.white, borderRadius: 999, paddingHorizontal: 14, ...shadow },
   searchInput: { flex: 1, fontFamily: rf.regular, fontSize: 15, color: rd.ink, paddingVertical: 0 },
+  results: { position: "absolute", left: 12, right: 12, backgroundColor: rd.white, borderRadius: 16, paddingVertical: 4, overflow: "hidden", ...shadow },
+  resultRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
+  resultAskTop: { borderTopWidth: 1, borderTopColor: rd.lineSoft },
+  resultPin: { width: 34, height: 34, borderRadius: 17, backgroundColor: rd.lineSoft, alignItems: "center", justifyContent: "center" },
+  plus: { fontFamily: rf.bold, fontSize: 20, color: rd.green, marginTop: -2 },
+  resultName: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  resultMeta: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 1 },
   chipsWrap: { position: "absolute", left: 0, right: 0, flexGrow: 0 },
   chips: { gap: 8, paddingHorizontal: 12, paddingBottom: 6 },
   chip: { backgroundColor: rd.white, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12, ...shadow },

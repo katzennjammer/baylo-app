@@ -29,6 +29,8 @@ export function useInlineConnections() {
   const [open, setOpen] = useState<ConnectionKind | null>(null);
   const toggle = (k: ConnectionKind) => setOpen((cur) => (cur === k ? null : k));
   return {
+    /** Which list is open, for a caller that styles its own buttons. */
+    open,
     onFollowers: () => toggle("followers"),
     onFollowing: () => toggle("following"),
     /** The panel for this profile, or null while closed. */

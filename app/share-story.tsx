@@ -27,7 +27,7 @@ import { useProfileMe, usePublicProfile } from "../src/api/profile";
 import { STORY_CAPTION_WITH_LAYOUT_MAX as STORY_CAPTION_MAX, useCreateStory, useStories } from "../src/api/stories";
 import { clockTime } from "../src/lib/format";
 import { useItem } from "../src/api/item";
-import { RdClock, RdPin } from "../src/components/market/glyphs";
+import { RdPin } from "../src/components/market/glyphs";
 import { border, color, radius, size, space, textStyle, type } from "../src/theme/tokens";
 
 /**
@@ -47,7 +47,6 @@ import { border, color, radius, size, space, textStyle, type } from "../src/them
  * is told why it can't.
  */
 const HUB_MARK = "📍";
-const ENDS_MARK = "⏳";
 
 export default function ShareStoryScreen() {
   const router = useRouter();
@@ -97,9 +96,7 @@ export default function ShareStoryScreen() {
     create.mutate(
       {
         itemId: selected,
-        // The Ends line is re-timed at the moment of sharing, so it is right
-        // even if the composer sat open for a while.
-        caption: caption.replace(/^⏳ Ends tomorrow, .*$/m, `⏳ Ends tomorrow, ${clockTime(Date.now() + 24 * 60 * 60 * 1000)}`),
+        caption,
         layout,
       },
       {
@@ -211,14 +208,13 @@ export default function ShareStoryScreen() {
   const cover = shown?.images[0] ?? null;
 
   /*
-   * Hub and Ends (board H2's tool rail; design gap, 30 Nov 2026). The server
-   * keeps one caption per story and nothing else, so each tool adds a LINE to
-   * the caption rather than a separate sticker: "📍 Meet at SM Seaside" and
-   * "⏳ Ends tomorrow, 8:47 PM". Tap the tool again to take its line out. The
+   * Hub (board H2's tool rail; design gap, 30 Nov 2026). The server keeps one
+   * caption per story and nothing else, so the tool adds a LINE to the
+   * caption rather than a separate sticker: "📍 Meet at SM Seaside". Tap the
+   * tool again to take it out. (Ends was removed at john's request.) The
    * lines move and scale with the caption, and the viewer shows them as typed.
    */
   const hubLine = caption.split("\n").find((l) => l.startsWith(HUB_MARK)) ?? null;
-  const endsLine = caption.split("\n").find((l) => l.startsWith(ENDS_MARK)) ?? null;
   const setLine = (mark: string, line: string | null) => {
     const kept = caption.split("\n").filter((l) => !l.startsWith(mark));
     const next = [...kept, ...(line ? [line] : [])].filter((l) => l.trim() !== "").join("\n");
@@ -249,11 +245,6 @@ export default function ShareStoryScreen() {
       ],
     );
   };
-  const onEndsTool = () => {
-    if (endsLine) return setLine(ENDS_MARK, null);
-    // Stories last 24 hours from when they are shared, so "now + 24h".
-    setLine(ENDS_MARK, `${ENDS_MARK} Ends tomorrow, ${clockTime(Date.now() + 24 * 60 * 60 * 1000)}`);
-  };
 
   return (
     <KeyboardAvoidingView style={s.dark} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -282,12 +273,6 @@ export default function ShareStoryScreen() {
             <RdPin size={20} color={hubLine ? rd.ink : "#ffffff"} />
           </View>
           <Text style={s.toolLabel}>Hub</Text>
-        </Tappable>
-        <Tappable onPress={onEndsTool} accessibilityRole="button" accessibilityLabel={endsLine ? "Remove the end time" : "Add when the story ends"} accessibilityState={{ selected: !!endsLine }} style={s.tool}>
-          <View style={[s.toolCircle, endsLine ? s.toolOn : null]}>
-            <RdClock size={20} color={endsLine ? rd.ink : "#ffffff"} />
-          </View>
-          <Text style={s.toolLabel}>Ends</Text>
         </Tappable>
       </View>
 

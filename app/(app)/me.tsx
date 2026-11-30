@@ -278,7 +278,7 @@ export default function ProfileScreen() {
           <SheetRows>
             <SheetRow label="Share your profile" onPress={() => { setMoreOpen(false); void shareProfile(); }} />
             <SheetRow label="Your activity" onPress={() => { setMoreOpen(false); router.push("/activity"); }} />
-            <SheetRow label="Followers and following" onPress={() => { setMoreOpen(false); router.push({ pathname: "/connections", params: { userId: user?.id ?? "", kind: "followers" } }); }} />
+            <SheetRow label="Followers and following" onPress={() => { setMoreOpen(false); if (conn.open !== "followers") conn.onFollowers(); }} />
           </SheetRows>
         </SheetShell>
       ) : null}
