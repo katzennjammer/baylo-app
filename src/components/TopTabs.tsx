@@ -2,7 +2,7 @@ import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { AppHeader } from "./AppHeader";
-import { BellIcon, CommunityIcon, HomeIcon, MoreIcon, StoreIcon, SwapIcon, type IconProps } from "./icons";
+import { BellIcon, CommunityIcon, HomeIcon, MenuIcon, StoreIcon, SwapIcon, type IconProps } from "./icons";
 import { useHome } from "../api/home";
 import { useNeedsTodayCount } from "../api/trades";
 import { formatBadge } from "../lib/format";
@@ -37,7 +37,7 @@ const TABS: Tab[] = [
   { key: "market", label: "Market", Glyph: StoreIcon, route: "marketplace" },
   { key: "trades", label: "Trades", Glyph: SwapIcon, route: "trades" },
   { key: "alerts", label: "Alerts", Glyph: BellIcon, route: "alerts" },
-  { key: "menu", label: "Menu", Glyph: MoreIcon, route: "profile" },
+  { key: "menu", label: "Menu", Glyph: MenuIcon, route: "profile" },
 ];
 
 /** Routes that draw their own full-height bar and so take the chrome away. */

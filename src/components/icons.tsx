@@ -819,6 +819,15 @@ export function AppleIcon({ tint, ...props }: CategoryIconProps) {
  * colour: a round-capped zero-length path at 1.6 px is too small to read as a
  * dot at 23 px.
  */
+/** The Menu tab (30 Nov 2026): three lines, in place of the dotted circle. */
+export function MenuIcon(props: IconProps) {
+  return (
+    <Glyph {...props}>
+      <Path d="M4 6.5h16M4 12h16M4 17.5h16" />
+    </Glyph>
+  );
+}
+
 export function MoreIcon({ tint, ...props }: CategoryIconProps) {
   return (
     <Glyph {...props}>

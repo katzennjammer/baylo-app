@@ -210,3 +210,15 @@ Updated each phase. Board numbers match the design canvas.
   are capped at 158 characters in the composer so the placement always fits.
   An older server refuses the extra field, and the app then shares the story
   without it.
+
+## john's requests (30 Nov 2026, evening)
+
+- **Followers / following:** tapping either count on a profile opens the
+  list right under the counts (first 6, with "See all" for the full screen
+  and its search). The counts line now shows "N following" too.
+- **One tap, one screen:** the app drops a second tap that would open the
+  same screen again within a moment, and a second Back press within 0.4 s.
+  This is one guard on the shared router, not per button.
+- **Stories:** no listing sticker in the composer or the viewer (john's
+  call). The Swap and View listing buttons still open the listing.
+- **Menu tab:** three lines instead of the dotted circle.
