@@ -10,12 +10,11 @@ import { MascotEmptyState } from "../../src/components/MascotEmptyState";
 import { Splash } from "../../src/components/Splash";
 import { Tappable } from "../../src/components/Tappable";
 import { TradesHost } from "../../src/components/trades/chrome";
-import { HistoryContent } from "../../src/components/trades/HistoryContent";
 import { firstName } from "../../src/components/trades/listing-ui";
 import { ChevronRightIcon } from "../../src/components/icons";
 import * as present from "../../src/components/trades/present";
 import { CachedLabel, TradesErrorPanel, TradesSkeleton } from "../../src/components/trades/states";
-import { WaitingList } from "../../src/components/trades/WaitingContent";
+import { ActiveList, DoneList, SentList, sentHasNews } from "../../src/components/trades/TabLists";
 import { useWithdraw } from "../../src/components/trades/useWithdraw";
 import { bracketOf } from "../../src/lib/brackets";
 import { clockTime } from "../../src/lib/format";
@@ -138,8 +137,12 @@ export default function TradesScreen() {
       params: { partner: trade.counterparty.id, partnerName: trade.counterparty.name, partnerAvatar: trade.counterparty.avatar ?? "" },
     });
 
+  const sentOffers = (active.data?.offers ?? []).filter((o) => o.direction === "sent");
+  const sentRequests = (active.data?.trades ?? []).filter((t) => t.direction === "sent" && t.status === "PENDING");
+  const sentNews = sentHasNews(sentOffers);
+
   const TABS: { id: TabId; label: string }[] = [
-    { id: "needs", label: model.needsToday.length > 0 ? `Needs you · ${model.needsToday.length}` : "Needs you" },
+    { id: "needs", label: "Needs you" },
     { id: "sent", label: "Sent" },
     { id: "active", label: "Active" },
     { id: "done", label: "Done" },
@@ -155,23 +158,26 @@ export default function TradesScreen() {
         <Text style={s.h1} accessibilityRole="header">
           Trades
         </Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={s.pills} accessibilityRole="tablist">
+        {/* Board 4: a segmented control, four equal tabs (Nov 2026). */}
+        <View style={s.seg} accessibilityRole="tablist">
           {TABS.map((x) => {
             const on = tab === x.id;
+            const dot = x.id === "sent" && sentNews && !on;
             return (
               <Tappable
                 key={x.id}
                 onPress={() => setTab(x.id)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
-                style={[s.pill, on && s.pillOn]}
-                pressedStyle={{ opacity: 0.8 }}
+                accessibilityLabel={dot ? `${x.label}, new` : x.id === "needs" && model.needsToday.length > 0 ? `${x.label}, ${model.needsToday.length}` : x.label}
+                style={[s.segItem, on && s.segOn]}
               >
-                <Text style={[s.pillText, on && s.pillTextOn]}>{x.label}</Text>
+                <Text style={[s.segText, on && s.segTextOn]} numberOfLines={1}>{x.label}</Text>
+                {dot ? <View style={s.segDot} /> : null}
               </Tappable>
             );
           })}
-        </ScrollView>
+        </View>
 
         {failed ? (
           <>
@@ -226,7 +232,7 @@ export default function TradesScreen() {
         ) : null}
 
         {tab === "sent" ? (
-          model.waiting.length === 0 && hasCache && !failed ? (
+          sentOffers.length === 0 && sentRequests.length === 0 && hasCache && !failed ? (
             <MascotEmptyState
               pose="search"
               title="No offers sent"
@@ -234,7 +240,12 @@ export default function TradesScreen() {
               action={{ label: "Browse the Market", onPress: goBrowse }}
             />
           ) : (
-            <WaitingList waiting={model.waiting} withdraw={withdraw} loaded={hasCache && !failed} />
+            <SentList
+              offers={sentOffers}
+              requests={sentRequests}
+              onWithdrawOffer={(o) => withdraw.offer(o)}
+              onWithdrawRequest={(t) => withdraw.request(t)}
+            />
           )
         ) : null}
 
@@ -242,15 +253,7 @@ export default function TradesScreen() {
           activeTrades.length === 0 && hasCache ? (
             <EndOfList title="No trades in progress" body="When someone accepts your offer, or you accept theirs, the trade shows up here." />
           ) : (
-            activeTrades.map((trade) => (
-              <TradeRow
-                key={trade.id}
-                trade={trade}
-                item={null}
-                onOpen={(href) => router.push(href as never)}
-                onMessage={message}
-              />
-            ))
+            <ActiveList trades={activeTrades} />
           )
         ) : null}
 
@@ -263,8 +266,10 @@ export default function TradesScreen() {
             />
           ) : history.isPending && !history.data ? (
             <TradesSkeleton />
+          ) : history.isError && !history.data ? (
+            <TradesErrorPanel onRetry={() => void history.refetch()} />
           ) : (
-            <HistoryContent history={history} />
+            <DoneList trades={history.data?.trades ?? []} />
           )
         ) : null}
       </ScrollView>
@@ -499,6 +504,12 @@ function EndOfList({ title, body }: { title: string; body: string }) {
 const s = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 40, gap: 14, flexGrow: 1 },
   h1: { fontFamily: rf.display, fontSize: 24, color: rd.ink },
+  seg: { flexDirection: "row", gap: 4, backgroundColor: rd.field, borderRadius: 12, padding: 4 },
+  segItem: { flex: 1, height: 38, borderRadius: 9, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
+  segOn: { backgroundColor: rd.white, shadowColor: "#12140f", shadowOpacity: 0.14, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  segText: { fontFamily: rf.semi, fontSize: 14, color: rd.ink2 },
+  segTextOn: { fontFamily: rf.bold, color: rd.ink },
+  segDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: rd.red },
   pills: { gap: 8, alignItems: "center" },
   pill: { backgroundColor: rd.control, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   pillOn: { backgroundColor: rd.field },

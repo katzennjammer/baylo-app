@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -52,9 +52,11 @@ export default function SearchScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const input = useRef<TextInput>(null);
-  const [text, setText] = useState("");
+  // `?q=` opens straight on results (the Sent list's "Find similar", Nov 2026).
+  const { q: startQ } = useLocalSearchParams<{ q?: string }>();
+  const [text, setText] = useState(startQ ?? "");
   /** The submitted query; null while not showing results. */
-  const [submitted, setSubmitted] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState<string | null>(startQ?.trim() ? startQ.trim() : null);
   const [tab, setTab] = useState<Tab>("all");
   const [debounced, setDebounced] = useState("");
   const [sheet, setSheet] = useState(false);
