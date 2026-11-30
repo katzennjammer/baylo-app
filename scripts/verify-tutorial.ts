@@ -26,11 +26,13 @@ console.log("steps");
   check("every step in between points at something", TOUR_STEPS.slice(1, -1).every((s) => s.targets.length > 0));
   check("ids are unique", new Set(TOUR_STEPS.map((s) => s.id)).size === TOUR_STEPS.length);
   check("every step has words", TOUR_STEPS.every((s) => s.title.trim() !== "" && s.body.trim() !== ""));
-  // Top-chrome tour (29 Nov 2026): search, the tab row, the composer and
-  // the points pill are all at the top, so every pointing step points up.
+  // Floating-dock tour (30 Nov 2026): search and the points pill are at the
+  // top (up), the dock and the yellow Post circle at the bottom (down).
   check("six steps: welcome, search, tabs, post, leaves, done", TOUR_STEPS.map((s) => s.id).join() === "welcome,browse,tabs,post,leaves,done");
-  check("only the header Search step is a circle", TOUR_STEPS.filter((s) => s.shape === "circle").map((s) => s.id).join() === "browse");
-  check("every target is above the mascot: up pose, none down", TOUR_STEPS.filter((s) => s.pose === "up").map((s) => s.id).join() === "browse,tabs,post,leaves" && !TOUR_STEPS.some((s) => s.pose === "down"));
+  check("Search and Post are circles", TOUR_STEPS.filter((s) => s.shape === "circle").map((s) => s.id).join() === "browse,post");
+  check("top targets point up", TOUR_STEPS.filter((s) => s.pose === "up").map((s) => s.id).join() === "browse,leaves");
+  check("dock targets point down", TOUR_STEPS.filter((s) => s.pose === "down").map((s) => s.id).join() === "tabs,post");
+  check("the tabs step points at the dock, the post step at Post", TOUR_STEPS[2].targets.join() === "dock" && TOUR_STEPS[3].targets.join() === "post");
 }
 
 console.log("usable targets");

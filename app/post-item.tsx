@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -482,6 +482,16 @@ function Wizard({ actingShop, ownedShop, onSwitch }: { actingShop?: ActingOrg; o
   const { state, dispatch } = usePost();
   const router = useRouter();
   const firstReward = useFirstListingReward();
+  // "Post food" from the dock's Post menu (30 Nov 2026) opens the same flow
+  // with Perishable already chosen. Once, on arrival; the person can switch.
+  const { kind } = useLocalSearchParams<{ kind?: string }>();
+  const presetDone = useRef(false);
+  useEffect(() => {
+    if (presetDone.current || kind !== "food") return;
+    presetDone.current = true;
+    if (!state.isPerishable) dispatch({ type: "item-type/set", perishable: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind]);
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const { keyboardUp, imeHeight, tallIme } = useKeyboardState();

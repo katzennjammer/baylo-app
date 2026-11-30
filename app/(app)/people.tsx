@@ -9,6 +9,7 @@ import { MascotEmptyState } from "../../src/components/MascotEmptyState";
 import { showDialog } from "../../src/components/dialog";
 import { sizedImage } from "../../src/media/image-url";
 import { color, font } from "../../src/theme/tokens";
+import { useDockScroll, useDockSpace } from "../../src/lib/dock";
 
 /**
  * THE PEOPLE TAB (redesign phase 1, 29 Nov 2026): follow requests waiting for
@@ -45,11 +46,16 @@ export default function PeopleScreen() {
   };
 
   const list = requests.data ?? [];
+  const dockSpace = useDockSpace();
+  const onDockScroll = useDockScroll();
 
   return (
     <View style={s.screen}>
       <FlatList
         data={list}
+        onScroll={onDockScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ paddingBottom: dockSpace }}
         keyExtractor={(r) => r.id}
         refreshControl={
           <RefreshControl refreshing={requests.isRefetching} onRefresh={() => void requests.refetch()} tintColor={color.green} />

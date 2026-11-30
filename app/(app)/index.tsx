@@ -13,10 +13,9 @@ import { FeedError } from "../../src/components/home/FeedError";
 import { FeedSkeleton } from "../../src/components/home/FeedSkeleton";
 import { ListingMenu } from "../../src/components/home/ListingMenu";
 import { StoriesRow } from "../../src/components/home/StoriesRow";
-import { ChiggyCard } from "../../src/components/home/ChiggyCard";
+import { HomeHeader } from "../../src/components/home/HomeHeader";
 import { HomeFood } from "../../src/components/home/HomeFood";
-import { SearchHelper } from "../../src/components/search-helper/SearchHelper";
-import { Composer } from "../../src/components/home/Composer";
+import { useDockSpace } from "../../src/lib/dock";
 import { useTutorialAutoStart } from "../../src/tutorial/store";
 import { VerifyEmailBar } from "../../src/components/home/VerifyEmailBar";
 import { color, space } from "../../src/theme/tokens";
@@ -159,6 +158,7 @@ export default function HomeScreen() {
   const { refreshing, onRefresh } = usePullToRefresh(refetchAll);
   // Tapping Community while on it: back to the top, or refresh when already there.
   const list = useRef<FlatList<Row>>(null);
+  const dockSpace = useDockSpace();
   const onScroll = useTabReselect(() => list.current?.scrollToOffset({ offset: 0, animated: true }), onRefresh);
 
   const rows = useMemo<Row[]>(() => feed.map((item) => ({ kind: "item", item })), [feed]);
@@ -308,12 +308,10 @@ export default function HomeScreen() {
               the offline bar — see VerifyEmailBar for why.
             */}
             {viewer && !viewer.isVerified ? <VerifyEmailBar viewerId={viewer.id} /> : null}
-            <Composer
-              name={acting?.name ?? viewer?.name}
-              avatar={viewer?.avatar ?? null}
-            />
-            <Divider />
-            {viewer ? <ChiggyCard name={acting?.name ?? viewer.name} /> : null}
+            {/* The green header (30 Nov 2026): date, greeting, points, and
+                Chiggy waving. The composer and the Chiggy card it replaces
+                are gone -- posting is the dock's yellow + now. */}
+            <HomeHeader />
             <StoriesRow viewer={viewer} actingAsShop={acting !== null} />
             <HomeFood />
           </>
@@ -326,11 +324,11 @@ export default function HomeScreen() {
         }
         ListFooterComponent={
           isFetchingNextPage ? (
-            <View style={{ paddingVertical: space.trending.y }}>
+            <View style={{ paddingTop: space.trending.y, paddingBottom: space.trending.y + dockSpace }}>
               <ActivityIndicator color={color.green} />
             </View>
           ) : (
-            <View style={{ height: space.trending.y }} />
+            <View style={{ height: space.trending.y + dockSpace }} />
           )
         }
         onEndReached={onEndReached}
@@ -378,9 +376,6 @@ export default function HomeScreen() {
 
       <CommentsSheet item={commentsItem} onClose={() => setCommentsId(null)} />
       {sharingItem ? <ShareListingSheet item={sharingItem} onClose={() => setSharingId(null)} /> : null}
-
-      {/* The floating "Need help?" helper (board 1k), over the feed. */}
-      <SearchHelper />
     </>
   );
 }

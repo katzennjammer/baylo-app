@@ -64,7 +64,14 @@ import { Tappable } from "../Tappable";
  */
 export function SearchHelper({
   onSeeAll,
+  bottom,
 }: {
+  /**
+   * How far up from the screen's bottom edge the button sits. Market passes
+   * the floating dock's height (30 Nov 2026) so the button floats just above
+   * it; omitted, it sits 22 above the edge as before.
+   */
+  bottom?: number;
   /**
    * What "See all" does. Market passes its own setter so the grid under the
    * panel changes in place; elsewhere it navigates to Market.
@@ -91,7 +98,7 @@ export function SearchHelper({
     <>
       {/* Hidden while the panel is up: the panel draws its own × here. */}
       {!open ? (
-        <View style={s.fabWrap} pointerEvents="box-none">
+        <View style={[s.fabWrap, bottom !== undefined && { bottom }]} pointerEvents="box-none">
           {armed ? (
             <Tappable
               onPress={openPanel}
@@ -116,7 +123,7 @@ export function SearchHelper({
           </Tappable>
         </View>
       ) : null}
-      {open ? <HelperPanel onClose={() => setOpen(false)} onSeeAll={onSeeAll} /> : null}
+      {open ? <HelperPanel onClose={() => setOpen(false)} onSeeAll={onSeeAll} lift={bottom} /> : null}
     </>
   );
 }
@@ -149,7 +156,16 @@ const QUICK: readonly { label: string; query: string }[] = [
   { label: "Like new", query: "like new" },
 ];
 
-function HelperPanel({ onClose, onSeeAll }: { onClose: () => void; onSeeAll?: (filters: BrowseFilters) => void }) {
+function HelperPanel({
+  onClose,
+  onSeeAll,
+  lift,
+}: {
+  onClose: () => void;
+  onSeeAll?: (filters: BrowseFilters) => void;
+  /** See SearchHelper `bottom`. */
+  lift?: number;
+}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -208,7 +224,7 @@ function HelperPanel({ onClose, onSeeAll }: { onClose: () => void; onSeeAll?: (f
   const match = last.match;
   const chips = match ? chipsOf(match.filters) : [];
   const keyboard = useKeyboardHeight();
-  const bottom = 22 + insets.bottom;
+  const bottom = lift ?? 22 + insets.bottom;
   // Keyboard up: sit just above it and shrink to fit under the status bar.
   // Keyboard down: sit above the × as on the board.
   //

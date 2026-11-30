@@ -9,6 +9,9 @@ import { likedCountLabel, useLikedItems } from "../../src/api/liked";
 import { getActingOrgId } from "../../src/api/org-context";
 import { switchToOrganization, useOrganizations, type ActingOrg } from "../../src/api/organizations";
 import { useProfileMe } from "../../src/api/profile";
+import { useFollowRequests } from "../../src/api/follow-requests";
+import { CommunityIcon } from "../../src/components/icons";
+import { useDockScroll, useDockSpace } from "../../src/lib/dock";
 import { useQuests } from "../../src/api/quests";
 import { useSession } from "../../src/auth/session";
 import { showDialog } from "../../src/components/dialog";
@@ -48,6 +51,10 @@ export default function MenuScreen() {
   const shops = (orgsData?.data.organizations ?? []).filter((o) => !!o.orgUserId);
   const actingId = getActingOrgId();
   const acting = actingId ? shops.find((o) => o.id === actingId) : undefined;
+  const requests = useFollowRequests();
+  const requestCount = requests.data?.length ?? 0;
+  const dockSpace = useDockSpace();
+  const onDockScroll = useDockScroll();
 
   // A switch drops every cache: each list was fetched as somebody (see me.tsx).
   const switchTo = useCallback(async (organizationId: string | null) => {
@@ -132,8 +139,12 @@ export default function MenuScreen() {
   ];
 
   return (
-    <ScrollView style={s.screen} contentContainerStyle={s.content}>
-      <Text style={s.h1} accessibilityRole="header">Menu</Text>
+    <ScrollView
+      style={s.screen}
+      contentContainerStyle={[s.content, { paddingBottom: 12 + dockSpace }]}
+      onScroll={onDockScroll}
+      scrollEventThrottle={16}
+    >
 
       {/* you, or the shop you are acting as */}
       <Tappable onPress={() => router.push("/(app)/me")} accessibilityRole="button" accessibilityLabel={acting ? `See ${acting.name}` : "See your profile"} style={[s.card, s.you]}>
@@ -155,6 +166,39 @@ export default function MenuScreen() {
         </View>
         <RdChevron size={20} color={rd.muted} />
       </Tappable>
+
+      {/* People (30 Nov 2026): follow requests and connections. Its tab left
+          the top row with the floating dock, so it is reached from here. */}
+      {!acting ? (
+        <Tappable
+          onPress={() => router.push("/(app)/people")}
+          accessibilityRole="button"
+          accessibilityLabel={requestCount > 0 ? `People, ${requestCount} follow requests` : "People"}
+          style={[s.card, s.you]}
+        >
+          <View style={s.peopleIcon}>
+            <CommunityIcon size={22} color={rd.green} stroke={2} />
+          </View>
+          <View style={s.youText}>
+            <Text style={s.switchTitle}>People</Text>
+            <Text style={s.switchSub} numberOfLines={1}>
+              {[
+                requestCount > 0 ? `${requestCount} follow ${requestCount === 1 ? "request" : "requests"}` : null,
+                profile ? `${profile.counts.followers} ${profile.counts.followers === 1 ? "follower" : "followers"}` : null,
+                profile ? `${profile.counts.following} following` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "Followers, following and requests"}
+            </Text>
+          </View>
+          {requestCount > 0 ? (
+            <View style={s.countPill}>
+              <Text style={s.countText}>{requestCount > 99 ? "99+" : requestCount}</Text>
+            </View>
+          ) : null}
+          <RdChevron size={18} color={rd.muted} />
+        </Tappable>
+      ) : null}
 
       {/* switch identity */}
       {acting ? (
@@ -242,7 +286,9 @@ const shadow = { shadowColor: "#12140f", shadowOpacity: 0.08, shadowRadius: 2, s
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: rd.lineSoft },
   content: { flexGrow: 1, paddingTop: 10, paddingHorizontal: 12, paddingBottom: 12, gap: 8 },
-  h1: { marginHorizontal: 4, fontFamily: rf.display, fontSize: 24, color: rd.ink },
+  peopleIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: "#e7f3e9", alignItems: "center", justifyContent: "center" },
+  countPill: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: rd.red, alignItems: "center", justifyContent: "center" },
+  countText: { fontFamily: rf.bold, fontSize: 11, color: rd.white },
   card: { backgroundColor: rd.white, borderRadius: 14, ...shadow },
   you: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 12 },
   youText: { flex: 1, minWidth: 0, gap: 2 },

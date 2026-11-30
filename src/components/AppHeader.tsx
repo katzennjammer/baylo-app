@@ -256,7 +256,11 @@ export function AppHeader({
                 />
               </HeaderIconButton>
               </View>
-            ) : (
+            ) : null}
+
+            {/* The bell is back in the top bar on every screen (floating dock,
+                30 Nov 2026): the Alerts tab left with the six-icon row. */}
+            <View ref={topTabs ? tourTarget("bell") : undefined} collapsable={false}>
             <HeaderIconButton
               label="Notifications"
               count={unread?.notifications ?? 0}
@@ -273,7 +277,7 @@ export function AppHeader({
                 color={color.ink}
               />
             </HeaderIconButton>
-            )}
+            </View>
 
             <HeaderIconButton
               label="Messages"

@@ -1,0 +1,294 @@
+import { usePathname, useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Circle, Path } from "react-native-svg";
+
+import { useHome } from "../api/home";
+import { useNeedsTodayCount } from "../api/trades";
+import { DOCK_GAP, DOCK_HEIGHT, dockShown, emitDockReselect, showDock, useDockHidden } from "../lib/dock";
+import { rd, rf } from "../theme/redesign";
+import { tourTarget } from "../tutorial/store";
+import { Glyph, HomeIcon, StoreIcon, SwapIcon } from "./icons";
+import { RdFace } from "./profile/RdProfile";
+
+/**
+ * THE FLOATING DOCK (30 Nov 2026, design B2, chosen on the live mockup).
+ *
+ * Replaces the six-icon row under the top bar. A dark pill holds four tabs
+ * (Home, Market, Trades, and your photo for the Profile/menu page), and a
+ * separate yellow circle beside it is Post. Tapping Post opens a speed dial:
+ * three labelled round buttons rise above it (Post an item, Post food, Share
+ * to your story) and the + turns into ×.
+ *
+ * While the list under it scrolls down the dock slides away; a small dark
+ * circle stays at the bottom left, and tapping it (or scrolling up) brings the
+ * dock back. See src/lib/dock.ts for the scroll side.
+ *
+ * Drawn ONCE, by (app)/_layout, as a sibling after the navigator, so it floats
+ * over every tab screen. It shows only on the four tab routes plus People and
+ * Alerts (reached from the Profile page and the bell); every other route in the
+ * group draws its own full-height page and the dock steps aside.
+ */
+
+type TabKey = "home" | "market" | "trades" | "profile";
+const TABS: { key: TabKey; label: string; path: string; href: string }[] = [
+  { key: "home", label: "Home", path: "/", href: "/(app)" },
+  { key: "market", label: "Market", path: "/marketplace", href: "/(app)/marketplace" },
+  { key: "trades", label: "Trades", path: "/trades", href: "/(app)/trades" },
+  { key: "profile", label: "Profile", path: "/profile", href: "/(app)/profile" },
+];
+
+/** Paths the dock is shown on. People and Alerts are tab routes without a tab. */
+const DOCK_PATHS = new Set(["/", "/marketplace", "/trades", "/profile", "/people", "/alerts"]);
+
+const POST_ACTIONS = [
+  { key: "item", label: "Post an item", href: "/post-item", bg: "#e7f3e9", ink: rd.green, Glyph: BoxGlyph },
+  { key: "food", label: "Post food", href: "/post-item?kind=food", bg: "#fff4d6", ink: "#b8901c", Glyph: BowlGlyph },
+  { key: "story", label: "Share to your story", href: "/share-story", bg: "#f1e8f8", ink: "#7a3fb0", Glyph: StoryGlyph },
+] as const;
+
+export function FloatingDock() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const needsToday = useNeedsTodayCount();
+  const { viewer, acting } = useHome();
+  const hidden = useDockHidden();
+  const [menu, setMenu] = useState(false);
+  const dial = useRef(new Animated.Value(0)).current;
+
+  const visible = DOCK_PATHS.has(pathname);
+  const current = TABS.find((t) => t.path === pathname)?.key ?? null;
+
+  // A new screen starts with the dock up, and an open menu never outlives it.
+  useEffect(() => {
+    showDock();
+    setMenu(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    Animated.timing(dial, {
+      toValue: menu ? 1 : 0,
+      duration: 180,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  }, [menu, dial]);
+
+  if (!visible) return null;
+
+  const bottom = DOCK_GAP + insets.bottom;
+  const slide = dockShown.interpolate({ inputRange: [0, 1], outputRange: [DOCK_HEIGHT + bottom + 24, 0] });
+
+  const go = (tab: (typeof TABS)[number]) => {
+    if (tab.key === current) {
+      emitDockReselect();
+      return;
+    }
+    router.navigate(tab.href as never);
+  };
+
+  const post = (href: string) => {
+    setMenu(false);
+    router.push(href as never);
+  };
+
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+      {menu ? (
+        <Pressable style={s.scrim} onPress={() => setMenu(false)} accessibilityLabel="Close the post menu" />
+      ) : null}
+
+      {/* The speed dial: three labelled circles above the + */}
+      {menu ? (
+        <View style={[s.dial, { bottom: bottom + DOCK_HEIGHT + 16 }]} pointerEvents="box-none">
+          {POST_ACTIONS.slice()
+            .reverse()
+            .map((a, i) => (
+              <Animated.View
+                key={a.key}
+                style={{
+                  opacity: dial,
+                  transform: [{ translateY: dial.interpolate({ inputRange: [0, 1], outputRange: [16 + i * 6, 0] }) }],
+                }}
+              >
+                <Pressable onPress={() => post(a.href)} accessibilityRole="button" accessibilityLabel={a.label} style={s.dialRow}>
+                  <View style={s.dialLabel}>
+                    <Text style={s.dialLabelText}>{a.label}</Text>
+                  </View>
+                  <View style={[s.dialCircle, { backgroundColor: a.bg }]}>
+                    <a.Glyph size={24} color={a.ink} stroke={2.1} />
+                  </View>
+                </Pressable>
+              </Animated.View>
+            ))}
+        </View>
+      ) : null}
+
+      {/* The dock circle: what is left of the dock while it is away. */}
+      {hidden && !menu ? (
+        <Pressable
+          onPress={showDock}
+          accessibilityRole="button"
+          accessibilityLabel={needsToday > 0 ? `Show the menu bar, ${needsToday} trades need you` : "Show the menu bar"}
+          style={[s.orb, { bottom }]}
+        >
+          <Glyph size={22} color={rd.yellow} stroke={2.6}>
+            <Circle cx="7" cy="7" r="1.6" />
+            <Circle cx="17" cy="7" r="1.6" />
+            <Circle cx="7" cy="17" r="1.6" />
+            <Circle cx="17" cy="17" r="1.6" />
+          </Glyph>
+          {needsToday > 0 ? <View style={s.orbDot} /> : null}
+        </Pressable>
+      ) : null}
+
+      <Animated.View
+        style={[s.row, { bottom, transform: [{ translateY: menu ? 0 : slide }] }]}
+        pointerEvents={hidden && !menu ? "none" : "box-none"}
+      >
+        <View ref={tourTarget("dock")} collapsable={false} style={[s.pill, menu && { opacity: 0.5 }]} accessibilityRole="tablist">
+          {TABS.map((tab) => {
+            const on = tab.key === current;
+            const ink = on ? rd.ink : rd.white;
+            const badge = tab.key === "trades" && needsToday > 0 && !on;
+            return (
+              <Pressable
+                key={tab.key}
+                onPress={() => go(tab)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={badge ? `${tab.label}, ${needsToday} need you` : tab.label}
+                style={[s.tab, on && s.tabOn]}
+              >
+                {tab.key === "profile" ? (
+                  <View style={[s.face, { borderColor: on ? rd.ink : rd.white }]}>
+                    <RdFace
+                      uri={acting ? null : (viewer?.avatar ?? null)}
+                      name={acting?.name ?? viewer?.name ?? ""}
+                      size={26}
+                      bg="#cfe3c8"
+                      ink={rd.green}
+                      fontSize={12}
+                    />
+                  </View>
+                ) : tab.key === "home" ? (
+                  <HomeIcon size={22} color={ink} stroke={2.1} />
+                ) : tab.key === "market" ? (
+                  <StoreIcon size={22} color={ink} stroke={2.1} />
+                ) : (
+                  <SwapIcon size={22} color={ink} stroke={2.1} />
+                )}
+                {on ? <Text style={s.tabLabel}>{tab.label}</Text> : null}
+                {badge ? <View style={s.badge} /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Pressable
+          ref={tourTarget("post")}
+          onPress={() => setMenu((m) => !m)}
+          accessibilityRole="button"
+          accessibilityLabel={menu ? "Close the post menu" : "Post"}
+          accessibilityState={{ expanded: menu }}
+          style={[s.fab, menu && s.fabOpen]}
+        >
+          <Animated.View style={{ transform: [{ rotate: dial.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "45deg"] }) }] }}>
+            <Glyph size={28} color={rd.ink} stroke={2.8}>
+              <Path d="M12 5v14M5 12h14" />
+            </Glyph>
+          </Animated.View>
+        </Pressable>
+      </Animated.View>
+    </View>
+  );
+}
+
+function BoxGlyph(p: { size: number; color: string; stroke?: number }) {
+  return (
+    <Glyph {...p}>
+      <Path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
+      <Path d="M4 7.5l8 4.5 8-4.5M12 12v9" />
+    </Glyph>
+  );
+}
+
+function BowlGlyph(p: { size: number; color: string; stroke?: number }) {
+  return (
+    <Glyph {...p}>
+      <Path d="M4 12h16a8 8 0 0 1-16 0z" />
+      <Path d="M9 4c0 2 2 2 2 4M14 4c0 2 2 2 2 4" />
+    </Glyph>
+  );
+}
+
+function StoryGlyph(p: { size: number; color: string; stroke?: number }) {
+  return (
+    <Glyph {...p}>
+      <Circle cx="12" cy="12" r="8.5" strokeDasharray="3 2.6" />
+      <Path d="M12 8.5v7M8.5 12h7" />
+    </Glyph>
+  );
+}
+
+const shadow = {
+  shadowColor: "#000",
+  shadowOpacity: 0.25,
+  shadowRadius: 14,
+  shadowOffset: { width: 0, height: 10 },
+  elevation: 10,
+};
+
+const s = StyleSheet.create({
+  scrim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(18,20,15,0.6)" },
+  row: { position: "absolute", left: 16, right: 16, flexDirection: "row", alignItems: "center", gap: 10 },
+  pill: {
+    flex: 1,
+    height: DOCK_HEIGHT,
+    borderRadius: DOCK_HEIGHT / 2,
+    backgroundColor: rd.ink,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 6,
+    ...shadow,
+  },
+  tab: { height: 46, minWidth: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 },
+  tabOn: { backgroundColor: rd.yellow, paddingLeft: 10, paddingRight: 12 },
+  tabLabel: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
+  face: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  badge: { position: "absolute", top: 8, right: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: rd.red, borderWidth: 2, borderColor: rd.ink },
+  fab: {
+    width: DOCK_HEIGHT,
+    height: DOCK_HEIGHT,
+    borderRadius: DOCK_HEIGHT / 2,
+    backgroundColor: rd.yellow,
+    alignItems: "center",
+    justifyContent: "center",
+    ...shadow,
+    shadowColor: "#b48c14",
+    shadowOpacity: 0.45,
+  },
+  fabOpen: { backgroundColor: rd.white },
+  dial: { position: "absolute", right: 20, alignItems: "flex-end", gap: 14 },
+  dialRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  dialLabel: { backgroundColor: rd.white, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, ...shadow, shadowOpacity: 0.18 },
+  dialLabelText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  dialCircle: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", ...shadow },
+  orb: {
+    position: "absolute",
+    left: 16,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: rd.ink,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 3,
+    borderColor: "rgba(255,255,255,0.9)",
+    ...shadow,
+  },
+  orbDot: { position: "absolute", top: 3, right: 3, width: 10, height: 10, borderRadius: 5, backgroundColor: rd.red, borderWidth: 2, borderColor: rd.ink },
+});

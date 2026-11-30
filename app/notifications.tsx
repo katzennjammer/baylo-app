@@ -33,6 +33,7 @@ import {
   offerSize,
   offerSpace,
 } from "../src/theme/offer-tokens";
+import { useDockScroll, useDockSpace } from "../src/lib/dock";
 
 /**
  * The bell's destination.
@@ -80,6 +81,9 @@ import {
  * (like Facebook's bell), so no status-bar inset and no back arrow.
  */
 export default function NotificationsScreen({ embedded = false }: { embedded?: boolean } = {}) {
+  // Under the floating dock when embedded as the Alerts tab (30 Nov 2026).
+  const dockSpace = useDockSpace();
+  const onDockScroll = useDockScroll();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<Filter>("all");
@@ -195,7 +199,11 @@ export default function NotificationsScreen({ embedded = false }: { embedded?: b
           />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: embedded ? dockSpace : 30 }}
+          onScroll={embedded ? onDockScroll : undefined}
+          scrollEventThrottle={16}
+        >
           <View style={st.chips}>
             {(["all", "unread"] as const).map((f) => {
               const on = filter === f;

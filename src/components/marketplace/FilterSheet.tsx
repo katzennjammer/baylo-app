@@ -6,6 +6,7 @@ import { Tappable } from "../Tappable";
 import { CONDITIONS, MAX_CATEGORIES, useBrowse, type BrowseFilters } from "../../api/browse";
 import { BRACKET_COUNT, bracketOf, bracketRange, type Bracket } from "../../lib/brackets";
 import { rd, rf } from "../../theme/redesign";
+import { useHere } from "../../lib/listing-distance";
 
 /**
  * Category, condition and value bracket, in a sheet.
@@ -37,6 +38,9 @@ import { rd, rf } from "../../theme/redesign";
  * built: tapping a lowest above the highest drags the highest with it.
  */
 
+/** The Distance row's choices, in km; null is Any. */
+const DISTANCES: readonly (number | null)[] = [1, 2, 5, 10, 25, null];
+
 export function FilterSheet({
   visible,
   filters,
@@ -56,6 +60,9 @@ export function FilterSheet({
   const [minBracket, setMinBracket] = useState<Bracket | null>(null);
   const [maxBracket, setMaxBracket] = useState<Bracket | null>(null);
   const [showAllCategories, setShowAllCategories] = useState(false);
+  const [km, setKm] = useState<number | null>(null);
+  // Where the phone is, if it has said. Distance needs a point to measure from.
+  const here = useHere();
 
   useEffect(() => {
     if (!visible) return;
@@ -64,6 +71,7 @@ export function FilterSheet({
     setCondition(filters.condition ?? null);
     setMinBracket(filters.minLeaves != null ? bracketOf(filters.minLeaves) : null);
     setMaxBracket(filters.maxLeaves != null ? bracketOf(filters.maxLeaves) : null);
+    setKm(filters.near?.km ?? null);
   }, [visible, filters]);
 
   const draft = useMemo<BrowseFilters>(
@@ -77,8 +85,9 @@ export function FilterSheet({
       condition,
       minLeaves: minBracket !== null ? bracketRange(minBracket).min : null,
       maxLeaves: maxBracket !== null ? bracketRange(maxBracket).max : null,
+      near: km !== null && here ? { lat: here.latitude, lng: here.longitude, km } : null,
     }),
-    [filters, categories, condition, minBracket, maxBracket],
+    [filters, categories, condition, minBracket, maxBracket, km, here],
   );
 
   /*
@@ -107,6 +116,7 @@ export function FilterSheet({
     setCondition(null);
     setMinBracket(null);
     setMaxBracket(null);
+    setKm(null);
   };
 
   const pickMin = (b: Bracket) => {
@@ -150,6 +160,32 @@ export function FilterSheet({
         </View>
 
         <ScrollView style={s.body} contentContainerStyle={s.bodyContent} showsVerticalScrollIndicator={false}>
+          {/* Distance (30 Nov 2026): replaces the place line that sat under
+              the Market title. Measured from where the phone is. */}
+          <View style={s.group}>
+            <Text style={s.label}>
+              Distance <Text style={s.labelNote}>{here ? "from where you are" : "turn on location to use this"}</Text>
+            </Text>
+            <View style={s.wrap}>
+              {DISTANCES.map((d) => {
+                const on = km === d;
+                return (
+                  <Tappable
+                    key={d ?? "any"}
+                    onPress={() => setKm(d)}
+                    disabled={!here && d !== null}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on, disabled: !here && d !== null }}
+                    style={[s.chip, on ? s.on : s.off, !here && d !== null && { opacity: 0.45 }]}
+                    pressedStyle={s.pressed}
+                  >
+                    <Text style={[s.chipText, on && s.onText]}>{d === null ? "Any" : `${d} km`}</Text>
+                  </Tappable>
+                );
+              })}
+            </View>
+          </View>
+
           <View style={s.group}>
             <Text style={s.label}>Category</Text>
             <View style={s.wrap}>

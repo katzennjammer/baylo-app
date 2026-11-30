@@ -22,8 +22,10 @@ export type TourTargetId =
   | "quests"
   /** The Search button in the top bar (top chrome, 29 Nov 2026). */
   | "headerSearch"
-  /** The row of six icon tabs under the top bar. */
-  | "tabRow"
+  /** The floating dock's dark pill of four tabs (30 Nov 2026). */
+  | "dock"
+  /** The top bar's bell. */
+  | "bell"
   /** Home's "What are you trading today?" composer. */
   | "composer";
 
@@ -49,9 +51,10 @@ export interface TourStep {
 }
 
 /**
- * THE TOUR FOR THE TOP-CHROME LAYOUT (29 Nov 2026): no bottom bar and no
- * category circles on Home any more, so it points at the top bar's Search,
- * the six-tab row, the composer and the points pill.
+ * THE TOUR FOR THE FLOATING DOCK (30 Nov 2026): Search is in the top bar,
+ * the four tabs are in the dark dock at the bottom, Post is the yellow circle
+ * beside it, and the points pill is back at the top. The dock steps point
+ * down, the others up.
  */
 export const TOUR_STEPS: readonly TourStep[] = [
   {
@@ -72,19 +75,19 @@ export const TOUR_STEPS: readonly TourStep[] = [
   },
   {
     id: "tabs",
-    targets: ["tabRow"],
-    shape: "rect",
-    pose: "up",
-    title: "Everything is one tap away",
-    body: "Six tabs at the top, like Facebook. The red numbers mean something is waiting for you.",
+    targets: ["dock"],
+    shape: "pill",
+    pose: "down",
+    title: "Your four places",
+    body: "Home, Market, Trades and your profile live down here. The bar hides while you scroll and comes back when you scroll up.",
   },
   {
     id: "post",
-    targets: ["composer"],
-    shape: "rect",
-    pose: "up",
+    targets: ["post"],
+    shape: "circle",
+    pose: "down",
     title: "Post something to trade",
-    body: "Tap here and add a photo. I'll guess the category and Baylo suggests a fair value for you.",
+    body: "Tap the yellow plus to post an item, post food, or share to your story. Baylo suggests a fair value for you.",
   },
   {
     id: "leaves",
@@ -100,6 +103,6 @@ export const TOUR_STEPS: readonly TourStep[] = [
     shape: "rect",
     pose: "cheer",
     title: "You're all set!",
-    body: "Pick a first step. You can replay this tour from Menu anytime.",
+    body: "Pick a first step. You can replay this tour from your profile anytime.",
   },
 ];

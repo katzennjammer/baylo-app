@@ -24,6 +24,7 @@ import { sizedImage } from "../../src/media/image-url";
 import { usePullToRefresh } from "../../src/lib/pull-to-refresh";
 import { useTradeLiveness } from "../../src/lib/trade-liveness";
 import { rd, rf } from "../../src/theme/redesign";
+import { useDockScroll, useDockSpace } from "../../src/lib/dock";
 
 /**
  * The Trades tab, redesign phase 3 (board 4).
@@ -51,6 +52,8 @@ interface OfferGroup {
 
 export default function TradesScreen() {
   const router = useRouter();
+  const dockSpace = useDockSpace();
+  const onDockScroll = useDockScroll();
   const [tab, setTab] = useState<TabId>("needs");
 
   const active = useActiveTrades();
@@ -152,12 +155,11 @@ export default function TradesScreen() {
     <TradesHost>
       <ScrollView
         style={{ backgroundColor: rd.white }}
-        contentContainerStyle={s.page}
+        contentContainerStyle={[s.page, { paddingBottom: 40 + dockSpace }]}
+        onScroll={onDockScroll}
+        scrollEventThrottle={16}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={rd.muted} colors={[rd.green]} />}
       >
-        <Text style={s.h1} accessibilityRole="header">
-          Trades
-        </Text>
         {/* Board 4: a segmented control, four equal tabs (Nov 2026). */}
         <View style={s.seg} accessibilityRole="tablist">
           {TABS.map((x) => {
@@ -503,7 +505,6 @@ function EndOfList({ title, body }: { title: string; body: string }) {
 
 const s = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 40, gap: 14, flexGrow: 1 },
-  h1: { fontFamily: rf.display, fontSize: 24, color: rd.ink },
   seg: { flexDirection: "row", gap: 4, backgroundColor: rd.field, borderRadius: 12, padding: 4 },
   segItem: { flex: 1, height: 38, borderRadius: 9, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
   segOn: { backgroundColor: rd.white, shadowColor: "#12140f", shadowOpacity: 0.14, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 },

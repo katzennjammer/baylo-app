@@ -288,3 +288,29 @@ Boards: Login, LoginEmail, Register, RegisterShop, VerifyEmail. The band is stil
 - **Chat quick chips:** the canned replies are gone. Chips now open the next
   real step with this person (Review the offer, Plan the meetup, Open the
   trade, Swap codes), and there are none without a live trade or offer.
+
+## Floating dock and new Home (30 Nov 2026, evening)
+
+Built from the live mockup john approved ("Baylo dock and Home").
+
+- **Navigation:** the six-icon row under the top bar is gone. A dark floating
+  dock at the bottom holds Home, Market, Trades and Profile (your photo; the
+  label shows on the open tab). The yellow + beside it opens a speed dial:
+  Post an item, Post food (opens the post flow already set to food), Share to
+  your story. The dock hides while a list scrolls down; a small dark circle
+  stays at the bottom left and brings it back (so does scrolling up).
+- **Top bar:** points, Quests, Search, Bell, Messages on every tab screen.
+  Alerts and People are still routes; the bell opens Alerts, and People is a
+  card on the Profile page (follow requests, followers, following).
+- **Home:** a green header with a soft wave edge: date, greeting, points in
+  yellow, and Chiggy's wave video (still image under reduced motion or power
+  saving). Then Stories, Fresh food nearby, and the feed. The composer, the
+  white Chiggy card and the floating helper left Home.
+- **Market:** no title or place line. Distance moved into the filter sheet
+  (1, 2, 5, 10, 25 km or Any, from where the phone is), using the browse
+  route's existing lat/lng/radiusKm. "Need help?" floats just above the dock.
+  The pinned "+ Post food you have" bar left the food list (the + does it).
+- **Trades and Profile:** no page titles; the dock says where you are.
+- **Tour:** the tabs step points down at the dock, the post step at the +.
+- **Still to check on a phone:** the wave video's backdrop against the header
+  green (sampled from the video, but the video has a soft gradient).

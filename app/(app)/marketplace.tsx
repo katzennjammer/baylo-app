@@ -33,6 +33,7 @@ import { Tappable } from "../../src/components/Tappable";
 import { FilterSheet } from "../../src/components/marketplace/FilterSheet";
 import { RemovableChip } from "../../src/components/RemovableChip";
 import { SEARCH_HELPER_CLEARANCE, SearchHelper } from "../../src/components/search-helper/SearchHelper";
+import { useDockScroll, useDockSpace } from "../../src/lib/dock";
 import { MARKETPLACE_FILTERS_PARAM, parseMarketplaceFilters } from "../../src/lib/marketplace-link";
 import {
   BrowseEmpty,
@@ -47,9 +48,8 @@ import { HowTradingWorks } from "../../src/components/market/HowTradingWorks";
 import { MarketChips, MarketSearchRow, type MarketChip } from "../../src/components/market/MarketControls";
 import { MarketTile } from "../../src/components/market/MarketTile";
 import { FoodNote, FoodRow } from "../../src/components/market/food";
-import { RdCheckBadge, RdPin } from "../../src/components/market/glyphs";
+import { RdCheckBadge } from "../../src/components/market/glyphs";
 import { sizedImage } from "../../src/media/image-url";
-import { useHome } from "../../src/api/home";
 import { useRecommended } from "../../src/api/recommended";
 import { MASCOT } from "../../src/media/mascots";
 import { rd, rf } from "../../src/theme/redesign";
@@ -165,6 +165,9 @@ export default function MarketplaceScreen() {
   const [draftQuery, setDraftQuery] = useState("");
   const [filters, setFilters] = useState<BrowseFilters>({});
   const [sheetOpen, setSheetOpen] = useState(false);
+  // The floating dock (30 Nov 2026): room under the lists, and the scroll that hides it.
+  const dockSpace = useDockSpace();
+  const onDockScroll = useDockScroll();
   const [searchMode, setSearchMode] = useState<SearchMode>("items");
   const [debouncedItemQuery, setDebouncedItemQuery] = useState("");
 
@@ -492,8 +495,6 @@ export default function MarketplaceScreen() {
   const countLabel = `${items.length}${hasNextPage ? "+" : ""} ${items.length === 1 && !hasNextPage ? "item" : "items"}`;
 
   // ── Board 2: the redesigned header ──────────────────────────────────────
-  const home = useHome();
-  const where = (home.acting ? null : home.viewer?.location?.trim()) || null;
 
   /** Food mode (board 2e): the Food chip, or perishables only, as a list. */
   const foodMode =
@@ -556,20 +557,8 @@ export default function MarketplaceScreen() {
 
   const header = (
     <View style={s.head}>
-      <View style={s.titleRow}>
-        <Text style={s.h1} accessibilityRole="header">
-          Market
-        </Text>
-        {where ? (
-          <View style={s.where}>
-            <RdPin size={16} color={rd.green} w={2} />
-            <Text style={s.whereText} numberOfLines={1}>
-              {where}
-            </Text>
-          </View>
-        ) : null}
-      </View>
-
+      {/* No "Market" title or place line (30 Nov 2026): the dock already
+          says where you are, and distance is a choice in the filter sheet. */}
       <View style={s.pad}>
         <MarketSearchRow
           value={draftQuery}
@@ -734,7 +723,7 @@ export default function MarketplaceScreen() {
           data={items}
           keyExtractor={keyOf}
           renderItem={({ item }) => <FoodRow item={item} onPress={openItem} />}
-          contentContainerStyle={s.foodContent}
+          contentContainerStyle={{ paddingBottom: dockSpace + SEARCH_HELPER_CLEARANCE }}
           ListHeaderComponent={header}
           ListEmptyComponent={emptyState}
           ListFooterComponent={
@@ -755,6 +744,8 @@ export default function MarketplaceScreen() {
           onEndReachedThreshold={0.6}
           refreshControl={refresh}
           keyboardShouldPersistTaps="handled"
+          onScroll={onDockScroll}
+          scrollEventThrottle={16}
           {...scrollHandlers}
         />
       ) : (
@@ -775,7 +766,7 @@ export default function MarketplaceScreen() {
           )}
           numColumns={2}
           columnWrapperStyle={s.column}
-          contentContainerStyle={s.content}
+          contentContainerStyle={{ paddingBottom: space.trending.y + dockSpace + SEARCH_HELPER_CLEARANCE }}
           ListHeaderComponent={header}
           ListEmptyComponent={emptyState}
           ListFooterComponent={
@@ -791,18 +782,14 @@ export default function MarketplaceScreen() {
           onEndReachedThreshold={0.6}
           refreshControl={refresh}
           keyboardShouldPersistTaps="handled"
+          onScroll={onDockScroll}
+          scrollEventThrottle={16}
           {...scrollHandlers}
         />
       )}
 
-      {/* Board 2e: posting food from the food list, pinned at the foot. */}
-      {foodMode ? (
-        <View style={s.foodBar}>
-          <Tappable onPress={() => router.push("/post-item")} accessibilityRole="button" style={s.foodPost} pressedStyle={{ opacity: 0.8 }}>
-            <Text style={s.foodPostText}>+ Post food you have</Text>
-          </Tappable>
-        </View>
-      ) : null}
+      {/* Posting food is the dock's + → Post food now (30 Nov 2026); the
+          bar that was pinned at this list's foot would sit under the dock. */}
 
       <FilterSheet
         visible={sheetOpen}
@@ -816,17 +803,16 @@ export default function MarketplaceScreen() {
       />
 
       {/* The floating "Need help?" helper (board 1k). "See all in Market"
-          sets this grid's filters in place. Not over the food list, whose
-          foot is the post button. */}
-      {!foodMode ? (
-        <SearchHelper
-          onSeeAll={(next) => {
-            setFilters(next);
-            setDraftQuery(next.q ?? "");
-            setView("grid");
-          }}
-        />
-      ) : null}
+          sets this grid's filters in place. It sits just above the floating
+          dock, and stays at that height while the dock is away. */}
+      <SearchHelper
+        bottom={dockSpace}
+        onSeeAll={(next) => {
+          setFilters(next);
+          setDraftQuery(next.q ?? "");
+          setView("grid");
+        }}
+      />
 
       {/* Board 2b, once per account, the first time a faded tile shows. */}
       {showPrompt ? (
@@ -864,39 +850,14 @@ const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: rd.white },
   // ── board 2 ──
   head: { paddingTop: 12, gap: 12, paddingBottom: 12 },
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    paddingHorizontal: 14,
-  },
-  h1: { fontFamily: rf.display, fontSize: 24, color: rd.ink },
-  where: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
-  whereText: { fontFamily: rf.regular, fontSize: 13, color: rd.muted, flexShrink: 1 },
   pad: { paddingHorizontal: 14 },
   sectionRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 },
   h2: { fontFamily: rf.bold, fontSize: 17, color: rd.ink, flexShrink: 1 },
   h2Food: { fontFamily: rf.bold, fontSize: 18, color: rd.ink, flexShrink: 1 },
   sortText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink2 },
-  foodContent: { paddingBottom: 96 },
   foodEnd: { alignItems: "center", gap: 6, paddingTop: 22, paddingHorizontal: 24, paddingBottom: 12 },
   foodEndDuck: { width: 72, height: 72 },
   foodEndText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink, textAlign: "center" },
-  foodBar: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 16,
-    borderTopWidth: 1,
-    borderTopColor: rd.line,
-    backgroundColor: rd.white,
-  },
-  foodPost: { backgroundColor: rd.control, borderRadius: 12, paddingVertical: 13, alignItems: "center" },
-  foodPostText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
   searchRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -916,8 +877,6 @@ const s = StyleSheet.create({
     paddingBottom: space.browse.countY,
   },
   countText: { flexShrink: 1, color: color.inkSecondary },
-  // The extra room keeps the last row clear of the search helper button.
-  content: { paddingBottom: space.trending.y + SEARCH_HELPER_CLEARANCE },
   // `gap` on the wrapper spaces the columns; the row spacing is the same value
   // so the grid reads as a grid rather than as rows of pairs.
   column: { gap: GRID_GAP, paddingHorizontal: GRID_X, marginBottom: 14 },

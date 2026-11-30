@@ -6,6 +6,7 @@ import { useActingShopUserId } from "../../src/api/home";
 import { Splash } from "../../src/components/Splash";
 import { type TabBarProps } from "../../src/components/TabBar";
 import { TopChrome } from "../../src/components/TopTabs";
+import { FloatingDock } from "../../src/components/FloatingDock";
 import { TopChromeContext } from "../../src/lib/top-chrome";
 import { TutorialOverlay } from "../../src/components/tutorial/TutorialOverlay";
 import { useSession } from "../../src/auth/session";
@@ -193,6 +194,8 @@ export default function AppLayout() {
       <Tabs.Screen name="hub" options={{ href: null, title: "Safe hub", headerShown: false }} />
     </Tabs>
     </TopChromeContext.Provider>
+    {/* The floating dock (30 Nov 2026): over every tab screen, under the tour. */}
+    <FloatingDock />
     <TutorialOverlay />
     </View>
   );
