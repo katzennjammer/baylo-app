@@ -367,6 +367,10 @@ export default function HomeScreen() {
           setEditingId(null);
           router.push({ pathname: "/edit-hubs", params: { itemId: item.id } });
         }}
+        onPreview={(item) => {
+          setEditingId(null);
+          router.push({ pathname: "/item", params: { id: item.id } });
+        }}
       />
 
       <CommentsSheet item={commentsItem} onClose={() => setCommentsId(null)} />
