@@ -3,15 +3,19 @@ import { useRouter } from "expo-router";
 import { goBack } from "../src/lib/go-back";
 import { useEffect, useRef, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { Image } from "expo-image";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { ApiError, legacyFailure, request } from "../src/api/client";
 import { useProfileMe } from "../src/api/profile";
 import { uploadPhoto } from "../src/api/post";
-import { color, font } from "../src/theme/tokens";
+import { rd, rf } from "../src/theme/redesign";
+import { Tappable } from "../src/components/Tappable";
+import { RdBack, RdCheckBadge } from "../src/components/market/glyphs";
+import { RdCamera, RdChevron, RdIdCard, RdPencil } from "../src/components/profile/glyphs";
+import { RdFace } from "../src/components/profile/RdProfile";
+import { tierLabel } from "../src/components/profile/profile-data";
 import { showDialog } from "../src/components/dialog";
 import { MascotEmptyState } from "../src/components/MascotEmptyState";
 
@@ -22,7 +26,8 @@ export default function EditProfileScreen() {
   const { data, refetch, isError } = useProfileMe();
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
-  const [location, setLocation] = useState("");
+  const [city, setCity] = useState("");
+  const [barangay, setBarangay] = useState("");
   const [avatar, setAvatar] = useState<string | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -36,7 +41,9 @@ export default function EditProfileScreen() {
     seeded.current = true;
     setName(data.user.name);
     setBio(data.user.bio ?? "");
-    setLocation(data.user.location ?? "");
+    const place = splitPlace(data.user.location ?? "");
+    setCity(place.city);
+    setBarangay(place.barangay);
     setAvatar(data.user.avatar);
   }, [data]);
 
@@ -110,15 +117,33 @@ export default function EditProfileScreen() {
 
   const disabled = !data || saving || uploadingAvatar || !name.trim();
   const idVerified = data?.idVerification.verified ?? false;
+  const steps = [!!avatar, !!bio.trim(), !!city.trim()];
+  const done = steps.filter(Boolean).length;
+  const reward = data?.tasks?.items.find((t) => /PROFILE/i.test(t.task))?.reward ?? null;
+  const tier = tierLabel(data?.reputation.tier);
+
+  function photoActions() {
+    if (!avatar) {
+      void chooseAvatar();
+      return;
+    }
+    showDialog("Profile photo", undefined, [
+      { text: "Choose a new photo", onPress: () => void chooseAvatar() },
+      { text: "Remove photo", style: "destructive", onPress: () => setAvatar(null) },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  }
 
   return <View style={s.screen}>
-    {/* Cancel and Save at the top, where they stay reachable with the keyboard up. */}
-    <View style={[s.top, { paddingTop: insets.top, height: insets.top + 56 }]}>
-      <Pressable onPress={() => goBack(router)} accessibilityRole="button" style={s.topButton}><Text style={s.cancelText}>Cancel</Text></Pressable>
-      <Text style={s.title}>Edit profile</Text>
-      <Pressable onPress={() => void save()} disabled={disabled} accessibilityRole="button" style={[s.topButton, { alignItems: "flex-end" }]}>
-        <Text style={[s.saveText, disabled && s.disabled]}>{saving ? "Saving..." : "Save"}</Text>
-      </Pressable>
+    {/* Board A1: back, the title, and Save, which stays reachable with the keyboard up. */}
+    <View style={[s.top, { paddingTop: insets.top + 8 }]}>
+      <Tappable onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Back" style={s.back}>
+        <RdBack size={22} color={rd.ink} />
+      </Tappable>
+      <Text style={s.title} accessibilityRole="header">Edit profile</Text>
+      <Tappable onPress={() => void save()} disabled={disabled} accessibilityRole="button" style={s.saveButton}>
+        <Text style={[s.saveText, disabled && s.disabled]}>{saving ? "Saving…" : "Save"}</Text>
+      </Tappable>
     </View>
     {!data ? (
       isError ? (
@@ -131,49 +156,62 @@ export default function EditProfileScreen() {
           />
         </View>
       ) : (
-        <View style={s.state}><ActivityIndicator color={color.green} /></View>
+        <View style={s.state}><ActivityIndicator color={rd.green} /></View>
       )
     ) : (
-    <ScrollView style={s.scroll} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-    {/* Photo and its action on one row. */}
-    <View style={s.photoRow}>
-      {avatar ? <Image source={{ uri: avatar }} contentFit="cover" style={s.avatar} /> : <View style={s.avatarFallback}><Text style={s.initial}>{name.trim().charAt(0).toUpperCase() || "?"}</Text></View>}
-      <Pressable onPress={() => void chooseAvatar()} style={s.photoButton} accessibilityRole="button" accessibilityLabel="Change profile picture" disabled={uploadingAvatar}>
-        <Text style={s.photoButtonText}>{uploadingAvatar ? "Uploading..." : "Change photo"}</Text>
-      </Pressable>
-      {avatar && !uploadingAvatar ? (
-        <Pressable onPress={() => setAvatar(null)} style={s.photoButton} accessibilityRole="button" accessibilityLabel="Remove profile picture">
-          <Text style={[s.photoButtonText, { color: color.urgent }]}>Remove</Text>
-        </Pressable>
-      ) : null}
-    </View>
-    <Field label="Name" value={name} onChangeText={setName} help="Shown on your listings, offers and chats." />
-    <Field label="Bio" value={bio} onChangeText={setBio} multiline maxLength={MAX_BIO} counter={`${bio.length} / ${MAX_BIO}`} />
-    {/* Location: a field plus one-tap nearby cities. */}
-    <Field label="City" value={location} onChangeText={setLocation} />
-    <View style={s.cities}>
-      {NEARBY_CITIES.map((city) => (
-        <Pressable key={city} onPress={() => setLocation(city)} accessibilityRole="button" style={[s.city, location === city && s.cityOn]}>
-          <Text style={[s.cityText, location === city && s.cityTextOn]}>{city}</Text>
-        </Pressable>
-      ))}
-    </View>
-    {/* Things people look for, reachable from here. */}
-    <Pressable onPress={() => router.push("/verify-id")} disabled={idVerified} accessibilityRole="button" style={s.linkRow}>
-      <View style={{ flex: 1 }}>
-        <Text style={s.linkTitle}>ID verification</Text>
-        <Text style={s.linkSub}>{idVerified ? "Verified" : "Not verified. Needed before you can post."}</Text>
+    <ScrollView style={s.scroll} contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 60 }]} keyboardShouldPersistTaps="handled">
+      {/* how others see you */}
+      <View style={s.preview}>
+        <View style={s.previewCover} />
+        <View style={s.previewRow}>
+          <View style={s.previewAvatar}>
+            <RdFace uri={avatar} name={name || "?"} size={68} bg="#cfe3c8" ink={rd.green} fontSize={30} />
+            <Tappable onPress={photoActions} disabled={uploadingAvatar} accessibilityRole="button" accessibilityLabel="Change profile photo" style={s.camera}>
+              {uploadingAvatar ? <ActivityIndicator size="small" color={rd.ink} /> : <RdCamera size={16} color={rd.ink} />}
+            </Tappable>
+          </View>
+          <View style={{ flex: 1, minWidth: 0, paddingBottom: 4 }}>
+            <View style={s.previewNameRow}>
+              <Text style={s.previewName} numberOfLines={1}>{name.trim() || "Your name"}</Text>
+              {idVerified ? <RdCheckBadge size={20} /> : null}
+            </View>
+            <Text style={s.previewSub} numberOfLines={1}>{[city.trim() || null, tier].filter(Boolean).join(" · ") || "Add your city"}</Text>
+          </View>
+        </View>
+        <Text style={s.previewNote}>This is how others see you</Text>
       </View>
-      {!idVerified ? <Text style={s.linkAction}>Verify</Text> : null}
-    </Pressable>
-    <Pressable onPress={() => router.push("/settings")} accessibilityRole="button" style={[s.linkRow, { borderTopWidth: 0 }]}>
-      <View style={{ flex: 1 }}>
-        <Text style={s.linkTitle}>Email and password</Text>
-        <Text style={s.linkSub}>Change these in Settings</Text>
+
+      {/* the three things a complete profile has */}
+      <View style={s.progressCard}>
+        <View style={s.progressHead}>
+          <Text style={s.progressTitle}>{done === 3 ? `Profile complete${reward ? ` · +${reward} points earned` : ""}` : `Finish your profile${reward ? ` · +${reward} points` : ""}`}</Text>
+          <Text style={s.progressCount}>{`${done} of 3`}</Text>
+        </View>
+        <View style={s.bars}>
+          {steps.map((on, i) => <View key={i} style={[s.bar, on && s.barOn]} />)}
+        </View>
       </View>
-      <Text style={s.linkAction}>Open</Text>
-    </Pressable>
-    {saving ? <ActivityIndicator color={color.green} style={s.spinner} /> : null}
+
+      <View style={s.section}>
+        <Text style={s.sectionTitle}>About you</Text>
+        <View style={s.card}>
+          <Field label="Name" value={name} onChangeText={setName} />
+          <Field label="Bio" value={bio} onChangeText={setBio} multiline maxLength={MAX_BIO} />
+          <Field label="City" value={city} onChangeText={setCity} />
+          <Field label="Barangay" value={barangay} onChangeText={setBarangay} last />
+        </View>
+      </View>
+
+      <View style={s.card}>
+        <Tappable onPress={() => router.push("/verify-id")} disabled={idVerified} accessibilityRole="button" style={s.idRow}>
+          <View style={s.idIcon}><RdIdCard size={18} color={rd.green} /></View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.idTitle}>{idVerified ? "ID verified" : "Verify your ID"}</Text>
+            <Text style={s.idSub}>{idVerified ? "Verified" : "Needed before you can post"}</Text>
+          </View>
+          {!idVerified ? <RdChevron size={16} color="#8a8f85" /> : null}
+        </Tappable>
+      </View>
     </ScrollView>
     )}
   </View>;
@@ -181,53 +219,77 @@ export default function EditProfileScreen() {
 
 /** The server's own limit (baylo-api validation.ts MAX_BIO). */
 const MAX_BIO = 1000;
-const NEARBY_CITIES = ["Lapu-Lapu City", "Cebu City", "Mandaue City"];
 
-function Field({ label, value, onChangeText, multiline = false, help, counter, maxLength }: { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; help?: string; counter?: string; maxLength?: number }) {
-  return <View style={s.field}>
-    <Text style={s.label}>{label}</Text>
-    <TextInput value={value} onChangeText={onChangeText} multiline={multiline} maxLength={maxLength} textAlignVertical={multiline ? "top" : "center"} style={[s.input, multiline && s.multiline]} placeholder={label} placeholderTextColor={color.inkMuted} />
-    {help || counter ? <View style={s.helpRow}><Text style={s.help}>{help ?? ""}</Text>{counter ? <Text style={s.help}>{counter}</Text> : null}</View> : null}
-  </View>;
+/**
+ * One line of "About you": its label, then the value, typed in place. The
+ * pencil says it can be changed; tapping anywhere on the row starts typing.
+ */
+function Field({ label, value, onChangeText, multiline = false, maxLength, last = false }: { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; maxLength?: number; last?: boolean }) {
+  const ref = useRef<TextInput>(null);
+  return (
+    <Tappable onPress={() => ref.current?.focus()} accessibilityRole="none" style={[s.field, !last && s.fieldLine]}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={s.label}>{label}</Text>
+        <TextInput
+          ref={ref}
+          value={value}
+          onChangeText={onChangeText}
+          multiline={multiline}
+          maxLength={maxLength}
+          style={s.input}
+          placeholder={`Add your ${label.toLowerCase()}`}
+          placeholderTextColor={rd.muted}
+          accessibilityLabel={label}
+        />
+      </View>
+      <RdPencil size={16} color="#8a8f85" />
+    </Tappable>
+  );
+}
+
+/** "Pusok, Lapu-Lapu City" → barangay "Pusok", city "Lapu-Lapu City". */
+function splitPlace(location: string): { barangay: string; city: string } {
+  const i = location.lastIndexOf(",");
+  if (i < 0) return { barangay: "", city: location.trim() };
+  return { barangay: location.slice(0, i).trim(), city: location.slice(i + 1).trim() };
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.surface },
+  screen: { flex: 1, backgroundColor: rd.lineSoft },
   scroll: { flex: 1 },
-  /** Loading or failed: the duck (or the spinner) centred in the space below the bar. */
   state: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 },
-  content: { paddingHorizontal: 20, paddingBottom: 120 },
-  top: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, borderBottomWidth: 1, borderBottomColor: color.divider },
-  topButton: { minWidth: 72, minHeight: 44, justifyContent: "center", paddingHorizontal: 8 },
-  photoRow: { flexDirection: "row", alignItems: "center", gap: 16, marginTop: 20, marginBottom: 24 },
-  photoButton: { height: 40, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: color.controlLineStrong, justifyContent: "center" },
-  photoButtonText: { color: color.ink, fontFamily: font.sansSemi, fontSize: 14 },
-  helpRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 6 },
-  help: { color: color.inkSecondary, fontFamily: font.sans, fontSize: 12 },
-  cities: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: -10, marginBottom: 24 },
-  city: { height: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: color.controlLine, backgroundColor: color.searchSurface, justifyContent: "center" },
-  cityOn: { backgroundColor: color.ink, borderColor: color.ink },
-  cityText: { color: color.ink, fontFamily: font.sans, fontSize: 13 },
-  cityTextOn: { color: "#FFFFFF", fontFamily: font.sansSemi },
-  linkRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, borderTopWidth: 1, borderTopColor: color.divider },
-  linkTitle: { color: color.ink, fontFamily: font.sansSemi, fontSize: 15 },
-  linkSub: { color: color.inkSecondary, fontFamily: font.sans, fontSize: 13, marginTop: 2 },
-  linkAction: { color: color.forest, fontFamily: font.sansSemi, fontSize: 14 },
-  title: { flex: 1, textAlign: "center", color: color.ink, fontFamily: font.sansBold, fontSize: 17 },
-  avatar: { width: 72, height: 72, borderRadius: 36 },
-  avatarFallback: { width: 72, height: 72, borderRadius: 36, alignItems: "center", justifyContent: "center", backgroundColor: color.green },
-  initial: { color: color.onGreen, fontFamily: font.sansBold, fontSize: 30 },
-  changePhoto: { marginTop: 8 },
-  changePhotoText: { color: color.forest, fontFamily: font.sansSemi, fontSize: 14 },
-  field: { marginBottom: 20 },
-  label: { color: color.inkSecondary, fontFamily: font.sansSemi, fontSize: 12, marginBottom: 7 },
-  input: { minHeight: 48, borderWidth: 1, borderColor: color.controlLine, borderRadius: 8, color: color.ink, fontFamily: font.sans, fontSize: 15, paddingHorizontal: 14, backgroundColor: color.control },
-  multiline: { minHeight: 110, paddingTop: 14 },
-  spinner: { marginTop: 8 },
-  bottomActions: { flexDirection: "row", gap: 10, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 20, borderTopWidth: 1, borderTopColor: color.divider, backgroundColor: color.surface },
-  cancelButton: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 8, backgroundColor: color.control },
-  saveButton: { flex: 1, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: 8, backgroundColor: color.green },
-  cancelText: { color: color.ink, fontFamily: font.sans, fontSize: 15 },
-  saveText: { color: color.forest, fontFamily: font.sansBold, fontSize: 15 },
-  disabled: { opacity: 0.5 },
+  content: { paddingTop: 12, paddingHorizontal: 12, gap: 14 },
+  top: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingBottom: 8, backgroundColor: rd.white, borderBottomWidth: 1, borderBottomColor: rd.line },
+  back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  title: { flex: 1, fontFamily: rf.bold, fontSize: 19, color: rd.ink },
+  saveButton: { paddingVertical: 8, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
+  saveText: { fontFamily: rf.bold, fontSize: 15, color: rd.green },
+  disabled: { opacity: 0.45 },
+  preview: { backgroundColor: rd.white, borderRadius: 16, overflow: "hidden" },
+  previewCover: { height: 74, backgroundColor: rd.green },
+  previewRow: { flexDirection: "row", alignItems: "flex-end", gap: 12, paddingHorizontal: 14, paddingBottom: 12, marginTop: -30 },
+  previewAvatar: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: rd.white, backgroundColor: rd.white },
+  camera: { position: "absolute", right: -10, bottom: -8, width: 34, height: 34, borderRadius: 17, backgroundColor: rd.control, borderWidth: 3, borderColor: rd.white, alignItems: "center", justifyContent: "center" },
+  previewNameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  previewName: { flexShrink: 1, fontFamily: rf.bold, fontSize: 16.5, color: rd.ink },
+  previewSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  previewNote: { paddingHorizontal: 14, paddingBottom: 10, fontFamily: rf.regular, fontSize: 12, color: rd.muted },
+  progressCard: { backgroundColor: rd.white, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, gap: 8 },
+  progressHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8 },
+  progressTitle: { flex: 1, fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
+  progressCount: { fontFamily: rf.bold, fontSize: 12.5, color: rd.green },
+  bars: { flexDirection: "row", gap: 4 },
+  bar: { flex: 1, height: 6, borderRadius: 3, backgroundColor: rd.lineSoft },
+  barOn: { backgroundColor: rd.green },
+  section: { gap: 6 },
+  sectionTitle: { marginHorizontal: 6, fontFamily: rf.bold, fontSize: 13, letterSpacing: 0.5, textTransform: "uppercase", color: rd.muted },
+  card: { backgroundColor: rd.white, borderRadius: 14, overflow: "hidden" },
+  field: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 14 },
+  fieldLine: { borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
+  label: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
+  input: { fontFamily: rf.regular, fontSize: 15, color: rd.ink, marginTop: 2, padding: 0, textAlignVertical: "top" },
+  idRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  idIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: rd.lineSoft, alignItems: "center", justifyContent: "center" },
+  idTitle: { fontFamily: rf.semi, fontSize: 15, color: rd.ink },
+  idSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
 });
