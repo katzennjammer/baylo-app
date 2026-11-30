@@ -62,6 +62,7 @@ import { ensureLocation } from "../src/lib/location-ask";
 import { showDialog } from "../src/components/dialog";
 import { MASCOT } from "../src/media/mascots";
 import { PinIcon } from "../src/components/icons";
+import { SentOfferView } from "../src/components/trades/SentOfferView";
 
 /**
  * ONE SCREEN PER TRADE (Round 2, 1 Oct 2026).
@@ -402,6 +403,9 @@ export default function TradeScreen() {
   /** Boards 11c and 11d fill the chat area themselves, with no message bar. */
   const atHubPanel = !!trade && agreedNow && !handoff && !!trade.meetup && (!!trade.arrival?.me || !!trade.arrival?.partner);
 
+  /** Your own sent offer, before any trade: design O2 draws the whole page. */
+  const sentOfferOnly = !!offer && !trade && offer.direction === "sent";
+
   /* ── The one panel. ── */
   let panel: React.ReactNode;
   if (offer && !trade) {
@@ -413,17 +417,12 @@ export default function TradeScreen() {
           onOpenTrade={(id) => router.replace(present.tradeHref(id) as never)}
         />
       ) : (
-        <WaitingPanel
-          line={copy.tradeScreen.waitingOnOffer(partner)}
-          detail={present.sentOfferWords(offer).title}
-          links={
-            <CardLink
-              label={copy.tradeCard.withdrawOffer}
-              tone="secondary"
-              onPress={() => withdraw.offer(offer)}
-              accessibilityLabel={`Withdraw your offer to ${partner}`}
-            />
-          }
+        // Design O2 (30 Nov 2026): the swap, a timeline that doesn't assume a
+        // yes, and Withdraw as a button. No deal strip and no message bar.
+        <SentOfferView
+          offer={offer}
+          onWithdraw={() => withdraw.offer(offer)}
+          onFindSimilar={() => router.push({ pathname: "/search", params: { q: offer.post.title.split(/[,(]/)[0]!.trim() } })}
         />
       );
   } else if (trade!.status === "PENDING") {
@@ -653,7 +652,7 @@ export default function TradeScreen() {
       </View>
 
       {/* The deal, pinned, with its four steps. */}
-      {keyboardUp ? null : <DealStrip give={sides.give} get={sides.get} sub={dealSub} progress={progress} />}
+      {keyboardUp || sentOfferOnly ? null : <DealStrip give={sides.give} get={sides.get} sub={dealSub} progress={progress} />}
 
       <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 32 }}>
         {/* The swap and the track. Under the keyboard both drop out as null in
@@ -684,7 +683,7 @@ export default function TradeScreen() {
       </ScrollView>
 
       {/* The chat is its own screen; this bar opens it. */}
-      {keyboardUp || atHubPanel || handoff || (trade && ENDED.has(trade.status)) ? null : (
+      {keyboardUp || atHubPanel || handoff || sentOfferOnly || (trade && ENDED.has(trade.status)) ? null : (
         <View style={s.composer}>
           <Tappable
             onPress={openChat}

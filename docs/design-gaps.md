@@ -363,3 +363,11 @@ Built from the live mockup john approved ("Baylo dock and Home").
   soon" with the soonest as one big card and the next three as rows. Feed
   posts and the Home list are pure white (#fff), not the #FAFAF7 surface.
   Tour: the points step now says Quests is in the bar at the bottom.
+- **Your sent offer, design O2 (10:15 PM):** the trade screen for an offer you
+  sent (before any trade) is one page: both photos tilted with a yellow swap
+  badge, "Your X for Name's Y", then a timeline of only what has happened and
+  what is happening (sent, Name is deciding · days left). Two boxes say what
+  happens if they accept and if they say no or time runs out. Withdraw offer is
+  a red outlined button. After a no: the step turns grey with ✕, "your X is
+  free again", and Find something similar. No deal strip, no message bar; chat
+  is in the ··· menu. Comments sheet: the count sits top left.
