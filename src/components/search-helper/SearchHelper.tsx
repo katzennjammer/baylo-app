@@ -24,7 +24,7 @@ import { useSession } from "../../auth/session";
 import { bracketOf } from "../../lib/brackets";
 import { businessCategoryLabel } from "../../lib/business-category";
 import { bracketsBeyondReach } from "../../lib/gap";
-import { listingArea } from "../../lib/listing-area";
+import { useListingPlace } from "../../lib/listing-distance";
 import { marketplaceWithFilters } from "../../lib/marketplace-link";
 import { MASCOT } from "../../media/mascots";
 import { sizedImage } from "../../media/image-url";
@@ -467,7 +467,7 @@ function Results({
 function ResultCard({ item, onPress }: { item: Item; onPress: (item: Item) => void }) {
   const cover = item.images[0];
   const bracket = item.valueLeaves !== null ? bracketOf(item.valueLeaves) : null;
-  const area = listingArea(item);
+  const area = useListingPlace(item);
   return (
     <Tappable onPress={() => onPress(item)} accessibilityRole="button" accessibilityLabel={item.title} style={s.card}>
       <View style={s.cardPhoto}>

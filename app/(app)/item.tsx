@@ -21,6 +21,8 @@ import {
 } from "../../src/components/offer/WhereYouStand";
 import { bracketLabel, bracketOf, bracketsWord } from "../../src/lib/brackets";
 import { openHubOnMap } from "../../src/lib/open-hub-map";
+import { useHere } from "../../src/lib/listing-distance";
+import { distanceKm, formatDistanceKm } from "../../src/lib/hub-distance";
 import { bracketsBeyondReach, shelfMisses } from "../../src/lib/gap";
 import { secondsLeft } from "../../src/lib/perishable";
 import { useLiveDerived } from "../../src/lib/live-clock";
@@ -1365,6 +1367,9 @@ function DetailRow({ label, value }: { label: string; value: string }) {
  * Hub is struck through and gets no directions.
  */
 function HubLine({ hub, n }: { hub: SafeZoneHub; n: number }) {
+  // "2.1 km" from where the phone is, when it already knows (design gap 3b).
+  const here = useHere();
+  const km = here && hub.isActive ? formatDistanceKm(distanceKm(here.latitude, here.longitude, hub)) : null;
   return (
     <View style={s.hubLine}>
       <View style={[s.hubNum, !hub.isActive && { backgroundColor: rd.muted }]}>
@@ -1375,7 +1380,7 @@ function HubLine({ hub, n }: { hub: SafeZoneHub; n: number }) {
           {hub.name}
         </Text>
         <Text style={s.hubSub} numberOfLines={1}>
-          {hub.isActive ? [hub.typeLabel, hub.landmark].filter(Boolean).join(" · ") : "No longer a Safe Hub, agree somewhere else"}
+          {hub.isActive ? [km, hub.typeLabel, hub.landmark].filter(Boolean).join(" · ") : "No longer a Safe Hub, agree somewhere else"}
         </Text>
       </View>
       {hub.isActive ? (

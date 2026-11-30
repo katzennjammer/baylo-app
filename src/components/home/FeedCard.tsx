@@ -10,7 +10,7 @@ import { PhotoCarousel } from "../marketplace/PhotoCarousel";
 import { sizedImage } from "../../media/image-url";
 import { usePhotoRetry } from "../../media/usePhotoRetry";
 import { clampAspect, relativeShort } from "../../lib/format";
-import { listingArea } from "../../lib/listing-area";
+import { useListingPlace } from "../../lib/listing-distance";
 import { ORG_BADGE_LABEL, ownerBadge } from "../../lib/org";
 import {
   border,
@@ -54,10 +54,9 @@ import type { Item } from "../../api/types";
  *            hub city, else the seller's city. /home sends `safeZones: null`
  *            today, so in practice it is the seller's city.
  *
- *            NO DISTANCE, DEFERRED. See README, "Distance, and why it is not
- *            built yet": it has to be computed CLIENT-SIDE from the coarsened
- *            `pickup` and rendered in buckets, because a server-side distance
- *            against the precise point is trilaterable.
+ *            DISTANCE (30 Nov 2026): computed CLIENT-SIDE from the coarsened
+ *            `pickup` (or the hubs, when loaded) and shown in whole km, never
+ *            finer -- see src/lib/listing-distance.ts.
  *
  *   photo    clamped to the aspect band; a perishable carries the live
  *            CountdownPill bottom-left, exactly as GridTile does.
@@ -158,7 +157,7 @@ export const FeedCard = memo(function FeedCard({
   // beside the name (1 Oct 2026); the place is the marketplace cards' own
   // listingArea(), so a listing reads the same city on both screens.
   const standing = ownerStanding(item.owner);
-  const area = listingArea(item);
+  const area = useListingPlace(item);
   const when = relativeShort(item.createdAt);
   // Any part can be absent — an unverified shop has no standing, the area is
   // nullable, clock skew can leave `when` empty — so the separators are joined

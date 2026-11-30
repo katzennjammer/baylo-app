@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { useBrowse } from "../../api/browse";
 import type { Item } from "../../api/types";
-import { listingArea } from "../../lib/listing-area";
+import { useListingPlace } from "../../lib/listing-distance";
 import { sizedImage } from "../../media/image-url";
 import { rd, rf } from "../../theme/redesign";
 import { Divider } from "../Divider";
@@ -48,7 +48,7 @@ export function HomeFood() {
 function FoodTile({ item, onPress }: { item: Item; onPress: () => void }) {
   const closing = useClosing(item.perishable);
   const amount = item.perishable ? foodAmount(item.perishable) : null;
-  const area = listingArea(item);
+  const area = useListingPlace(item);
   const left = closing.label.replace(/^Closes in /, "").replace(/ h$/, "h") + " left";
   const cover = item.images[0];
   return (

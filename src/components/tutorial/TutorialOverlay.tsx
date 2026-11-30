@@ -308,7 +308,9 @@ const shadow = { shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 15, sha
 const s = StyleSheet.create({
   outline: { position: "absolute", borderWidth: 3, borderColor: rd.white },
   halo: { position: "absolute", borderWidth: 2, borderColor: "rgba(255,255,255,0.45)" },
-  centre: { justifyContent: "center", paddingHorizontal: 20 },
+  // A little above centre, as the boards place the welcome and done cards
+  // (design gap closed 30 Nov 2026).
+  centre: { justifyContent: "center", paddingHorizontal: 20, paddingBottom: 96 },
   bigCard: { backgroundColor: rd.white, borderRadius: 22, paddingHorizontal: 20, paddingBottom: 18, alignItems: "stretch", ...shadow },
   bigChiggy: { width: 140, height: 140, alignSelf: "center" },
   doneChiggy: { width: 130, height: 130, alignSelf: "center", marginTop: -86 },

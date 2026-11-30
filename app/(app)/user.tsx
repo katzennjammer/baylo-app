@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, Share, StyleSheet, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, Share, StyleSheet, TextInput, View } from "react-native";
 import { useColorScheme } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -18,7 +18,9 @@ import { ReportSheet } from "../../src/components/ReportSheet";
 import { SheetRow, SheetRows, SheetShell } from "../../src/components/sheet-ui";
 import { showDialog } from "../../src/components/dialog";
 import { businessCategoryLabel } from "../../src/lib/business-category";
-import { rd } from "../../src/theme/redesign";
+import { rd, rf } from "../../src/theme/redesign";
+import { RdClose, RdSearch } from "../../src/components/market/glyphs";
+import { Tappable } from "../../src/components/Tappable";
 import { useInlineConnections } from "../../src/components/profile/ConnectionsInline";
 import { joinedLabel, RdPersonAbout, RdProfileBar, RdProfileHeader, RdReviewRow, RdReviewStrip, RdReviewSummary, RdShelf, type RdTile } from "../../src/components/profile/RdProfile";
 import { bracketTag, personChips, shopChips, starCounts } from "../../src/components/profile/profile-data";
@@ -42,6 +44,8 @@ export default function UserProfileScreen() {
   const [tab, setTab] = useState<ShelfTab>("posts");
   const [actionsOpen, setActionsOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
+  /** "Search this profile" (design gap, 30 Nov 2026): null = bar closed. */
+  const [query, setQuery] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [acted, setActed] = useState<"reported" | null>(null);
   const reviewQuery = useProfileReviews(isOwnProfile ? undefined : id, true);
@@ -155,8 +159,16 @@ export default function UserProfileScreen() {
     title: org ? "Share shop" : "Share profile",
   });
   const available = data.items.filter((item) => item.status === "AVAILABLE");
-  const shelf = org ? data.items : available.length > 0 ? available : data.items;
-  const tiles: RdTile[] = (showAll ? shelf : shelf.slice(0, 6)).map((item) => ({
+  const fullShelf = org ? data.items : available.length > 0 ? available : data.items;
+  // Searching looks through everything this profile has listed, not only the
+  // first six, and matches the title, category and description.
+  const needle = query?.trim().toLowerCase() ?? "";
+  const shelf = needle
+    ? data.items.filter((item) =>
+        [item.title, item.categoryLabel, item.description].some((t) => t?.toLowerCase().includes(needle)),
+      )
+    : fullShelf;
+  const tiles: RdTile[] = (showAll || needle ? shelf : shelf.slice(0, 6)).map((item) => ({
     key: item.id,
     uri: item.images[0] ?? null,
     title: item.title,
@@ -172,7 +184,7 @@ export default function UserProfileScreen() {
       <RdProfileBar
         onBack={() => router.back()}
         buttons={[
-          { kind: "search", label: "Search this profile", onPress: () => { setTab("posts"); setShowAll(true); } },
+          { kind: "search", label: "Search this profile", onPress: () => { setTab("posts"); setQuery((q) => (q === null ? "" : null)); } },
           { kind: "more", label: "More: report, block", onPress: () => setActionsOpen(true) },
           { kind: "share", label: org ? "Share shop" : "Share profile", onPress: shareProfile },
         ]}
@@ -219,12 +231,31 @@ export default function UserProfileScreen() {
       />
       {tab === "posts" ? (
         <>
+          {query !== null ? (
+            <View style={s.searchBar}>
+              <RdSearch size={18} color={rd.muted} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                autoFocus
+                placeholder={`Search ${org?.name ?? first}'s listings`}
+                placeholderTextColor="#8a8f85"
+                returnKeyType="search"
+                style={s.searchInput}
+              />
+              <Tappable onPress={() => setQuery(null)} accessibilityRole="button" accessibilityLabel="Close search" hitSlop={10}>
+                <RdClose size={18} color={rd.muted} />
+              </Tappable>
+            </View>
+          ) : null}
           <RdShelf
-            title={`Trading now · ${available.length}`}
-            action={shelf.length > 6 ? (showAll ? "See less" : "See all") : undefined}
+            title={needle ? `${shelf.length} ${shelf.length === 1 ? "match" : "matches"} for "${query?.trim()}"` : `Trading now · ${available.length}`}
+            action={!needle && shelf.length > 6 ? (showAll ? "See less" : "See all") : undefined}
             onAction={() => setShowAll((v) => !v)}
             tiles={tiles}
-            empty={org
+            empty={needle
+              ? <MascotEmptyState pose="search" size={96} title="No matches" message="Try another word, or close the search to see everything." />
+              : org
               ? <StorefrontEmpty dark={false} title="No listings yet" body="This shop hasn't listed anything yet." pose="box" />
               : <MascotEmptyState pose="box" size={96} title="Nothing listed yet" message={`Follow ${first} to see new listings in your feed when they post.`} />}
           />
@@ -316,6 +347,8 @@ export default function UserProfileScreen() {
 }
 
 const s = StyleSheet.create({
+  searchBar: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, marginTop: 12, paddingHorizontal: 12, height: 42, borderRadius: 12, backgroundColor: rd.field },
+  searchInput: { flex: 1, fontFamily: rf.regular, fontSize: 15, color: rd.ink, paddingVertical: 0 },
   badgeLine: { flexDirection: "row", alignItems: "center", gap: 8 },
   badgeLineThumb: { width: 40, height: 40, borderRadius: 10, overflow: "hidden", backgroundColor: "#DDE7EE" },
   badgeLineText: { flex: 1, fontSize: 13 },

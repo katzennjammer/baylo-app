@@ -137,9 +137,9 @@ export default function MessagesScreen() {
       </Tappable>
       <Text style={styles.h1}>Chats</Text>
       <Tappable
-        onPress={() => router.push("/(app)/people")}
+        onPress={() => router.push("/messages/new")}
         accessibilityRole="button"
-        accessibilityLabel="New message: find someone"
+        accessibilityLabel="New message"
         style={styles.newBtn}
         pressedStyle={{ opacity: 0.8 }}
       >

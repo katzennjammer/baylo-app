@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from "react-native";
 
 import type { Item } from "../../api/types";
 import { bracketOf } from "../../lib/brackets";
-import { listingArea } from "../../lib/listing-area";
+import { useListingPlace } from "../../lib/listing-distance";
 import { useLiveDerived } from "../../lib/live-clock";
 import { secondsLeft } from "../../lib/perishable";
 import { sizedImage } from "../../media/image-url";
@@ -54,7 +54,7 @@ export const FoodRow = memo(function FoodRow({ item, onPress }: { item: Item; on
   const p = item.perishable;
   const closing = useClosing(p);
   const amount = p ? foodAmount(p) : null;
-  const area = listingArea(item);
+  const area = useListingPlace(item);
   const bracket = item.valueLeaves !== null ? bracketOf(item.valueLeaves) : null;
   const cover = item.images[0];
   return (

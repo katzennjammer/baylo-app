@@ -11,6 +11,7 @@ import type { Item } from "../src/api/types";
 import { MascotEmptyState } from "../src/components/MascotEmptyState";
 import { RdHeart } from "../src/components/profile/glyphs";
 import { bracketTag } from "../src/components/profile/profile-data";
+import { useListingKm } from "../src/lib/listing-distance";
 import { RdScreenHead } from "../src/components/trades/RdScreenHead";
 import { Tappable } from "../src/components/Tappable";
 import { goBack } from "../src/lib/go-back";
@@ -122,7 +123,10 @@ export default function ActivityScreen() {
 function LikedTile({ item, onPress, onUnlike }: { item: Item; onPress: () => void; onUnlike: () => void }) {
   const state = stateOf(item);
   const dim = state !== "available";
-  const meta = [firstName(item.owner.name), bracketTag(item.valueLeaves)].filter(Boolean).join(" · ");
+  // "Name · B2 · 2 km" -- the distance only when the phone already knows
+  // where it is and the listing has a place (design gap A7).
+  const km = useListingKm(item);
+  const meta = [firstName(item.owner.name), bracketTag(item.valueLeaves), km].filter(Boolean).join(" · ");
   return (
     <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={item.title} style={s.tile}>
       <View>

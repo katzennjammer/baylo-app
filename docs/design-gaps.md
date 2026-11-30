@@ -248,3 +248,29 @@ Boards: Login, LoginEmail, Register, RegisterShop, VerifyEmail. The band is stil
 - **Register: password strength meter kept** under the card once typing starts, and a short terms / date-of-birth note under the buttons.
 - **Continue with Google on Register** goes back to the sign-in screen and starts Google there (`src/auth/google-handoff.ts`), because the Google token pair must not cross a route.
 - **Not on any board, left as they were:** the Google account-type and date-of-birth steps, the under-18 screen, and the suspended screen.
+
+## App-only gaps closed (30 Nov 2026)
+
+- **Distances:** listing cards (Home, Market, food rows, search helper),
+  Your activity tiles and the listing page's hub rows show "2 km" when the
+  phone already has location permission and a recent fix. Worked out on the
+  phone from the listing's hubs (when loaded) or its pickup point, which the
+  server sends rounded to about 1 km, so cards never show finer than whole
+  km. Listings with neither (most /browse rows today) show the place name
+  alone. No prompt is ever shown for this.
+- **Follow on people search results (1j):** people get Follow / Follow Back;
+  Following and Requested are labels (unfollow stays on the profile). Shops
+  keep View. Each row reads the person's profile to know the follow state.
+- **Search this profile (7, 8):** opens a search bar over the listings and
+  filters everything the profile has listed by title, category and
+  description.
+- **New message (5):** the pencil opens a New message screen: people you
+  follow and who follow you, or search every trader and shop. Picking one
+  opens the chat.
+- **Share to story Hub and Ends (H2):** both add a line to the caption
+  ("📍 Meet at …", "⏳ Ends tomorrow, 8:47 PM"), because the server stores a
+  single caption. Tap again to remove. The Ends time is re-set when you
+  share. The Sticker tool stays out (john's call).
+- **Tour:** the welcome and done cards sit a little above centre.
+- **Still open:** "Near me" filtering and distances on /browse rows without
+  a pickup point need the server (hubs in /browse, or a distance filter).

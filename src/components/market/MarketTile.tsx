@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 import type { Item } from "../../api/types";
 import { bracketLabel, bracketNeedsPremium, bracketOf, type Bracket } from "../../lib/brackets";
 import { bracketsBeyondReach } from "../../lib/gap";
-import { listingArea } from "../../lib/listing-area";
+import { useListingPlace } from "../../lib/listing-distance";
 import { sizedImage } from "../../media/image-url";
 import { usePhotoRetry } from "../../media/usePhotoRetry";
 import { rd, rf } from "../../theme/redesign";
@@ -29,8 +29,9 @@ import { Tappable } from "../Tappable";
  * viewer's best item fades to 45% and says "Out of reach for now"; it still
  * opens, exactly as "Why some listings look faded" explains.
  *
- * No distance: listings carry no coordinates in /browse, so the place is
- * the listing's hub city or the owner's town (see listingArea).
+ * The place is the listing's hub city or the owner's town (listingArea),
+ * plus "· 2 km" when the phone already knows where it is and the listing
+ * has a pickup point or hubs (useListingPlace, 30 Nov 2026).
  */
 export const MarketTile = memo(function MarketTile({
   item,
@@ -59,7 +60,7 @@ export const MarketTile = memo(function MarketTile({
   const premiumLock = faded && bracket !== null && bracketNeedsPremium(bracket);
   const why = own ? "Your listing" : faded ? "Out of reach for now" : reason?.trim() || item.conditionLabel;
   const top = bracket !== null ? `${bracketLabel(bracket)} · ${why}` : why;
-  const area = listingArea(item);
+  const area = useListingPlace(item);
   const perishable = item.perishable ?? null;
 
   return (

@@ -26,6 +26,8 @@ import { useActingShop } from "../src/api/organizations";
 import { useProfileMe, usePublicProfile } from "../src/api/profile";
 import { STORY_CAPTION_WITH_LAYOUT_MAX as STORY_CAPTION_MAX, useCreateStory, useStories } from "../src/api/stories";
 import { clockTime } from "../src/lib/format";
+import { useItem } from "../src/api/item";
+import { RdClock, RdPin } from "../src/components/market/glyphs";
 import { border, color, radius, size, space, textStyle, type } from "../src/theme/tokens";
 
 /**
@@ -44,6 +46,9 @@ import { border, color, radius, size, space, textStyle, type } from "../src/them
  * is the shop's shelf and the story goes out as the shop; an unverified shop
  * is told why it can't.
  */
+const HUB_MARK = "📍";
+const ENDS_MARK = "⏳";
+
 export default function ShareStoryScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -58,6 +63,10 @@ export default function ShareStoryScreen() {
   const me = actingAsShop ? shopShelf : personal;
   const { data: authors = [] } = useStories();
   const create = useCreateStory();
+  const [detailFor, setDetailFor] = useState<string | undefined>(undefined);
+  // The chosen listing's hubs, for the Hub tool. The shelf payloads carry no
+  // hubs (safeZones is null there), so the listing itself is read.
+  const shownDetail = useItem(detailFor);
 
   const [selected, setSelected] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
@@ -86,7 +95,13 @@ export default function ShareStoryScreen() {
   const share = () => {
     if (!selected || create.isPending) return;
     create.mutate(
-      { itemId: selected, caption, layout },
+      {
+        itemId: selected,
+        // The Ends line is re-timed at the moment of sharing, so it is right
+        // even if the composer sat open for a while.
+        caption: caption.replace(/^⏳ Ends tomorrow, .*$/m, `⏳ Ends tomorrow, ${clockTime(Date.now() + 24 * 60 * 60 * 1000)}`),
+        layout,
+      },
       {
         onSuccess: close,
         onError: (e) => {
@@ -191,8 +206,54 @@ export default function ShareStoryScreen() {
   // in big type, your other listings along the bottom to switch between.
   const pick = selected && listings.some((i) => i.id === selected) ? selected : (listings.find((i) => !inStory.has(i.id))?.id ?? null);
   if (pick !== selected) setSelected(pick);
+  if ((pick ?? undefined) !== detailFor) setDetailFor(pick ?? undefined);
   const shown = listings.find((i) => i.id === pick) ?? null;
   const cover = shown?.images[0] ?? null;
+
+  /*
+   * Hub and Ends (board H2's tool rail; design gap, 30 Nov 2026). The server
+   * keeps one caption per story and nothing else, so each tool adds a LINE to
+   * the caption rather than a separate sticker: "📍 Meet at SM Seaside" and
+   * "⏳ Ends tomorrow, 8:47 PM". Tap the tool again to take its line out. The
+   * lines move and scale with the caption, and the viewer shows them as typed.
+   */
+  const hubLine = caption.split("\n").find((l) => l.startsWith(HUB_MARK)) ?? null;
+  const endsLine = caption.split("\n").find((l) => l.startsWith(ENDS_MARK)) ?? null;
+  const setLine = (mark: string, line: string | null) => {
+    const kept = caption.split("\n").filter((l) => !l.startsWith(mark));
+    const next = [...kept, ...(line ? [line] : [])].filter((l) => l.trim() !== "").join("\n");
+    if (next.length > STORY_CAPTION_MAX) {
+      showDialog("Caption is full", "Shorten the caption to make room for this line.");
+      return;
+    }
+    setCaption(next);
+  };
+  const onHubTool = () => {
+    if (hubLine) return setLine(HUB_MARK, null);
+    const hubs = (shownDetail.data?.item.safeZones ?? []).filter((h) => h.isActive);
+    if (shownDetail.isPending && pick) {
+      showDialog("One moment", "Still loading this listing's hubs. Try again in a second.");
+      return;
+    }
+    if (hubs.length === 0) {
+      showDialog("No Safe Hub on this listing", "Add a hub to the listing first, then you can show it here.");
+      return;
+    }
+    if (hubs.length === 1) return setLine(HUB_MARK, `${HUB_MARK} Meet at ${hubs[0]!.name}`);
+    showDialog(
+      "Which hub?",
+      "Pick where you'd like to meet.",
+      [
+        ...hubs.slice(0, 3).map((h) => ({ text: h.name, onPress: () => setLine(HUB_MARK, `${HUB_MARK} Meet at ${h.name}`) })),
+        { text: "Cancel", style: "cancel" as const },
+      ],
+    );
+  };
+  const onEndsTool = () => {
+    if (endsLine) return setLine(ENDS_MARK, null);
+    // Stories last 24 hours from when they are shared, so "now + 24h".
+    setLine(ENDS_MARK, `${ENDS_MARK} Ends tomorrow, ${clockTime(Date.now() + 24 * 60 * 60 * 1000)}`);
+  };
 
   return (
     <KeyboardAvoidingView style={s.dark} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -215,6 +276,18 @@ export default function ShareStoryScreen() {
             <Text style={s.toolGlyph}>Aa</Text>
           </View>
           <Text style={s.toolLabel}>Text</Text>
+        </Tappable>
+        <Tappable onPress={onHubTool} accessibilityRole="button" accessibilityLabel={hubLine ? "Remove the hub line" : "Add where to meet"} accessibilityState={{ selected: !!hubLine }} style={s.tool}>
+          <View style={[s.toolCircle, hubLine ? s.toolOn : null]}>
+            <RdPin size={20} color={hubLine ? rd.ink : "#ffffff"} />
+          </View>
+          <Text style={s.toolLabel}>Hub</Text>
+        </Tappable>
+        <Tappable onPress={onEndsTool} accessibilityRole="button" accessibilityLabel={endsLine ? "Remove the end time" : "Add when the story ends"} accessibilityState={{ selected: !!endsLine }} style={s.tool}>
+          <View style={[s.toolCircle, endsLine ? s.toolOn : null]}>
+            <RdClock size={20} color={endsLine ? rd.ink : "#ffffff"} />
+          </View>
+          <Text style={s.toolLabel}>Ends</Text>
         </Tappable>
       </View>
 
@@ -321,6 +394,7 @@ const s = StyleSheet.create({
   tool: { alignItems: "center", gap: 3 },
   toolCircle: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" },
   toolGlyph: { fontFamily: rf.bold, fontSize: 16, color: "#ffffff" },
+  toolOn: { backgroundColor: "#ffffff" },
   toolLabel: { fontFamily: rf.bold, fontSize: 10.5, color: "#ffffff" },
   caption: { textAlign: "center", fontFamily: rf.bold, fontSize: 22, color: "#ffffff", textShadowColor: "rgba(0,0,0,0.5)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
   bottom: { position: "absolute", left: 12, right: 12, bottom: 0, gap: 10 },

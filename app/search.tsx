@@ -16,6 +16,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useBrowse, useBrowseSuggestions, type BrowseFilters } from "../src/api/browse";
 import { useHubs } from "../src/api/hubs";
+import { followButtonLabel, useFollow, usePublicProfile } from "../src/api/profile";
+import { useSession } from "../src/auth/session";
 import type { Item, SafeZoneHub, UserSearchResult } from "../src/api/types";
 import { useUserSearch, useUserSearchSuggestions } from "../src/api/users";
 import { FilterSheet } from "../src/components/marketplace/FilterSheet";
@@ -679,9 +681,58 @@ function PersonRow({ user, onPress }: { user: UserSearchResult; onPress: (u: Use
           {personMeta(user)}
         </Text>
       </View>
+      {user.org ? (
+        <View style={s.viewBtn}>
+          <Text style={s.viewBtnText}>View</Text>
+        </View>
+      ) : (
+        <FollowPill userId={user.id} />
+      )}
+    </Tappable>
+  );
+}
+
+/**
+ * Board 1j's Follow button on a person result (design gap, 30 Nov 2026).
+ *
+ * Search results carry no follow status, so each row reads the person's
+ * profile -- the same cached query their profile screen uses, so opening it
+ * next is instant. Until that answers, the pill says View. A tap on Follow
+ * follows; Following and Requested open the profile, where unfollowing lives,
+ * so a stray tap in a list never drops a follow.
+ */
+function FollowPill({ userId }: { userId: string }) {
+  const viewerId = useSession().session?.user.id ?? null;
+  const own = viewerId === userId;
+  const profile = usePublicProfile(own ? undefined : userId);
+  const follow = useFollow();
+  const status = profile.data?.follow.status;
+
+  if (own || !status) {
+    return (
       <View style={s.viewBtn}>
         <Text style={s.viewBtnText}>View</Text>
       </View>
+    );
+  }
+  const label = followButtonLabel(status, profile.data?.follow.followsYou ?? false);
+  if (status !== "NONE") {
+    return (
+      <View style={s.viewBtn}>
+        <Text style={s.viewBtnText}>{label}</Text>
+      </View>
+    );
+  }
+  return (
+    <Tappable
+      onPress={() => follow.mutate({ userId })}
+      disabled={follow.isPending}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={6}
+      style={s.followBtn}
+    >
+      <Text style={s.followBtnText}>{label}</Text>
     </Tappable>
   );
 }
@@ -784,4 +835,6 @@ const s = StyleSheet.create({
   tileMeta: { fontFamily: rf.regular, fontSize: 11.5, color: rd.muted },
   viewBtn: { backgroundColor: rd.control, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
   viewBtnText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
+  followBtn: { backgroundColor: rd.green, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
+  followBtnText: { fontFamily: rf.bold, fontSize: 13, color: "#fff" },
 });
