@@ -149,7 +149,10 @@ export default function NotificationsScreen({ embedded = false }: { embedded?: b
   const rows = filter === "all" ? all : all.filter(isNew);
   const fresh = rows.filter(isNew);
   const earlier = rows.filter((n) => !isNew(n));
-  const showMarkAll = !allMarked && ((unreadOnEntry.current?.size ?? 0) > 0 || (list.data?.unreadCount ?? 0) > 0);
+  // Always shown, as on board 4d (it used to hide once nothing was unread,
+  // which on the bell tab was nearly always). Greyed when there's nothing left.
+  const anyUnread = !allMarked && ((unreadOnEntry.current?.size ?? 0) > 0 || (list.data?.unreadCount ?? 0) > 0);
+  const showMarkAll = all.length > 0;
 
   return (
     <View style={[st.screen, { paddingTop: embedded ? 0 : insets.top }]}>
@@ -164,12 +167,16 @@ export default function NotificationsScreen({ embedded = false }: { embedded?: b
         </Text>
         {showMarkAll ? (
           <Tappable
-            onPress={markAll.isPending ? undefined : markAllRead}
+            onPress={markAll.isPending || !anyUnread ? undefined : markAllRead}
+            disabled={!anyUnread}
             accessibilityRole="button"
-            accessibilityLabel="Mark all notifications as read"
+            accessibilityLabel={anyUnread ? "Mark all notifications as read" : "All notifications are read"}
+            accessibilityState={{ disabled: !anyUnread }}
             hitSlop={8}
           >
-            <Text style={[st.markAll, markAll.isPending && { color: rd.muted }]}>{markAll.isPending ? "Marking…" : "Mark all as read"}</Text>
+            <Text style={[st.markAll, (markAll.isPending || !anyUnread) && { color: rd.muted }]}>
+              {markAll.isPending ? "Marking…" : anyUnread ? "Mark all as read" : "All read"}
+            </Text>
           </Tappable>
         ) : null}
       </View>
