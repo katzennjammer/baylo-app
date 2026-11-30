@@ -5,17 +5,16 @@ import { useRouter } from "expo-router";
 
 import { goBack } from "../src/lib/go-back";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "../src/api/client";
 import { DEFAULT_MAX_PROFILE_BADGES, fetchAchievements, updateDisplayedAchievements } from "../src/api/achievements";
-import { BackHeader } from "../src/components/BackHeader";
-import { SectionHeader } from "../src/components/home-redesign/SectionHeader";
-import { CheckIcon, StarIcon } from "../src/components/icons";
+import { RdScreenHead } from "../src/components/trades/RdScreenHead";
+import { RdBadgeCircle } from "../src/components/profile/RdProfile";
+import { rd, rf } from "../src/theme/redesign";
 import { Tappable } from "../src/components/Tappable";
-import { border, color, font, icon as iconToken, radius, size, space, textStyle, type } from "../src/theme/tokens";
-import { sizedImage } from "../src/media/image-url";
+import { border, color, font, radius, size, space } from "../src/theme/tokens";
 import { MASCOT } from "../src/media/mascots";
 
 /**
@@ -41,35 +40,6 @@ import { MASCOT } from "../src/media/mascots";
  * top, off screen by the time anyone had scrolled to a badge and tapped it.
  */
 
-/**
- * A badge's art, or its emoji fallback.
- *
- * Every badge defined before uploaded art existed has only an `icon`, so the
- * fallback is not a nicety -- it is what keeps those badges rendering. A badge
- * WITH an imageUrl shows the image; one without shows the emoji.
- */
-function BadgeIcon({
-  icon,
-  imageUrl,
-  size: box,
-  dimmed,
-}: {
-  icon: string;
-  imageUrl: string | null;
-  size: number;
-  dimmed?: boolean;
-}) {
-  if (imageUrl) {
-    return (
-      <Image
-        source={{ uri: sizedImage(imageUrl, "thumb") }}
-        style={{ width: box, height: box, borderRadius: box / 4, opacity: dimmed ? 0.4 : 1 }}
-        resizeMode="cover"
-      />
-    );
-  }
-  return <Text style={[{ fontSize: box }, dimmed && styles.dimmed]}>{icon}</Text>;
-}
 
 export default function AchievementsScreen() {
   const router = useRouter();
@@ -151,106 +121,66 @@ export default function AchievementsScreen() {
   const earned = achievements.filter((achievement) => achievement.unlocked);
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <BackHeader
+    <View style={styles.screen}>
+      <RdScreenHead
         title="Achievements"
-        subtitle={query.data ? `${earned.length} of ${achievements.length} earned · changes save as you tap` : "Milestones earned through real activity"}
+        sub={query.data ? `${earned.length} of ${achievements.length} earned · tap to show up to ${maxSlots} on your profile` : "Milestones earned through real activity"}
         onBack={() => goBack(router)}
       />
       {query.isPending ? (
         <View style={styles.center}>
-          <ActivityIndicator color={color.green} />
+          <ActivityIndicator color={rd.green} />
         </View>
       ) : query.isError ? (
-        <View style={styles.center}>
-          <Text style={[textStyle(type.errorHeadline), styles.errorTitle]}>Could not load achievements</Text>
-          <Text style={[textStyle(type.emptyBody), styles.errorBody]}>
-            {query.error instanceof ApiError ? query.error.message : "Try again in a moment."}
-          </Text>
-          <Tappable
-            onPress={() => void query.refetch()}
-            accessibilityRole="button"
-            style={styles.retry}
-            pressedStyle={styles.buttonHeld}
-          >
-            <Text style={[textStyle(type.primaryButton), styles.onGreen]}>Try again</Text>
-          </Tappable>
-        </View>
+        <MascotEmptyState
+          pose="worry"
+          size={96}
+          title="Could not load achievements"
+          message={query.error instanceof ApiError ? query.error.message : "Try again in a moment."}
+          action={{ label: "Try again", onPress: () => void query.refetch() }}
+        />
       ) : (
         <>
-          <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 18 }}>
-            {/* A live preview of the profile strip: what others will see. */}
-            <View style={styles.preview}>
-              <View style={styles.previewHead}>
-                <Text style={styles.previewTitle}>On your profile</Text>
-                <Text style={styles.previewCount}>{selected.length} of {maxSlots}</Text>
-              </View>
-              <View style={styles.slots}>
-                {Array.from({ length: maxSlots }, (_, i) => {
-                  const a = achievements.find((x) => x.id === selected[i]);
-                  return (
-                    <View key={i} style={[styles.slot, !a && styles.slotEmpty]}>
-                      {a ? <BadgeIcon icon={a.icon} imageUrl={a.imageUrl} size={52} /> : null}
-                    </View>
-                  );
-                })}
-              </View>
+          {/* Board 8d: what is on your profile now, then every badge. */}
+          <View style={styles.onRow}>
+            <Text style={styles.onTitle}>{`On your profile · ${selected.length} of ${maxSlots}`}</Text>
+            <View style={styles.onMinis}>
+              {selected.map((id, i) => {
+                const a = achievements.find((x) => x.id === id);
+                return a ? <RdBadgeCircle key={id} badge={a} index={achievements.indexOf(a)} size={28} /> : <View key={`${id}${i}`} />;
+              })}
             </View>
-
-            {/* Earned: tap to put on (or take off) your profile. */}
-            {earned.length > 0 ? (
-              <View style={{ gap: 8 }}>
-                <Text style={styles.groupTitle}>EARNED · {earned.length} · tap to show on your profile</Text>
-                <View style={styles.earnedGrid}>
-                  {earned.map((a) => {
-                    const on = selected.includes(a.id);
-                    return (
-                      <Tappable
-                        key={a.id}
-                        onPress={() => toggleSelected(a.id)}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: on }}
-                        accessibilityLabel={`${a.name}. ${a.description}`}
-                        style={[styles.earnedTile, on && styles.earnedTileOn]}
-                      >
-                        <BadgeIcon icon={a.icon} imageUrl={a.imageUrl} size={56} />
-                        <Text style={styles.earnedName} numberOfLines={2}>{a.name}</Text>
-                        {on ? (
-                          <View style={styles.earnedCheck}>
-                            <CheckIcon size={12} stroke={3} color={color.onGreen} />
-                          </View>
-                        ) : null}
-                      </Tappable>
-                    );
-                  })}
-                </View>
-              </View>
-            ) : null}
-
-            {/* Not yet: what to do to get them. */}
-            {achievements.some((a) => !a.unlocked) ? (
-              <View style={{ gap: 6 }}>
-                <Text style={styles.groupTitle}>NOT YET · {achievements.filter((a) => !a.unlocked).length}</Text>
-                <View style={styles.notYet}>
-                  {achievements
-                    .filter((a) => !a.unlocked)
-                    .map((a, i) => (
-                      <View key={a.id} style={[styles.notYetRow, i > 0 && styles.notYetLine]}>
-                        <View style={styles.notYetIcon}>
-                          <BadgeIcon icon={a.icon} imageUrl={a.imageUrl} size={30} dimmed />
-                        </View>
-                        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                          <Text style={styles.notYetName}>{a.name}</Text>
-                          <Text style={styles.notYetSub}>{a.description}</Text>
-                        </View>
-                        <Text style={styles.notYetProgress}>
-                          {Math.min(a.progress, a.threshold)}/{a.threshold}
-                        </Text>
-                      </View>
-                    ))}
-                </View>
-              </View>
-            ) : null}
+          </View>
+          <ScrollView contentContainerStyle={styles.grid}>
+            {achievements.map((a, i) => {
+              const on = selected.includes(a.id);
+              const locked = !a.unlocked;
+              const progress = Math.min(a.progress, a.threshold);
+              return (
+                <Tappable
+                  key={a.id}
+                  onPress={() => toggleSelected(a.id)}
+                  disabled={locked}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on, disabled: locked }}
+                  accessibilityLabel={`${a.name}. ${a.description}. ${locked ? `${progress} of ${a.threshold}, locked` : on ? "On your profile" : "Earned"}`}
+                  style={[styles.card, on && styles.cardOn]}
+                >
+                  {on ? <View style={styles.onPill}><Text style={styles.onPillText}>On profile</Text></View> : null}
+                  <RdBadgeCircle badge={a} index={i} size={58} locked={locked} />
+                  <Text style={styles.cardName} numberOfLines={2}>{a.name}</Text>
+                  <Text style={styles.cardBody} numberOfLines={3}>{a.description}</Text>
+                  {locked ? (
+                    <View style={{ alignSelf: "stretch" }}>
+                      <View style={styles.track}><View style={[styles.fill, { width: `${a.threshold > 0 ? Math.round((progress / a.threshold) * 100) : 0}%` }]} /></View>
+                      <Text style={styles.progress}>{`${progress} of ${a.threshold} · locked`}</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.earned}>Earned</Text>
+                  )}
+                </Tappable>
+              );
+            })}
             {achievements.length === 0 ? (
               <MascotEmptyState pose="celebrate" size={110} title="No badges yet" message="Achievements appear here once they are added." />
             ) : null}
@@ -312,6 +242,20 @@ const toastStyles = {
 };
 
 const styles = StyleSheet.create({
+  onRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 12, paddingHorizontal: 16, paddingBottom: 4 },
+  onTitle: { flex: 1, fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  onMinis: { flexDirection: "row", gap: 4 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, paddingTop: 8, paddingHorizontal: 16, paddingBottom: 120 },
+  card: { width: "48.5%", flexGrow: 1, borderWidth: 1, borderColor: rd.line, borderRadius: 14, paddingTop: 14, paddingHorizontal: 10, paddingBottom: 10, alignItems: "center", gap: 6 },
+  cardOn: { borderWidth: 2, borderColor: rd.ink, paddingTop: 13, paddingHorizontal: 9, paddingBottom: 9 },
+  onPill: { position: "absolute", top: 8, right: 8, backgroundColor: rd.ink, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2, zIndex: 1 },
+  onPillText: { fontFamily: rf.bold, fontSize: 10.5, color: rd.white },
+  cardName: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink, textAlign: "center" },
+  cardBody: { fontFamily: rf.regular, fontSize: 11.5, lineHeight: 15, color: rd.muted, textAlign: "center" },
+  earned: { fontFamily: rf.bold, fontSize: 11.5, color: rd.green },
+  track: { height: 5, borderRadius: 3, backgroundColor: rd.lineSoft, overflow: "hidden" },
+  fill: { height: "100%", backgroundColor: "#e2a91b" },
+  progress: { fontFamily: rf.regular, fontSize: 11, color: rd.muted, marginTop: 3, textAlign: "center" },
   preview: { gap: 10, padding: 14, borderRadius: 18, borderWidth: 1, borderColor: color.controlLine, backgroundColor: color.searchSurface },
   previewHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   previewTitle: { fontFamily: font.sansBold, fontSize: 15, color: color.ink },
@@ -333,7 +277,7 @@ const styles = StyleSheet.create({
   notYetSub: { fontFamily: font.sans, fontSize: 12, color: color.inkSecondary },
   notYetProgress: { fontFamily: font.sansBold, fontSize: 13, color: color.forest },
   ...toastStyles,
-  screen: { flex: 1, backgroundColor: color.surface },
+  screen: { flex: 1, backgroundColor: rd.white },
   gutter: { paddingHorizontal: space.screenX },
 
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.home.searchGap },
@@ -413,7 +357,6 @@ const styles = StyleSheet.create({
   stale: { color: color.inkStale },
   dimmed: { opacity: 0.4 },
   forest: { color: color.forest },
-  earned: { color: color.accentGreen },
   urgent: { color: color.urgent },
   onGreen: { color: color.onGreen },
 });
