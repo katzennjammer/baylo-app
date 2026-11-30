@@ -336,3 +336,10 @@ Built from the live mockup john approved ("Baylo dock and Home").
 - **Phone pass, 9 PM:** Chiggy on Home is bigger (up to 200 wide, half the
   screen) and the date has more room above it; the tab screens' top bar is
   taller (64) with 24-point icons.
+- **Trades switched to design A, "Next meetup first"** (john changed his pick
+  from B the same night): no tabs. The soonest agreed meetup (or open swap
+  codes) is a green card on top with I'm here (or Show code), Message and
+  Directions. Below it, one page: Needs you, In progress and Sent, each with a
+  count, and a "See finished trades (n)" link to the history screen.
+  Withdrawing a sent offer is on the offer's own screen now, not on the row.
+  The B cards stay in TabLists.tsx (Sent, Active and Done lists).
