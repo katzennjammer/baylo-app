@@ -121,7 +121,7 @@ export function RdProfileHeader({
   bio: string | null;
   chips: RdChipSpec[];
   actions: { left: RdButtonSpec; right: RdButtonSpec; moreLabel: string; onMore: () => void };
-  badges?: { title: string; titleMeta?: string; action: string; list: RdBadgeSpec[]; onPress: () => void } | null;
+  badges?: { title: string; titleMeta?: string; action: string; list: RdBadgeSpec[]; onPress?: () => void } | null;
   tabs: { items: { key: string; label: string }[]; active: string; onChange: (key: string) => void };
 }) {
   const ratingText = stats.rating !== null && stats.rating > 0 ? `${stats.rating.toFixed(1)} rating` : "No rating yet";
@@ -186,13 +186,13 @@ export function RdProfileHeader({
 
       {/* badges */}
       {badges && badges.list.length > 0 ? (
-        <Tappable onPress={badges.onPress} accessibilityRole="button" accessibilityLabel={`${badges.title}. ${badges.action}`} style={s.badges}>
+        <Tappable onPress={badges.onPress} disabled={!badges.onPress} accessibilityRole={badges.onPress ? "button" : undefined} accessibilityLabel={`${badges.title}. ${badges.action}`} style={s.badges}>
           <View style={s.badgesHead}>
             <Text style={s.badgesTitle}>
               {badges.title}
               {badges.titleMeta ? <Text style={s.badgesTitleMeta}>{` · ${badges.titleMeta}`}</Text> : null}
             </Text>
-            <Text style={s.badgesAction}>{badges.action}</Text>
+            <Text style={[s.badgesAction, !badges.onPress && { color: rd.muted }]}>{badges.action}</Text>
           </View>
           <View style={s.badgeRow}>
             {badges.list.slice(0, 4).map((b, i) => (
@@ -287,6 +287,31 @@ export function RdShelf({ title, action, onAction, tiles, empty }: { title: stri
           {Array.from({ length: (3 - (tiles.length % 3)) % 3 }).map((_, i) => <View key={`pad${i}`} style={s.tile} />)}
         </View>
       )}
+    </View>
+  );
+}
+
+/* ───────────────────────────── about ─────────────────────────────── */
+
+/** "Mar 2026" from an ISO date. */
+export function joinedLabel(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "–" : `${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** A person's About tab: their bio, then a card of facts. */
+export function RdPersonAbout({ bio, rows }: { bio: string | null | undefined; rows: [string, string][] }) {
+  return (
+    <View style={s.about}>
+      {bio?.trim() ? <Text style={s.aboutBio}>{bio.trim()}</Text> : null}
+      <View style={s.aboutCard}>
+        {rows.map(([label, value], i) => (
+          <View key={label} style={[s.aboutRow, i > 0 && s.aboutRowLine]}>
+            <Text style={s.aboutLabel}>{label}</Text>
+            <Text style={s.aboutValue}>{value}</Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -461,6 +486,14 @@ const s = StyleSheet.create({
   tileImage: { width: "100%", height: 112, borderRadius: 8 },
   tileLabel: { position: "absolute", left: 6, bottom: 6, maxWidth: "88%", backgroundColor: rd.scrimBadge, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
   tileLabelText: { fontFamily: rf.bold, fontSize: 11, color: rd.white },
+
+  about: { paddingTop: 14, paddingHorizontal: 16, gap: 12 },
+  aboutBio: { fontFamily: rf.regular, fontSize: 15, lineHeight: 22, color: rd.ink },
+  aboutCard: { borderWidth: 1, borderColor: rd.line, borderRadius: 14, overflow: "hidden" },
+  aboutRow: { paddingVertical: 11, paddingHorizontal: 14, gap: 2 },
+  aboutRowLine: { borderTopWidth: 1, borderTopColor: rd.lineSoft },
+  aboutLabel: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  aboutValue: { fontFamily: rf.semi, fontSize: 15, color: rd.ink },
 
   say: { paddingTop: 16 },
   sayHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingHorizontal: 16, paddingBottom: 10, gap: 8 },
