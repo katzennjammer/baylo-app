@@ -25,7 +25,7 @@ import { ApiError } from "../src/api/client";
 import { getActingOrgId } from "../src/api/org-context";
 import { useActingShop } from "../src/api/organizations";
 import { useProfileMe, usePublicProfile } from "../src/api/profile";
-import { STORY_CAPTION_MAX, useCreateStory, useStories } from "../src/api/stories";
+import { STORY_CAPTION_WITH_LAYOUT_MAX as STORY_CAPTION_MAX, useCreateStory, useStories } from "../src/api/stories";
 import { clockTime } from "../src/lib/format";
 import { border, color, radius, size, space, textStyle, type } from "../src/theme/tokens";
 

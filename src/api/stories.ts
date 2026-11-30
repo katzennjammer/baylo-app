@@ -60,6 +60,12 @@ export interface StoryAuthor {
 
 export const STORIES_KEY = ["stories"] as const;
 export const STORY_CAPTION_MAX = 200;
+/**
+ * The composer's caption limit. The server keeps the sticker and caption
+ * placement inside the caption column (schema freeze), which leaves 158
+ * characters for the words; baylo-api's STORY_CAPTION_WITH_LAYOUT_MAX.
+ */
+export const STORY_CAPTION_WITH_LAYOUT_MAX = 158;
 
 export function useStories() {
   return useQuery({

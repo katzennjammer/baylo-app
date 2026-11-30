@@ -205,6 +205,8 @@ Updated each phase. Board numbers match the design canvas.
 - **Your post (Manage listings):** uses the Home post card.
 - **Share to story:** the sticker and caption can be dragged and pinched;
   tap the caption to type. The "Your story" pill is gone (it did nothing).
-  The placement is sent with the story, but the server doesn't store it yet,
-  so viewers see the default placement until it does (needs a server change
-  and the owner's OK).
+  The server keeps the placement (baylo-api, 30 Nov) inside the existing
+  caption column, because the schema is frozen; no table changed. Captions
+  are capped at 158 characters in the composer so the placement always fits.
+  An older server refuses the extra field, and the app then shares the story
+  without it.
