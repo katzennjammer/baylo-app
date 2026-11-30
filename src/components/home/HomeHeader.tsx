@@ -67,7 +67,8 @@ export function HomeHeader({ children }: { children?: ReactNode }) {
         ) : null}
       </View>
 
-      {children ? <View style={s.stories}>{children}</View> : null}
+      {/* The row draws its own spacing, so no stories leaves no gap. */}
+      {children}
 
       <View style={[s.duck, { width: duck, height: duck }]} pointerEvents="none">
         <Image
@@ -100,6 +101,5 @@ const s = StyleSheet.create({
   points: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: "#dce9de" },
   pointsNum: { fontFamily: rf.bold, fontSize: 16, color: rd.yellow },
   duck: { position: "absolute", right: 4, top: 6 },
-  stories: { marginTop: 14, marginHorizontal: -20, zIndex: 1 },
   wave: { position: "absolute", left: 0, bottom: -1 },
 });

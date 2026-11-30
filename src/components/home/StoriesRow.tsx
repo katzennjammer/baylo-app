@@ -63,7 +63,7 @@ export function StoriesRow({
   if (!me && others.length === 0) return null;
 
   return (
-    <View style={onDark ? null : { backgroundColor: rd.white }}>
+    <View style={onDark ? s.onDarkWrap : { backgroundColor: rd.white }}>
       {onDark ? null : (
         <View style={s.head}>
           <Text style={s.label} accessibilityRole="header">Stories</Text>
@@ -184,6 +184,8 @@ const s = StyleSheet.create({
   faceInitial: { fontFamily: rf.display, fontSize: 22, color: rd.green },
   name: { fontFamily: rf.regular, fontSize: 12, color: rd.ink, maxWidth: 68 },
   nameDark: { fontFamily: rf.semi, color: rd.white },
+  // Inside Home's green band (20 px side padding): bleed to the edges.
+  onDarkWrap: { marginTop: 14, marginHorizontal: -20, zIndex: 1 },
   railDark: { paddingTop: 0, paddingBottom: 4, paddingHorizontal: 18 },
   plusText: { fontFamily: rf.bold, fontSize: 16, lineHeight: 18, color: rd.white },
   addBadge: { position: "absolute", top: 46, right: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: GREEN, borderWidth: 2, borderColor: rd.white, alignItems: "center", justifyContent: "center" },

@@ -379,7 +379,7 @@ Built from the live mockup john approved ("Baylo dock and Home").
 - Dock D2: dock 58, tabs 42, + 52 with a 24 plus and a softer shadow.
 - Market's search box opens the search page (`/search?scope=listings`): "Search Market", Recent searches, Top categories with round coloured icons, results open on Listings. The dropdown suggestions under Market's box are gone.
 - The Newest / Ending soon toggle is gone from Market's grid. Food has a two-part switch (Closing soon / Newest), design F1.
-- Gap: the Home "stories in header" leaves a small empty gap when there are no stories at all.
+- Home header: with no stories at all, the band closes up (no empty gap).
 
 ## Profile and followers (30 Nov 2026, 11:16 PM)
 
