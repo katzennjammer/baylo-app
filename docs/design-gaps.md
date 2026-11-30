@@ -157,3 +157,31 @@ Updated each phase. Board numbers match the design canvas.
   app now only takes that guess for Food, Plants or Other, and drops it if the
   category changes to something that can't spoil. A person can still set
   anything as perishable by hand. The server's guess itself is unchanged.
+
+## Phase 7: Home extras
+
+- **Stories:** they stay a row on Home (board 1). There is no Stories tab or
+  page; john chose the Home row only.
+- **Home greeting card (1b, option B):** shops are greeted by the first word
+  of their name ("Morning, Bahay").
+- **Story replies and reactions (H1):** the server has no story-reply
+  endpoint, so a reaction or a reply goes to the author as a plain chat
+  message.
+- **Share to story (H2):** only the caption tool works. The board's Sticker,
+  Hub and Ends tools aren't built; the listing sticker is always shown.
+- **Daily quests (1g):** the trail's zigzag is laid out by the app from the
+  day's quests, so it can differ from the board's stops.
+- **Menus:** every bottom-sheet menu now uses the new style, not only the
+  post ··· menu. The listing menu (1e) has no Cancel button, as on the
+  board; tapping outside or Back closes it.
+- **Edit listing (1f):** the board's "2 offers" count isn't shown; the
+  listing data sent to the app doesn't carry it.
+- **Share a listing (3c):** Messenger opens Messenger's own share link, and
+  falls back to the phone's share sheet if Messenger isn't installed.
+  Facebook opens Facebook's web share page. A note typed in the sheet goes
+  as a second message after the listing card.
+- **Locked listing (3d):** was already built in Phase 2; no change.
+- **Premium sheet (3e):** the sheet keeps its grab handle on the dark header
+  so it can still be dragged down to close. The buy button stays disabled
+  because payments aren't open.
+- **Still in the old style:** the tour's overlay (Phase 8).
