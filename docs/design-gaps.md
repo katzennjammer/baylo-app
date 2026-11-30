@@ -333,3 +333,6 @@ Built from the live mockup john approved ("Baylo dock and Home").
   (and of the filter, share, "How trading works" and menu sheets) now drags:
   pull it down past about a thumb's length, or flick it, and the sheet closes;
   let go sooner and it springs back. On comments the title row drags too.
+- **Phone pass, 9 PM:** Chiggy on Home is bigger (up to 200 wide, half the
+  screen) and the date has more room above it; the tab screens' top bar is
+  taller (64) with 24-point icons.

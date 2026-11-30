@@ -45,11 +45,12 @@ export function HomeHeader() {
   const points = acting ? acting.leaves : viewer?.leaves;
 
   const animate = focused && foreground && reduceMotion === false && powerSaver === false;
-  const duck = Math.min(150, Math.round(width * 0.38));
+  // Bigger, per john on the phone (30 Nov 2026): Chiggy read as small.
+  const duck = Math.min(200, Math.round(width * 0.5));
 
   return (
     <View style={s.band}>
-      <View style={[s.text, { paddingRight: duck - 12 }]}>
+      <View style={[s.text, { paddingRight: duck - 44 }]}>
         <Text style={s.date}>{date}</Text>
         <Text style={s.hello} numberOfLines={2} accessibilityRole="header">
           {first ? `${greeting(now)},\n${first}` : greeting(now)}
@@ -85,12 +86,12 @@ export function HomeHeader() {
 }
 
 const s = StyleSheet.create({
-  band: { backgroundColor: BAND, paddingTop: 16, paddingHorizontal: 20, paddingBottom: WAVE_H + 14, overflow: "hidden" },
+  band: { backgroundColor: BAND, paddingTop: 30, paddingHorizontal: 20, paddingBottom: WAVE_H + 14, overflow: "hidden" },
   text: { zIndex: 1 },
   date: { fontFamily: rf.bold, fontSize: 11.5, letterSpacing: 1.6, color: "#b9d7bf" },
   hello: { fontFamily: rf.display, fontSize: 34, lineHeight: 36, color: rd.white, marginTop: 8, marginBottom: 10 },
   points: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: "#dce9de" },
   pointsNum: { fontFamily: rf.bold, fontSize: 16, color: rd.yellow },
-  duck: { position: "absolute", right: 4, bottom: WAVE_H - 20 },
+  duck: { position: "absolute", right: -6, bottom: WAVE_H - 20 },
   wave: { position: "absolute", left: 0, bottom: -1 },
 });

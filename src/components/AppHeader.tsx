@@ -36,6 +36,14 @@ import { useSession } from "../auth/session";
 import { tourTarget } from "../tutorial/store";
 
 /**
+ * The tab screens' bar (topTabs) is a little taller with bigger icons: with
+ * the tab row gone it is the only thing at the top, and at 56 / 21 it read as
+ * small on a phone (john, 30 Nov 2026).
+ */
+const TOP_ROW = 64;
+const TOP_ICON = { size: 24, stroke: 1.9 } as const;
+
+/**
  * The header on every tab: wordmark, Leaves balance, notifications, messages
  * (and Quests on three of them — see `showQuests` below).
  *
@@ -182,7 +190,7 @@ export function AppHeader({
           style={[
             s.row,
             {
-              height: space.header.row,
+              height: topTabs ? TOP_ROW : space.header.row,
               marginBottom: space.header.bottom,
               paddingHorizontal: tight ? space.screenXTight : space.screenX,
             },
@@ -236,8 +244,8 @@ export function AppHeader({
                 onPress={() => router.push("/quests")}
               >
                 <QuestIcon
-                  size={icon.headerAction.size}
-                  stroke={icon.headerAction.stroke}
+                  size={topTabs ? TOP_ICON.size : icon.headerAction.size}
+                  stroke={topTabs ? TOP_ICON.stroke : icon.headerAction.stroke}
                   color={color.ink}
                 />
               </HeaderIconButton>
@@ -256,8 +264,8 @@ export function AppHeader({
                 onPress={() => router.push("/search")}
               >
                 <SearchIcon
-                  size={icon.headerAction.size}
-                  stroke={icon.headerAction.stroke}
+                  size={topTabs ? TOP_ICON.size : icon.headerAction.size}
+                  stroke={topTabs ? TOP_ICON.stroke : icon.headerAction.stroke}
                   color={color.ink}
                 />
               </HeaderIconButton>
@@ -279,8 +287,8 @@ export function AppHeader({
               onPress={() => router.navigate("/(app)/alerts")}
             >
               <BellIcon
-                size={icon.headerAction.size}
-                stroke={icon.headerAction.stroke}
+                size={topTabs ? TOP_ICON.size : icon.headerAction.size}
+                stroke={topTabs ? TOP_ICON.stroke : icon.headerAction.stroke}
                 color={color.ink}
               />
             </HeaderIconButton>
@@ -294,8 +302,8 @@ export function AppHeader({
               onPress={() => router.push("/messages")}
             >
               <MessageIcon
-                size={icon.headerAction.size}
-                stroke={icon.headerAction.stroke}
+                size={topTabs ? TOP_ICON.size : icon.headerAction.size}
+                stroke={topTabs ? TOP_ICON.stroke : icon.headerAction.stroke}
                 color={color.ink}
               />
             </HeaderIconButton>
