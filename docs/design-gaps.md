@@ -343,3 +343,8 @@ Built from the live mockup john approved ("Baylo dock and Home").
   count, and a "See finished trades (n)" link to the history screen.
   Withdrawing a sent offer is on the offer's own screen now, not on the row.
   The B cards stay in TabLists.tsx (Sent, Active and Done lists).
+- **Finished trades, design B5 "Headline":** a text headline (since when,
+  "You've traded 23 times.", the rating traders gave you, points earned), chips
+  for All / Completed / Called off, and a two-column grid of what you got with
+  your stars or a yellow Rate tag on the photo and what you gave in the corner.
+  The back button on these screens is now a full arrow in a light circle.

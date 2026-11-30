@@ -67,6 +67,12 @@ export const RdBack = (p: P) => (
     <Path d="M15 5l-7 7 7 7" />
   </G>
 );
+/** A full back arrow, shaft and head (john, 30 Nov 2026: "a proper arrow"). */
+export const RdArrowBack = (p: P) => (
+  <G w={2.3} {...p}>
+    <Path d="M19 12H5M11 5l-7 7 7 7" />
+  </G>
+);
 export const RdShare = (p: P) => (
   <G {...p}>
     <Path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" />
