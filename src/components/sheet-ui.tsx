@@ -1,9 +1,10 @@
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ChevronLeftIcon } from "./icons";
 import { Tappable } from "./Tappable";
 import { color, icon } from "../theme/tokens";
 import { rd, rf } from "../theme/redesign";
+import { useDragToClose } from "../lib/drag-to-close";
 
 /**
  * The bottom-sheet chrome and its rows, in one place.
@@ -63,6 +64,7 @@ export function SheetShell({
   colors?: { surface: string; ink: string; inkSecondary: string; divider: string; controlLine: string };
   children: React.ReactNode;
 }) {
+  const drag = useDragToClose(onClose);
   return (
     <Modal
       visible
@@ -75,8 +77,8 @@ export function SheetShell({
           ceremony. Tapping it is the same as Cancel. */}
       <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close" />
 
-      <View style={[s.sheet, colors ? { backgroundColor: colors.surface } : null]}>
-        <View style={s.handle} />
+      <Animated.View style={[s.sheet, colors ? { backgroundColor: colors.surface } : null, drag.style]}>
+        <View style={s.grab} {...drag.panHandlers} accessibilityLabel="Drag down to close"><View style={s.handle} /></View>
 
         {title || onBack ? <View style={s.titleRow}>
           {onBack ? (
@@ -118,7 +120,7 @@ export function SheetShell({
             </Tappable>
           )}
         </View>}
-      </View>
+      </Animated.View>
     </Modal>
   );
 }
@@ -192,6 +194,7 @@ const s = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 20,
   },
+  grab: { alignSelf: "stretch", alignItems: "center", paddingVertical: 10, marginVertical: -10 },
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: rd.chipLine },
 
   titleRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, paddingHorizontal: 20 },

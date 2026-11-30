@@ -1,11 +1,12 @@
 import { Image } from "expo-image";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MASCOT } from "../../media/mascots";
 import { sizedImage } from "../../media/image-url";
 import { rd, rf } from "../../theme/redesign";
 import { Tappable } from "../Tappable";
+import { useDragToClose } from "../../lib/drag-to-close";
 
 const RULES: readonly { title: string; body: string }[] = [
   {
@@ -44,11 +45,12 @@ export function HowTradingWorks({
   fadedPhoto: string | null;
 }) {
   const insets = useSafeAreaInsets();
+  const drag = useDragToClose(onGotIt);
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onGotIt} statusBarTranslucent>
       <Pressable style={s.scrim} onPress={onGotIt} accessibilityLabel="Close" />
-      <View style={[s.sheet, { paddingBottom: 18 + insets.bottom }]} accessibilityViewIsModal>
-        <View style={s.handle} />
+      <Animated.View style={[s.sheet, { paddingBottom: 18 + insets.bottom }, drag.style]} accessibilityViewIsModal>
+        <View style={s.grab} {...drag.panHandlers} accessibilityLabel="Drag down to close"><View style={s.handle} /></View>
         <View style={s.head}>
           <Text style={s.title} accessibilityRole="header">
             How trading works
@@ -74,7 +76,7 @@ export function HowTradingWorks({
         <Tappable onPress={onGotIt} accessibilityRole="button" style={s.button} pressedStyle={{ opacity: 0.85 }}>
           <Text style={s.buttonText}>Got it</Text>
         </Tappable>
-      </View>
+      </Animated.View>
     </Modal>
   );
 }
@@ -100,6 +102,7 @@ const s = StyleSheet.create({
     paddingHorizontal: 18,
     gap: 14,
   },
+  grab: { alignSelf: "stretch", alignItems: "center", paddingVertical: 10, marginVertical: -10 },
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: rd.chipLine },
   head: { flexDirection: "row", alignItems: "flex-end", gap: 10 },
   title: { flex: 1, fontFamily: rf.display, fontSize: 24, color: rd.ink },

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Tappable } from "../Tappable";
@@ -7,6 +7,7 @@ import { CONDITIONS, MAX_CATEGORIES, useBrowse, type BrowseFilters } from "../..
 import { BRACKET_COUNT, bracketOf, bracketRange, type Bracket } from "../../lib/brackets";
 import { rd, rf } from "../../theme/redesign";
 import { useHere } from "../../lib/listing-distance";
+import { useDragToClose } from "../../lib/drag-to-close";
 
 /**
  * Category, condition and value bracket, in a sheet.
@@ -55,6 +56,7 @@ export function FilterSheet({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const drag = useDragToClose(onClose);
   const [categories, setCategories] = useState<string[]>([]);
   const [condition, setCondition] = useState<string | null>(null);
   const [minBracket, setMinBracket] = useState<Bracket | null>(null);
@@ -149,8 +151,8 @@ export function FilterSheet({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close filters" />
 
-      <View style={[s.sheet, { paddingBottom: 18 + insets.bottom }]} accessibilityViewIsModal>
-        <View style={s.handle} />
+      <Animated.View style={[s.sheet, { paddingBottom: 18 + insets.bottom }, drag.style]} accessibilityViewIsModal>
+        <View style={s.grab} {...drag.panHandlers} accessibilityLabel="Drag down to close"><View style={s.handle} /></View>
 
         <View style={s.header}>
           <Text style={s.title}>Filters</Text>
@@ -260,7 +262,7 @@ export function FilterSheet({
         <Tappable onPress={apply} accessibilityRole="button" style={s.primary} pressedStyle={s.pressed}>
           <Text style={s.primaryText}>{showLabel}</Text>
         </Tappable>
-      </View>
+      </Animated.View>
     </Modal>
   );
 }
@@ -312,6 +314,7 @@ const s = StyleSheet.create({
     gap: 16,
     maxHeight: "88%",
   },
+  grab: { alignSelf: "stretch", alignItems: "center", paddingVertical: 10, marginVertical: -10 },
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: rd.chipLine },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { fontFamily: rf.bold, fontSize: 19, color: rd.ink },

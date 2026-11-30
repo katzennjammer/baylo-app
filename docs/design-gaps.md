@@ -329,3 +329,7 @@ Built from the live mockup john approved ("Baylo dock and Home").
   line, a status tag on a five-step bar (offer, accepted, meetup, codes,
   done), then the main button and Message. Sent and Done use the same card
   without the bar.
+- **Sheets drag to close:** the grey line at the top of the comments sheet
+  (and of the filter, share, "How trading works" and menu sheets) now drags:
+  pull it down past about a thumb's length, or flick it, and the sheet closes;
+  let go sooner and it springs back. On comments the title row drags too.

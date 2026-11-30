@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
 import { Image } from "expo-image";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Animated, ActivityIndicator, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useConversations, useSendMessage } from "../../api/messages";
@@ -15,6 +15,7 @@ import { rd, rf } from "../../theme/redesign";
 import { useKeyboardState } from "../auth-sheet";
 import { showDialog } from "../dialog";
 import { Tappable } from "../Tappable";
+import { useDragToClose } from "../../lib/drag-to-close";
 
 /**
  * Board 3c, "Share a listing": one sheet for both ways a listing leaves the
@@ -42,6 +43,7 @@ type ShareItem = {
 
 export function ShareListingSheet({ item, onClose }: { item: ShareItem; onClose: () => void }) {
   const insets = useSafeAreaInsets();
+  const drag = useDragToClose(onClose);
   const { keyboardUp, imeHeight } = useKeyboardState();
   const { data, isPending } = useConversations();
   const send = useSendMessage();
@@ -133,8 +135,8 @@ export function ShareListingSheet({ item, onClose }: { item: ShareItem; onClose:
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[s.sheet, { paddingBottom: (keyboardUp ? imeHeight : insets.bottom) + 18 }]} accessibilityViewIsModal>
-        <View style={s.handle} />
+      <Animated.View style={[s.sheet, { paddingBottom: (keyboardUp ? imeHeight : insets.bottom) + 18 }, drag.style]} accessibilityViewIsModal>
+        <View style={s.grab} {...drag.panHandlers} accessibilityLabel="Drag down to close"><View style={s.handle} /></View>
 
         <View style={s.listing}>
           <View style={s.thumb}>
@@ -214,7 +216,7 @@ export function ShareListingSheet({ item, onClose }: { item: ShareItem; onClose:
             </Tappable>
           ))}
         </View>
-      </View>
+      </Animated.View>
     </Modal>
   );
 }
@@ -222,6 +224,7 @@ export function ShareListingSheet({ item, onClose }: { item: ShareItem; onClose:
 const s = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: rd.sheetScrim },
   sheet: { backgroundColor: rd.white, borderTopLeftRadius: 18, borderTopRightRadius: 18, paddingTop: 8, paddingHorizontal: 16, gap: 12 },
+  grab: { alignSelf: "stretch", alignItems: "center", paddingVertical: 10, marginVertical: -10 },
   handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: rd.chipLine },
   listing: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderColor: rd.line, borderRadius: 12, padding: 8 },
   thumb: { width: 48, height: 48, borderRadius: 8, overflow: "hidden", backgroundColor: rd.lineSoft },
