@@ -1,0 +1,200 @@
+import { Image } from "expo-image";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Keyboard, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { useHubItems, useHubs } from "../src/api/hubs";
+import type { SafeZoneHub } from "../src/api/types";
+import { openDirections } from "../src/components/map/directions";
+import { HubMap } from "../src/components/map/HubMap";
+import { MapErrorBoundary } from "../src/components/map/MapErrorBoundary";
+import type { MapHub } from "../src/components/map/map-html";
+import { PostBack, PostSearch, PostX } from "../src/components/post/rd-post";
+import { Tappable } from "../src/components/Tappable";
+import { bracketLabel, bracketOf } from "../src/lib/brackets";
+import { goBack } from "../src/lib/go-back";
+import { distanceKm, formatDistanceKm } from "../src/lib/hub-distance";
+import { ensureLocation } from "../src/lib/location-ask";
+import { sizedImage } from "../src/media/image-url";
+import { rd, rf } from "../src/theme/redesign";
+
+type Point = { latitude: number; longitude: number };
+
+const FILTERS: { key: string; label: string; types: string[] | null }[] = [
+  { key: "all", label: "All hubs", types: null },
+  { key: "mall", label: "Malls", types: ["mall"] },
+  { key: "gov", label: "Gov't", types: ["barangay_hall", "city_hall", "government"] },
+  { key: "police", label: "Police", types: ["police_station"] },
+];
+
+/**
+ * Board 13, the Safe Hub map: the whole screen is the map. Back and a hub
+ * search on top, type filters under them, and a sheet for the chosen hub with
+ * directions and the listings that meet there. Opened from Market's map
+ * button, the Menu's Safe Hubs tile and a listing's or hub page's map.
+ */
+export default function HubMapScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { hub: focusId } = useLocalSearchParams<{ hub?: string }>();
+  const hubsQuery = useHubs();
+  const [here, setHere] = useState<Point | null>(null);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [selectedId, setSelectedId] = useState<string | null>(focusId ?? null);
+
+  useEffect(() => {
+    let alive = true;
+    void ensureLocation("Baylo shows the Safe Hubs nearest to you. Your location stays on your phone.").then((p) => {
+      if (alive && p) setHere(p);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const hubs = useMemo(() => {
+    const all = hubsQuery.data?.hubs ?? [];
+    return here ? [...all].sort((a, b) => distanceKm(here.latitude, here.longitude, a) - distanceKm(here.latitude, here.longitude, b)) : all;
+  }, [hubsQuery.data?.hubs, here]);
+  const types = FILTERS.find((f) => f.key === filter)?.types ?? null;
+  const needle = q.trim().toLowerCase();
+  const visible = hubs.filter((h) => (!types || types.includes(h.type)) && (!needle || `${h.name} ${h.city}`.toLowerCase().includes(needle)));
+  const mapHubs: MapHub[] = visible.map((h) => ({ id: h.id, name: h.name, type: h.type, latitude: h.latitude, longitude: h.longitude, isActive: h.isActive }));
+
+  // With a position and nothing chosen, the nearest hub is shown in the sheet.
+  useEffect(() => {
+    if (!selectedId && here && visible[0]) setSelectedId(visible[0].id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [here, hubsQuery.data?.hubs]);
+
+  const selected = visible.find((h) => h.id === selectedId) ?? null;
+  const city = hubs[0]?.city?.replace(/\s+city$/i, "");
+
+  return (
+    <View style={s.screen}>
+      {hubsQuery.isPending ? (
+        <ActivityIndicator color={rd.green} style={{ marginTop: insets.top + 140 }} />
+      ) : (
+        <MapErrorBoundary hubs={visible} onOpenHub={(id) => router.push({ pathname: "/hub", params: { id } })}>
+          <HubMap
+            hubs={mapHubs}
+            userLocation={here}
+            interactive
+            focusHubId={focusId}
+            selectedHubId={selectedId}
+            onSelectHub={setSelectedId}
+            attributionAt="top"
+            emptyMessage={needle ? `No Safe Hubs match "${q.trim()}".` : "No Safe Hubs of this kind yet."}
+            style={StyleSheet.absoluteFill}
+          />
+        </MapErrorBoundary>
+      )}
+
+      <View style={[s.top, { top: insets.top + 12 }]} pointerEvents="box-none">
+        <Tappable onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Back" style={s.round}><PostBack /></Tappable>
+        <View style={s.search}>
+          <PostSearch />
+          <TextInput
+            value={q}
+            onChangeText={(v) => { setQ(v); setSelectedId(null); }}
+            onSubmitEditing={() => Keyboard.dismiss()}
+            placeholder={city ? `Search hubs in ${city}` : "Search hubs"}
+            placeholderTextColor={rd.muted}
+            style={s.searchInput}
+            returnKeyType="search"
+            autoCorrect={false}
+            accessibilityLabel="Search hubs"
+          />
+          {q ? <Tappable onPress={() => setQ("")} accessibilityRole="button" accessibilityLabel="Clear" hitSlop={10}><PostX /></Tappable> : null}
+        </View>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[s.chipsWrap, { top: insets.top + 66 }]} contentContainerStyle={s.chips}>
+        {FILTERS.map((f) => {
+          const on = f.key === filter;
+          return (
+            <Tappable key={f.key} onPress={() => { setFilter(f.key); setSelectedId(null); }} accessibilityRole="button" accessibilityState={{ selected: on }} style={[s.chip, on && s.chipOn]}>
+              <Text style={[s.chipText, on && s.chipTextOn]}>{f.label}</Text>
+            </Tappable>
+          );
+        })}
+      </ScrollView>
+
+      {selected ? (
+        <HubCard hub={selected} here={here} bottom={insets.bottom} onOpen={() => router.push({ pathname: "/hub", params: { id: selected.id } })} onItem={(id) => router.push({ pathname: "/item", params: { id } })} />
+      ) : hubsQuery.isSuccess ? (
+        <View style={[s.sheet, { paddingBottom: Math.max(18, insets.bottom + 8) }]}>
+          <View style={s.grab} />
+          <Text style={s.hint}>{`${visible.length} Safe ${visible.length === 1 ? "Hub" : "Hubs"}. Tap a pin to see what meets there.`}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function HubCard({ hub, here, bottom, onOpen, onItem }: { hub: SafeZoneHub; here: Point | null; bottom: number; onOpen: () => void; onItem: (id: string) => void }) {
+  const { items, hasNextPage, isPending, isError } = useHubItems(hub.id);
+  const km = here ? formatDistanceKm(distanceKm(here.latitude, here.longitude, hub)) : null;
+  const n = `${items.length}${hasNextPage ? "+" : ""}`;
+  const count = isPending ? "Looking for listings…" : isError ? "Listings unavailable right now" : items.length === 0 ? "No listings meet here yet" : `${n} ${items.length === 1 && !hasNextPage ? "listing meets" : "listings meet"} here`;
+
+  return (
+    <View style={[s.sheet, { paddingBottom: Math.max(18, bottom + 8) }]}>
+      <View style={s.grab} />
+      <View style={s.cardHead}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[s.name, !hub.isActive && { textDecorationLine: "line-through" }]} numberOfLines={1}>{hub.name}</Text>
+          <Text style={s.meta} numberOfLines={2}>{[hub.typeLabel, hub.landmark, km].filter(Boolean).join(" · ")}</Text>
+        </View>
+        <Tappable onPress={() => void openDirections({ latitude: hub.latitude, longitude: hub.longitude, name: hub.name })} accessibilityRole="button" style={s.directions}>
+          <Text style={s.directionsText}>Directions</Text>
+        </Tappable>
+      </View>
+      {!hub.isActive ? <Text style={[s.meta, { color: rd.red }]}>No longer a Safe Hub. Agree somewhere else to meet.</Text> : null}
+      <Tappable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${count}. Open the hub`}>
+        <Text style={s.count}>{count}</Text>
+      </Tappable>
+      {items.length > 0 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          {items.slice(0, 8).map((it) => (
+            <Tappable key={it.id} onPress={() => onItem(it.id)} accessibilityRole="button" accessibilityLabel={it.title} style={s.thumb}>
+              {it.images[0] ? <Image source={{ uri: sizedImage(it.images[0], "thumb") }} contentFit="cover" style={s.thumbImg} /> : <View style={[s.thumbImg, { backgroundColor: rd.control }]} />}
+              {it.valueLeaves !== null ? <Text style={s.thumbBracket}>{bracketLabel(bracketOf(it.valueLeaves))}</Text> : null}
+              <Text style={s.thumbTitle} numberOfLines={1}>{it.title}</Text>
+            </Tappable>
+          ))}
+        </ScrollView>
+      ) : null}
+    </View>
+  );
+}
+
+const shadow = { shadowColor: rd.ink, shadowOpacity: 0.15, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 };
+
+const s = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: "#e8ede4" },
+  top: { position: "absolute", left: 12, right: 12, flexDirection: "row", gap: 8 },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: rd.white, alignItems: "center", justifyContent: "center", ...shadow },
+  search: { flex: 1, height: 44, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: rd.white, borderRadius: 999, paddingHorizontal: 14, ...shadow },
+  searchInput: { flex: 1, fontFamily: rf.regular, fontSize: 15, color: rd.ink, paddingVertical: 0 },
+  chipsWrap: { position: "absolute", left: 0, right: 0, flexGrow: 0 },
+  chips: { gap: 8, paddingHorizontal: 12, paddingBottom: 6 },
+  chip: { backgroundColor: rd.white, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12, ...shadow },
+  chipOn: { backgroundColor: rd.green },
+  chipText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink },
+  chipTextOn: { fontFamily: rf.bold, color: rd.white },
+  sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: rd.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 8, paddingHorizontal: 16, gap: 10, shadowColor: rd.ink, shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
+  grab: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: "#d5dbd0" },
+  hint: { fontFamily: rf.regular, fontSize: 13.5, color: rd.muted, textAlign: "center", paddingBottom: 4 },
+  cardHead: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  name: { fontFamily: rf.bold, fontSize: 18, color: rd.ink },
+  meta: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
+  directions: { backgroundColor: rd.lineSoft, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12 },
+  directionsText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
+  count: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  thumb: { width: 110, gap: 4 },
+  thumbImg: { width: 110, height: 84, borderRadius: 10 },
+  thumbBracket: { fontFamily: rf.bold, fontSize: 12, color: rd.green },
+  thumbTitle: { fontFamily: rf.semi, fontSize: 13, color: rd.ink },
+});

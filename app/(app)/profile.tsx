@@ -120,7 +120,7 @@ export default function MenuScreen() {
       title: "Safe Hubs",
       sub: "Meetup places near you",
       glyph: <RdPin size={26} color="#1d5fa8" w={2} />,
-      onPress: () => router.navigate({ pathname: "/(app)/marketplace", params: { map: "1", applyAt: String(Date.now()) } }),
+      onPress: () => router.push("/hub-map"),
     },
     {
       key: "history",
