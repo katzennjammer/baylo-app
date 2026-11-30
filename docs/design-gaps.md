@@ -70,3 +70,40 @@ Updated each phase. Board numbers match the design canvas.
   the board replaces them with the shops row.
 - **Called-off reasons (4g):** "Paul didn't show up". The app only knows
   declined or cancelled, not why.
+
+## Phase 5: Profiles and settings
+
+- **Cover photos for people (8, A1):** no field. Profiles get the green cover
+  with Chiggy, and Edit profile has no "Change cover".
+- **Online dot on avatars (7, 8):** no presence data.
+- **Shop opening hours (7b cover note, A2 hours editor):** no field.
+- **DTI number (A2):** not returned. The row reads "Checked against your DTI
+  registration".
+- **Shop name and kind of business (A2):** shown read-only; there's no API to
+  change them.
+- **Points per shop (6):** shown only when the server sends the shop's leaves.
+- **Star split bars (7c):** counted from the reviews loaded so far, not all.
+- **Badge count for other people (7):** only the shown badges are known, so
+  the row reads "N on show" instead of "N earned".
+- **Post views (8c "38 views") and "within reach · no fee" (7d):** not shown.
+- **Comment likes (7d, 8c):** no comment-like API, so only Reply is shown.
+- **Dark mode toggle (9):** left out. The app follows the phone's setting.
+- **Push notifications row (9):** there's no in-app setting, so the row shows
+  the phone permission and opens phone settings.
+- **Location radius "10 km" (9):** no field.
+- **Barangay (A1):** stored inside the one location text, split at the last
+  comma.
+- **Other devices (A4):** no device name or city, so they read "Another
+  device".
+- **Profile complete points (A1):** shown only when a matching task exists.
+- **Search this profile (7, 8):** expands the listings instead of searching.
+- **··· on your own profile (8):** opens a small sheet (share, activity,
+  followers).
+- **Saved on the Menu (6):** there's no save feature, so it shows liked
+  listings.
+- **Distance on Your activity tiles (A7, "2 km"):** liked listings carry no
+  distance, so tiles read "Name · B2".
+- **New / Earlier on Followers (A8):** the list has no follow dates or trade
+  counts. Your followers split into "Follow back" and "Earlier" instead, and
+  rows show the trust tier. Remove follower moved into the Following button
+  and a long press.
