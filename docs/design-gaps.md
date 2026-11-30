@@ -107,3 +107,30 @@ Updated each phase. Board numbers match the design canvas.
   counts. Your followers split into "Follow back" and "Earlier" instead, and
   rows show the trust tier. Remove follower moved into the Following button
   and a long press.
+
+## Phase 6: Posting and the map
+
+- **Map pins (13, 17b):** the boards show green pills with listing counts, and
+  check pins for chosen hubs. The map keeps its own labelled pins; chosen hubs
+  get the green ring. Per-hub listing counts need a server field.
+- **Hub details (13, 17, 17b):** opening hours ("open until 9 PM"), "CCTV and
+  guards" and "38 trades here" have no fields.
+- **Distances (13, 17, H3):** shown only when the phone already has a recent
+  location. The post flow never asks for it.
+- **Post views and "within reach · no fee" (18 preview):** the preview strip
+  shows the bracket and the number of hubs instead.
+- **Condition (15):** the board shows four choices. The app keeps all five, so
+  Poor is still there.
+- **Perishable (15b):** no condition or description fields, as on the board.
+  Food goes up as Good.
+- **Removing a photo (14):** the board has no remove button. Tapping a photo
+  asks to remove it.
+- **Free-text "what you want" (old step 5):** gone, as on the board. The
+  description covers it.
+- **The value slider:** gone, as on the board. "Set my own value" takes a
+  typed number.
+- **Save draft button:** gone from the header. Closing the flow still offers
+  to keep the draft.
+- **"Your first listing earns 15 points" (18):** shown only when the task list
+  has a listing reward and you have never listed.
+- **Hub map search (13):** searches hub names on the phone, not addresses.
