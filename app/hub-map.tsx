@@ -212,7 +212,7 @@ function HubCard({ hub, here, bottom, onOpen, onItem }: { hub: SafeZoneHub; here
       <View style={s.cardHead}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={[s.name, !hub.isActive && { textDecorationLine: "line-through" }]} numberOfLines={1}>{hub.name}</Text>
-          <Text style={s.meta} numberOfLines={2}>{[hub.typeLabel, hub.landmark, km].filter(Boolean).join(" · ")}</Text>
+          <Text style={s.meta} numberOfLines={2}>{[hub.typeLabel, hub.landmark, km, hub.tradeCount ? `${hub.tradeCount} ${hub.tradeCount === 1 ? "trade" : "trades"} here` : null].filter(Boolean).join(" · ")}</Text>
         </View>
         <Tappable onPress={() => void openDirections({ latitude: hub.latitude, longitude: hub.longitude, name: hub.name })} accessibilityRole="button" style={s.directions}>
           <Text style={s.directionsText}>Directions</Text>

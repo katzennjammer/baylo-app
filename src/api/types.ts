@@ -121,6 +121,8 @@ export interface SafeZoneHub {
   /** The "where exactly" note — the field that actually gets two people to one spot. */
   /** Live listings offered at this hub; on GET /api/v1/hubs since 30 Nov 2026. */
   listingCount?: number;
+  /** Completed trades whose parties say they met here; since 1 Dec 2026. */
+  tradeCount?: number;
   landmark: string;
   /**
    * FALSE MEANS "still listed here, but this place is no longer a Safe Zone".
@@ -684,6 +686,8 @@ export interface LiveOffer {
     rating?: number;
     /** Reviews behind `rating`. Optional: a server older than 6 Nov 2026 omits it. */
     reviewCount?: number;
+    /** Completed trades. Optional: a server older than 1 Dec 2026 omits it. */
+    tradeCount?: number;
     trustTier?: TrustTier | null;
     /** Government ID approved. Optional, and absent reads as not verified. */
     idVerified?: boolean;

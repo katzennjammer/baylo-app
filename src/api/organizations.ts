@@ -54,6 +54,9 @@ export interface ActingOrg {
    * server older than 25 Sep 2026, and then nothing draws it.
    */
   leaves?: number;
+  /** The DTI number as typed. Owner-only; since 1 Dec 2026. */
+  dtiRegistrationNumber?: string | null;
+  businessCategory?: string;
 }
 
 /** The 403 codes POST /api/items uses to refuse posting as an unverified org. */
@@ -244,6 +247,10 @@ export interface UpdateOrganizationInput {
   logoUrl?: string | null;
   bannerUrl?: string | null;
   description?: string | null;
+  /** Only while the shop is not yet verified; the server 409s after. */
+  name?: string;
+  businessCategory?: string;
+  dtiRegistrationNumber?: string;
 }
 
 /**

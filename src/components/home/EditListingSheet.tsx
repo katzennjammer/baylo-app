@@ -21,7 +21,7 @@ import { sizedImage } from "../../media/image-url";
 import { bracketLabel, bracketOf } from "../../lib/brackets";
 import { ApiError } from "../../api/client";
 import { EDIT_LIMITS, useDeleteItem, useUpdateItem } from "../../api/item";
-import { useActiveTrades } from "../../api/trades";
+import { useActiveTrades, useListingOffers } from "../../api/trades";
 import { listingRemovalCheck } from "../../lib/listing-removal";
 import type { Item } from "../../api/types";
 import { relookingFor } from "../../post/wanted-keywords";
@@ -86,6 +86,9 @@ export function EditListingSheet({
   // same cached query as the Trades tab, fetched only while the sheet is open:
   // the sheet stays mounted, hidden, on the feed and the listing screen.
   const active = useActiveTrades(item !== null);
+  // Board 1f's "2 offers": the pending offers received on this listing.
+  const offers = useListingOffers(item?.id);
+  const offerCount = offers.data?.length ?? 0;
 
   // Reseeded on each open, keyed on the item's id rather than on the object —
   // a background refetch of /home hands this component a NEW item object with
@@ -245,7 +248,7 @@ export function EditListingSheet({
             )}
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={s.youName} numberOfLines={1}>{item.owner.name}</Text>
-              <Text style={s.youMeta} numberOfLines={1}>{[item.status === "AVAILABLE" ? "Live" : item.status === "PENDING_REVIEW" ? "Waiting for a check" : "Not live", `posted ${posted}`].join(" · ")}</Text>
+              <Text style={s.youMeta} numberOfLines={1}>{[item.status === "AVAILABLE" ? "Live" : item.status === "PENDING_REVIEW" ? "Waiting for a check" : "Not live", `posted ${posted}`, offerCount > 0 ? `${offerCount} ${offerCount === 1 ? "offer" : "offers"}` : null].filter(Boolean).join(" · ")}</Text>
             </View>
           </View>
 

@@ -55,6 +55,9 @@ import { usePullToRefresh } from "../../src/lib/pull-to-refresh";
 import { useRefetchOnFocus } from "../../src/lib/refetch-on-focus";
 import { border, color, radius, space } from "../../src/theme/tokens";
 import type { Item } from "../../src/api/types";
+import { useNearbyShops } from "../../src/api/spotlight";
+import { useHere } from "../../src/lib/listing-distance";
+import { formatDistanceKm } from "../../src/lib/hub-distance";
 import { KNOWN_BUSINESS_CATEGORIES, businessCategoryLabel } from "../../src/lib/business-category";
 
 
@@ -497,15 +500,25 @@ export default function MarketplaceScreen() {
     return m;
   }, [recommended.data]);
 
-  // Board 2h: the verified shops among the loaded listings, first seen first.
+  // Board 2h: verified shops near you, from the server (1 Dec 2026) when the
+  // phone's position is known: the "Near me" point, else the last known fix
+  // (never a prompt). Without one, the verified shops among the loaded
+  // listings, first seen first.
+  const lastHere = useHere();
+  const shopPoint = filters.near ? { latitude: filters.near.lat, longitude: filters.near.lng } : lastHere;
+  const nearbyShops = useNearbyShops(shopPoint, 10, !!filters.orgsOnly);
   const shopsHere = useMemo(() => {
-    const seen = new Map<string, { org: NonNullable<Item["owner"]["org"]>; ownerId: string; i: number }>();
+    const near = nearbyShops.data ?? [];
+    if (near.length > 0) {
+      return near.map((o, i) => ({ org: { id: o.id, name: o.name, logoUrl: o.logoUrl }, ownerId: o.orgUserId, i, km: o.distanceKm as number | null }));
+    }
+    const seen = new Map<string, { org: { id: string; name: string; logoUrl: string | null }; ownerId: string; i: number; km: number | null }>();
     for (const it of items) {
       const o = it.owner.org;
-      if (o && o.verified && !seen.has(o.id)) seen.set(o.id, { org: o, ownerId: it.owner.id, i: seen.size });
+      if (o && o.verified && !seen.has(o.id)) seen.set(o.id, { org: o, ownerId: it.owner.id, i: seen.size, km: null });
     }
     return [...seen.values()];
-  }, [items]);
+  }, [items, nearbyShops.data]);
 
   const selectedCategories = filters.categories ?? [];
   const chips: MarketChip[] = [
@@ -587,7 +600,7 @@ export default function MarketplaceScreen() {
                 key={o.org.id}
                 onPress={() => router.push({ pathname: "/user", params: { id: o.ownerId } })}
                 accessibilityRole="button"
-                accessibilityLabel={`Open ${o.org.name}`}
+                accessibilityLabel={o.km != null ? `Open ${o.org.name}, ${formatDistanceKm(o.km)} away` : `Open ${o.org.name}`}
                 style={s.shop}
               >
                 <View style={[s.shopLogo, { backgroundColor: SHOP_TINTS[o.i % SHOP_TINTS.length] }]}>
@@ -601,6 +614,7 @@ export default function MarketplaceScreen() {
                   </View>
                 </View>
                 <Text style={s.shopName} numberOfLines={2}>{o.org.name}</Text>
+                {o.km != null ? <Text style={s.shopKm}>{formatDistanceKm(o.km)}</Text> : null}
               </Tappable>
             ))}
           </ScrollView>
@@ -895,4 +909,5 @@ const s = StyleSheet.create({
   shopInitials: { fontFamily: rf.display, fontSize: 19, color: rd.ink },
   shopCheck: { position: "absolute", right: -2, bottom: -2, backgroundColor: rd.white, borderRadius: 999, padding: 1 },
   shopName: { fontFamily: rf.semi, fontSize: 12, lineHeight: 14.5, color: rd.ink, textAlign: "center" },
+  shopKm: { fontFamily: rf.regular, fontSize: 11, color: rd.muted, textAlign: "center" },
 });

@@ -330,9 +330,16 @@ export default function MessagesScreen() {
                 ) : null}
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <PremiumName premium={item.partnerPremium} rowStyle={{ flexShrink: 1 }} style={styles.name}>
-                  {tag?.item ? `${item.partnerName} · ${short(tag.item)}` : item.partnerName}
-                </PremiumName>
+                <View style={styles.nameRow}>
+                  <PremiumName premium={item.partnerPremium} rowStyle={{ flexShrink: 1 }} style={[styles.name, { flexShrink: 1 }]}>
+                    {tag?.item ? `${item.partnerName} · ${short(tag.item)}` : item.partnerName}
+                  </PremiumName>
+                  {item.partnerIsShop ? (
+                    <View style={styles.shopTag} accessibilityLabel={item.partnerShopVerified ? "Verified shop" : "Shop"}>
+                      <Text style={styles.shopTagText}>SHOP</Text>
+                    </View>
+                  ) : null}
+                </View>
                 <Text style={[styles.preview, unread && styles.previewUnread]} numberOfLines={1}>
                   {label}
                 </Text>
@@ -350,6 +357,9 @@ export default function MessagesScreen() {
 }
 
 const styles = StyleSheet.create({
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 },
+  shopTag: { backgroundColor: rd.check, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 },
+  shopTagText: { color: "#ffffff", fontSize: 10, fontFamily: rf.bold, letterSpacing: 0.4 },
   head: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 8, backgroundColor: rd.white },
   headBack: { width: 40, height: 40, marginLeft: -8, alignItems: "center", justifyContent: "center" },
   h1: { flex: 1, fontFamily: rf.display, fontSize: 26, color: rd.ink },

@@ -44,3 +44,34 @@ export function useShopSpotlight() {
     select: (r) => r.data.shops,
   });
 }
+
+/** A shop from GET /api/v1/organizations/nearby: the spotlight's fields and how far. */
+export interface NearbyShop extends Omit<SpotlightShop, "newestListing"> {
+  /** To its nearest live listing's pickup point or Safe Hub. */
+  distanceKm: number;
+  newestListing: { id: string; title: string; imageUrl: string | null } | null;
+}
+
+/**
+ * Market's "Verified shops near you" (1 Dec 2026): verified shops with a live
+ * listing within `km` of the point, nearest first. Off until there is a point;
+ * an older server's 404 reads as an empty list, so the caller falls back.
+ */
+export function useNearbyShops(at: { latitude: number; longitude: number } | null, km = 10, enabled = true) {
+  // Rounded so a phone drifting a few metres does not refetch.
+  const lat = at ? Math.round(at.latitude * 1000) / 1000 : null;
+  const lng = at ? Math.round(at.longitude * 1000) / 1000 : null;
+  return useQuery({
+    queryKey: ["shops-nearby", lat, lng, km],
+    placeholderData: (previous) => previous,
+    queryFn: async () => {
+      try {
+        return (await apiV1<{ shops: NearbyShop[] }>(`/api/v1/organizations/nearby?lat=${lat}&lng=${lng}&km=${km}`)).data.shops;
+      } catch {
+        return [] as NearbyShop[];
+      }
+    },
+    enabled: enabled && lat !== null && lng !== null,
+    staleTime: 5 * 60_000,
+  });
+}

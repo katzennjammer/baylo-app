@@ -134,7 +134,8 @@ export function CompareOffer({
   const whoLine = [
     who.idVerified ? "ID verified" : null,
     reviews > 0 && (who.rating ?? 0) > 0 ? (who.rating ?? 0).toFixed(1) : null,
-    reviews > 0 ? `${reviews} ${reviews === 1 ? "review" : "reviews"}` : "New trader",
+    who.tradeCount ? `${who.tradeCount} ${who.tradeCount === 1 ? "trade" : "trades"}` : null,
+    reviews > 0 ? `${reviews} ${reviews === 1 ? "review" : "reviews"}` : who.tradeCount ? null : "New trader",
   ]
     .filter(Boolean)
     .join(" · ");

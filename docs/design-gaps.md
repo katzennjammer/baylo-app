@@ -29,8 +29,8 @@ Updated each phase. Board numbers match the design canvas.
 
 - **"Active now" (11, C1, C2):** no online or last-seen data. The headers say
   "View profile" or show the person's rating instead.
-- **Trade counts on offer cards (4b, 4c):** the board shows "12 trades". Offers
-  only carry rating and review count, so reviews are shown.
+- **Trade counts on offer cards (4b, 4c):** done 1 Dec 2026. Offers carry
+  `tradeCount`, and Safe Hub cards say "N trades here".
 - **Safe hub reward number (11e):** the chip has no points number, because
   the meetup screen doesn't know the exact reward.
 - **Arrival time (11d):** "Jamaica is at Gaisano · 9:58 AM". The server saves
@@ -48,8 +48,8 @@ Updated each phase. Board numbers match the design canvas.
 ## Phase 4: Chats and finishing a trade
 
 - **Online dots (5, C1, C2):** no presence data, so no green dots.
-- **SHOP tag in the chat list (5):** conversations don't say whether the
-  other side is a shop.
+- **SHOP tag in the chat list (5):** done 1 Dec 2026. A blue SHOP tag sits
+  beside a shop's name.
 - **New message button (5):** there's no "start a chat with anyone" screen. It
   opens the People tab.
 - **Review tags (C3):** "On time", "Friendly" and the others have no field of
@@ -64,8 +64,10 @@ Updated each phase. Board numbers match the design canvas.
   with a "Find similar" link.
 - **Sent red dot (4):** shows when any sent offer is no longer pending. There's
   no "seen" state, so it stays until the offer drops off the list.
-- **Verified shops row (2h):** built from the shops in the listings already
-  loaded. A real "shops near you" list needs a server endpoint.
+- **Verified shops row (2h):** done 1 Dec 2026. Comes from the server's
+  nearby list (within 10 km of the Near me point or the phone's last known
+  position, with the distance under each name). With no position, it falls
+  back to the shops in the listings already loaded.
 - **Shop-type chips (2h):** the old chips under Shops only were removed, since
   the board replaces them with the shops row.
 - **Called-off reasons (4g):** "Paul didn't show up". The app only knows
@@ -77,10 +79,10 @@ Updated each phase. Board numbers match the design canvas.
   with Chiggy, and Edit profile has no "Change cover".
 - **Online dot on avatars (7, 8):** no presence data.
 - **Shop opening hours (7b cover note, A2 hours editor):** no field.
-- **DTI number (A2):** not returned. The row reads "Checked against your DTI
-  registration".
-- **Shop name and kind of business (A2):** shown read-only; there's no API to
-  change them.
+- **DTI number (A2):** done 1 Dec 2026. The owner sees it under the DTI row.
+- **Shop name, kind of business and DTI number (A2):** editable until the
+  shop is verified; after that they lock, since they're what the review
+  checked. Changing them later needs support.
 - **Points per shop (6):** shown only when the server sends the shop's leaves.
 - **Star split bars (7c):** counted from the reviews loaded so far, not all.
 - **Badge count for other people (7):** only the shown badges are known, so
@@ -165,8 +167,9 @@ Updated each phase. Board numbers match the design canvas.
 - **Home greeting card (1b, option B):** shops are greeted by the first word
   of their name ("Morning, Bahay").
 - **Story replies and reactions (H1):** the server has no story-reply
-  endpoint, so a reaction or a reply goes to the author as a plain chat
-  message.
+  endpoint, so a reaction or a reply goes to the author as a chat message.
+  Since 1 Dec 2026 its push says "replied to your story" or "reacted to your
+  story: ❤️" instead of "sent you a message".
 - **Share to story (H2):** only the caption tool works. The board's Sticker,
   Hub and Ends tools aren't built; the listing sticker is always shown.
 - **Daily quests (1g):** the trail's zigzag is laid out by the app from the
@@ -174,8 +177,8 @@ Updated each phase. Board numbers match the design canvas.
 - **Menus:** every bottom-sheet menu now uses the new style, not only the
   post ··· menu. The listing menu (1e) has no Cancel button, as on the
   board; tapping outside or Back closes it.
-- **Edit listing (1f):** the board's "2 offers" count isn't shown; the
-  listing data sent to the app doesn't carry it.
+- **Edit listing (1f):** done 1 Dec 2026. The line under your name says
+  "2 offers" when offers are waiting on the listing.
 - **Share a listing (3c):** Messenger opens Messenger's own share link, and
   falls back to the phone's share sheet if Messenger isn't installed.
   Facebook opens Facebook's web share page. A note typed in the sheet goes

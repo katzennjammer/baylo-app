@@ -34,6 +34,10 @@ export interface ConversationListItem {
   partnerAvatar: string | null;
   /** Premium or VIP now: the gold tag beside the name. Absent on an older server. */
   partnerPremium?: boolean;
+  /** The other side is a shop's account: the SHOP tag. Since 1 Dec 2026. */
+  partnerIsShop?: boolean;
+  /** That shop's business papers were checked. */
+  partnerShopVerified?: boolean;
   lastMessageId: string;
   content: string;
   lastMessageAt: string;

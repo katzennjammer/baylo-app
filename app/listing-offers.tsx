@@ -227,10 +227,12 @@ function OfferRow({ offer, tint, onPress }: { offer: LiveOffer; tint: number; on
   const bracket = offer.offeredBracket ?? (v != null ? bracketOf(v) : null);
   const who = offer.counterparty;
   const reviews = who.reviewCount ?? 0;
+  const trades = who.tradeCount ?? 0;
+  const tradeText = trades > 0 ? `${trades} ${trades === 1 ? "trade" : "trades"}` : null;
   const trust =
     reviews > 0 && (who.rating ?? 0) > 0
-      ? `${(who.rating ?? 0).toFixed(1)} · ${reviews} ${reviews === 1 ? "review" : "reviews"}`
-      : "New trader";
+      ? [`${(who.rating ?? 0).toFixed(1)}`, tradeText ?? `${reviews} ${reviews === 1 ? "review" : "reviews"}`].join(" · ")
+      : tradeText ?? "New trader";
   const fee = feeLine(offer, bracket);
   return (
     <Tappable

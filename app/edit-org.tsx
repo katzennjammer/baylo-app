@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 
 import { ApiError } from "../src/api/client";
-import { orgLogoUrl, useUpdateOrganization } from "../src/api/organizations";
+import { orgLogoUrl, useOrganizations, useUpdateOrganization } from "../src/api/organizations";
 import { usePublicProfile } from "../src/api/profile";
 import { uploadPhoto } from "../src/api/post";
 import { showDialog } from "../src/components/dialog";
@@ -27,8 +27,10 @@ import { businessCategoryLabel } from "../src/lib/business-category";
  * meant to be seen by everyone, which is exactly what that route is for — and
  * exactly why the business document never goes near it.
  *
- * The business name, category and DTI number are NOT editable here. They are
- * what the document review checked; see the note on the PATCH route.
+ * The business name, category and DTI number are editable only until the
+ * shop is verified (1 Dec 2026), so a typo in the application can be fixed.
+ * After that they are what the document review checked and they lock; see
+ * the note on the PATCH route.
  */
 
 const MAX_DESCRIPTION = 500;
@@ -46,8 +48,19 @@ export default function EditOrgScreen() {
   const [description, setDescription] = useState("");
   const [uploading, setUploading] = useState<"logo" | "banner" | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [name, setName] = useState("");
+  const [category, setCategory] = useState("");
+  const [dti, setDti] = useState("");
+  const [ownLoaded, setOwnLoaded] = useState(false);
 
   const org = data?.user.org ?? null;
+  // The owner's own list carries the DTI number and the review status.
+  const mine = useOrganizations();
+  const own = mine.data?.data.organizations.find((o) => o.id === id) ?? null;
+  const categories = mine.data?.data.businessCategories ?? [];
+  // Editable until the badge lands. An older server sends no DTI field, and
+  // then nothing here is editable.
+  const reviewEditable = !!own && own.dtiRegistrationNumber !== undefined && own.verificationStatus !== "VERIFIED";
 
   useEffect(() => {
     if (!org || loaded) return;
@@ -56,6 +69,14 @@ export default function EditOrgScreen() {
     setDescription(org.description ?? "");
     setLoaded(true);
   }, [org, loaded]);
+
+  useEffect(() => {
+    if (!own || ownLoaded) return;
+    setName(own.name);
+    setCategory(own.businessCategory ?? "");
+    setDti(own.dtiRegistrationNumber ?? "");
+    setOwnLoaded(true);
+  }, [own, ownLoaded]);
 
   async function choose(kind: "logo" | "banner") {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -95,7 +116,14 @@ export default function EditOrgScreen() {
   async function save() {
     if (!id || update.isPending || uploading) return;
     try {
-      await update.mutateAsync({ logoUrl: logo, bannerUrl: banner, description: description.trim() || null });
+      const reviewed = reviewEditable && own
+        ? {
+            ...(name.trim() && name.trim() !== own.name ? { name: name.trim() } : {}),
+            ...(category && category !== own.businessCategory ? { businessCategory: category } : {}),
+            ...(dti.trim() && dti.trim() !== (own.dtiRegistrationNumber ?? "") ? { dtiRegistrationNumber: dti.trim() } : {}),
+          }
+        : {};
+      await update.mutateAsync({ logoUrl: logo, bannerUrl: banner, description: description.trim() || null, ...reviewed });
       router.back();
     } catch (err) {
       showDialog(
@@ -176,7 +204,17 @@ export default function EditOrgScreen() {
           <View style={[s.field, s.fieldLine]}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={s.label}>Shop name</Text>
-              <Text style={s.value}>{org?.name}</Text>
+              {reviewEditable ? (
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  maxLength={mine.data?.data.limits.maxNameLength ?? 120}
+                  style={s.input}
+                  accessibilityLabel="Shop name"
+                />
+              ) : (
+                <Text style={s.value}>{org?.name}</Text>
+              )}
             </View>
           </View>
           <Tappable onPress={() => aboutRef.current?.focus()} accessibilityRole="none" style={[s.field, s.fieldLine]}>
@@ -199,11 +237,31 @@ export default function EditOrgScreen() {
           <View style={s.field}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={s.label}>Kind of business</Text>
-              <Text style={s.value}>{org ? businessCategoryLabel(org.businessCategory) : ""}</Text>
+              {reviewEditable && categories.length > 0 ? (
+                <View style={s.kinds}>
+                  {categories.map((c) => (
+                    <Tappable
+                      key={c.value}
+                      onPress={() => setCategory(c.value)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: category === c.value }}
+                      style={[s.kind, category === c.value && s.kindOn]}
+                    >
+                      <Text style={[s.kindText, category === c.value && s.kindTextOn]}>{c.label}</Text>
+                    </Tappable>
+                  ))}
+                </View>
+              ) : (
+                <Text style={s.value}>{org ? businessCategoryLabel(org.businessCategory) : ""}</Text>
+              )}
             </View>
           </View>
         </View>
-        <Text style={s.hint}>The name and kind of business come from your DTI papers. Ask support to change them.</Text>
+        <Text style={s.hint}>
+          {reviewEditable
+            ? "You can fix the name, kind of business and DTI number until your shop is verified. Make them match your DTI papers."
+            : "The name and kind of business come from your DTI papers. Ask support to change them."}
+        </Text>
       </View>
 
       <View style={s.card}>
@@ -214,6 +272,29 @@ export default function EditOrgScreen() {
             <Text style={s.dtiSub}>{org?.verified ? "Checked against your DTI registration" : "Waiting for our team to check your papers"}</Text>
           </View>
         </View>
+        {own && own.dtiRegistrationNumber !== undefined ? (
+          <View style={[s.field, s.dtiLine]}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={s.label}>DTI registration number</Text>
+              {reviewEditable ? (
+                <TextInput
+                  value={dti}
+                  onChangeText={setDti}
+                  maxLength={mine.data?.data.limits.maxDtiLength ?? 64}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  placeholder="As it appears on your papers"
+                  placeholderTextColor={rd.muted}
+                  style={s.input}
+                  accessibilityLabel="DTI registration number"
+                />
+              ) : (
+                <Text style={s.value}>{own.dtiRegistrationNumber || "Not given"}</Text>
+              )}
+            </View>
+            {reviewEditable ? <RdPencil size={16} color="#8a8f85" /> : null}
+          </View>
+        ) : null}
       </View>
     </ScrollView>
   </View>;
@@ -255,4 +336,10 @@ const s = StyleSheet.create({
   dtiIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: "#fdf3cf", alignItems: "center", justifyContent: "center" },
   dtiTitle: { fontFamily: rf.semi, fontSize: 15, color: rd.ink },
   dtiSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  dtiLine: { borderTopWidth: 1, borderTopColor: rd.lineSoft },
+  kinds: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
+  kind: { borderRadius: 999, borderWidth: 1, borderColor: rd.chipLine, paddingVertical: 5, paddingHorizontal: 10 },
+  kindOn: { backgroundColor: rd.ink, borderColor: rd.ink },
+  kindText: { fontFamily: rf.medium, fontSize: 12.5, color: rd.ink },
+  kindTextOn: { color: rd.white },
 });
