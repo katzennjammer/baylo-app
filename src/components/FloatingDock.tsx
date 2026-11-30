@@ -1,6 +1,6 @@
 import { usePathname, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Circle, Path } from "react-native-svg";
 
@@ -22,9 +22,9 @@ import { RdFace } from "./profile/RdProfile";
  * and the + turns into ×. Food is posted from Post an item, as before (john
  * took the separate Post food choice out after trying it, 30 Nov 2026).
  *
- * While the list under it scrolls down the dock slides away; a small dark
- * circle stays at the bottom left, and tapping it (or scrolling up) brings the
- * dock back. See src/lib/dock.ts for the scroll side.
+ * While the list under it scrolls down the dock slides away to the left; a
+ * small dark circle stays at the bottom left, and tapping it (or scrolling up)
+ * springs the dock back out sideways from that circle. See src/lib/dock.ts for the scroll side.
  *
  * Drawn ONCE, by (app)/_layout, as a sibling after the navigator, so it floats
  * over every tab screen. It shows only on the four tab routes plus People and
@@ -48,10 +48,13 @@ const POST_ACTIONS = [
   { key: "story", label: "Share to your story", href: "/share-story", bg: "#f1e8f8", ink: "#7a3fb0", Glyph: StoryGlyph },
 ] as const;
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 export function FloatingDock() {
   const pathname = usePathname();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const needsToday = useNeedsTodayCount();
   const { viewer, acting } = useHome();
   const hidden = useDockHidden();
@@ -79,7 +82,12 @@ export function FloatingDock() {
   if (!visible) return null;
 
   const bottom = DOCK_GAP + insets.bottom;
-  const slide = dockShown.interpolate({ inputRange: [0, 1], outputRange: [DOCK_HEIGHT + bottom + 24, 0] });
+  // Sideways: the dock leaves to the left and comes back out of the dock circle
+  // with a spring, fading and growing a little as it goes.
+  const slideX = dockShown.interpolate({ inputRange: [0, 1], outputRange: [-width, 0] });
+  const fade = dockShown.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 0.6, 1], extrapolate: "clamp" });
+  const grow = dockShown.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1], extrapolate: "clamp" });
+  const orbIn = dockShown.interpolate({ inputRange: [0, 0.4], outputRange: [1, 0], extrapolate: "clamp" });
 
   const go = (tab: (typeof TABS)[number]) => {
     if (tab.key === current) {
@@ -128,11 +136,11 @@ export function FloatingDock() {
 
       {/* The dock circle: what is left of the dock while it is away. */}
       {hidden && !menu ? (
-        <Pressable
+        <AnimatedPressable
           onPress={showDock}
           accessibilityRole="button"
           accessibilityLabel={needsToday > 0 ? `Show the menu bar, ${needsToday} trades need you` : "Show the menu bar"}
-          style={[s.orb, { bottom }]}
+          style={[s.orb, { bottom, opacity: orbIn, transform: [{ scale: orbIn.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]}
         >
           <Glyph size={22} color={rd.yellow} stroke={2.6}>
             <Circle cx="7" cy="7" r="1.6" />
@@ -141,11 +149,11 @@ export function FloatingDock() {
             <Circle cx="17" cy="17" r="1.6" />
           </Glyph>
           {needsToday > 0 ? <View style={s.orbDot} /> : null}
-        </Pressable>
+        </AnimatedPressable>
       ) : null}
 
       <Animated.View
-        style={[s.row, { bottom, transform: [{ translateY: menu ? 0 : slide }] }]}
+        style={[s.row, { bottom }, !menu && { opacity: fade, transform: [{ translateX: slideX }, { scale: grow }] }]}
         pointerEvents={hidden && !menu ? "none" : "box-none"}
       >
         <View ref={tourTarget("dock")} collapsable={false} style={[s.pill, menu && { opacity: 0.5 }]} accessibilityRole="tablist">

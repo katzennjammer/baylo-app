@@ -59,6 +59,7 @@ import { usePullToRefresh } from "../../src/lib/pull-to-refresh";
 import { useRefetchOnFocus } from "../../src/lib/refetch-on-focus";
 import { border, color, radius, space } from "../../src/theme/tokens";
 import type { Item } from "../../src/api/types";
+import { businessCategoryLabel } from "../../src/lib/business-category";
 
 
 /** The category whose chip opens board 2e's food list. */
@@ -372,6 +373,27 @@ export default function MarketplaceScreen() {
     });
   }, []);
 
+  /** The shop-type chips under "Shops only": every category with shops, plus any picked one. */
+  const shopCategoryChips = useMemo<MarketChip[]>(() => {
+    const picked = filters.businessCategories ?? [];
+    const seen = new Set<string>();
+    const out: MarketChip[] = [];
+    for (const f of businessFacets) {
+      seen.add(f.businessCategory);
+      out.push({
+        key: `cat-${f.businessCategory}`,
+        label: `${f.label || businessCategoryLabel(f.businessCategory)} · ${f.count}`,
+        selected: picked.includes(f.businessCategory),
+        onPress: () => toggleBusinessCategory(f.businessCategory),
+      });
+    }
+    for (const c of picked) {
+      if (seen.has(c)) continue;
+      out.push({ key: `cat-${c}`, label: businessCategoryLabel(c), selected: true, onPress: () => toggleBusinessCategory(c) });
+    }
+    return out;
+  }, [businessFacets, filters.businessCategories, toggleBusinessCategory]);
+
   // ── The search does not outlive the visit ─────────────────────────────────
   //
   // This screen is a tab and stays mounted, so its useState outlives leaving
@@ -597,6 +619,12 @@ export default function MarketplaceScreen() {
       ) : null}
 
       <MarketChips chips={chips} />
+      {/* Shop categories, right under "Shops only" (30 Nov 2026). */}
+      {filters.orgsOnly && shopCategoryChips.length > 0 ? (
+        <View style={s.subRail}>
+          <MarketChips chips={shopCategoryChips} />
+        </View>
+      ) : null}
       {/* Board 2h: the shops behind the listings, as a row of logos. */}
       {filters.orgsOnly && shopsHere.length > 0 ? (
         <View style={{ gap: 10, paddingTop: 14 }}>

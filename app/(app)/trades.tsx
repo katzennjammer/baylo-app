@@ -11,23 +11,22 @@ import { Splash } from "../../src/components/Splash";
 import { Tappable } from "../../src/components/Tappable";
 import { TradesHost } from "../../src/components/trades/chrome";
 import { firstName } from "../../src/components/trades/listing-ui";
-import { ChevronRightIcon } from "../../src/components/icons";
 import * as present from "../../src/components/trades/present";
 import { CachedLabel, TradesErrorPanel, TradesSkeleton } from "../../src/components/trades/states";
-import { ActiveList, DoneList, SentList, sentHasNews } from "../../src/components/trades/TabLists";
+import { ActiveList, DoneList, SentList, TAG, TradeCard, TradeProgress, sentHasNews } from "../../src/components/trades/TabLists";
 import { useWithdraw } from "../../src/components/trades/useWithdraw";
 import { bracketOf } from "../../src/lib/brackets";
 import { clockTime } from "../../src/lib/format";
 import { useLiveDerived } from "../../src/lib/live-clock";
 import { MASCOT } from "../../src/media/mascots";
-import { sizedImage } from "../../src/media/image-url";
 import { usePullToRefresh } from "../../src/lib/pull-to-refresh";
 import { useTradeLiveness } from "../../src/lib/trade-liveness";
 import { rd, rf } from "../../src/theme/redesign";
 import { useDockScroll, useDockSpace } from "../../src/lib/dock";
 
 /**
- * The Trades tab, redesign phase 3 (board 4).
+ * The Trades tab, redesign phase 3 (board 4), with design B "Trade cards"
+ * (chips with counts, one card per trade) from 30 Nov 2026.
  *
  *   Needs you · N   offers for you, one row per listing (a listing with one
  *                   offer opens that offer, more open the listing's inbox),
@@ -144,11 +143,11 @@ export default function TradesScreen() {
   const sentRequests = (active.data?.trades ?? []).filter((t) => t.direction === "sent" && t.status === "PENDING");
   const sentNews = sentHasNews(sentOffers);
 
-  const TABS: { id: TabId; label: string }[] = [
-    { id: "needs", label: "Needs you" },
-    { id: "sent", label: "Sent" },
-    { id: "active", label: "Active" },
-    { id: "done", label: "Done" },
+  const TABS: { id: TabId; label: string; count: number | null }[] = [
+    { id: "needs", label: "Needs you", count: model.needsToday.length },
+    { id: "sent", label: "Sent", count: sentOffers.filter((o) => o.status === "PENDING").length + sentRequests.length },
+    { id: "active", label: "Active", count: activeTrades.length },
+    { id: "done", label: "Done", count: null },
   ];
 
   return (
@@ -160,26 +159,28 @@ export default function TradesScreen() {
         scrollEventThrottle={16}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={rd.muted} colors={[rd.green]} />}
       >
-        {/* Board 4: a segmented control, four equal tabs (Nov 2026). */}
-        <View style={s.seg} accessibilityRole="tablist">
+        {/* Design B (john, 30 Nov 2026): chips with counts instead of the grey tabs. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.chipsScroll} contentContainerStyle={s.chips} accessibilityRole="tablist">
           {TABS.map((x) => {
             const on = tab === x.id;
             const dot = x.id === "sent" && sentNews && !on;
+            const label = x.count != null && x.count > 0 ? `${x.label} · ${x.count}` : x.label;
             return (
               <Tappable
                 key={x.id}
                 onPress={() => setTab(x.id)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
-                accessibilityLabel={dot ? `${x.label}, new` : x.id === "needs" && model.needsToday.length > 0 ? `${x.label}, ${model.needsToday.length}` : x.label}
-                style={[s.segItem, on && s.segOn]}
+                accessibilityLabel={dot ? `${label}, new` : label}
+                style={[s.chip, on ? s.chipOn : s.chipOff]}
+                pressedStyle={{ opacity: 0.8 }}
               >
-                <Text style={[s.segText, on && s.segTextOn]} numberOfLines={1}>{x.label}</Text>
-                {dot ? <View style={s.segDot} /> : null}
+                <Text style={[s.chipText, on && s.chipTextOn]} numberOfLines={1}>{label}</Text>
+                {dot ? <View style={s.chipDot} /> : null}
               </Tappable>
             );
           })}
-        </View>
+        </ScrollView>
 
         {failed ? (
           <>
@@ -193,35 +194,45 @@ export default function TradesScreen() {
             {groups.length > 0 ? (
               <>
                 <Text style={s.h2}>Offers for you</Text>
-                {groups.map((g) => (
-                  <OfferGroupRow
-                    key={g.postId}
-                    group={g}
-                    onPress={() =>
-                      router.push(
-                        (g.offers.length === 1
-                          ? present.offerHref(g.offers[0]!.id)
-                          : `/listing-offers?id=${encodeURIComponent(g.postId)}`) as never,
-                      )
-                    }
-                  />
-                ))}
+                <View style={s.cards}>
+                  {groups.map((g) => (
+                    <OfferGroupCard
+                      key={g.postId}
+                      group={g}
+                      onMessage={(o) =>
+                        router.push({
+                          pathname: "/messages/thread",
+                          params: { partner: o.counterparty.id, partnerName: o.counterparty.name, partnerAvatar: o.counterparty.avatar ?? "" },
+                        })
+                      }
+                      onPress={() =>
+                        router.push(
+                          (g.offers.length === 1
+                            ? present.offerHref(g.offers[0]!.id)
+                            : `/listing-offers?id=${encodeURIComponent(g.postId)}`) as never,
+                        )
+                      }
+                    />
+                  ))}
+                </View>
               </>
             ) : null}
             {groups.length > 0 && meetups.length > 0 ? <View style={s.rule} /> : null}
             {meetups.length > 0 ? (
               <>
                 <Text style={s.h2}>Meetups</Text>
-                {meetups.map((item) => (
-                  <TradeRow
-                    key={item.key}
-                    trade={"trade" in item ? item.trade : null}
-                    item={item}
-                    phase={item.kind === "code" ? codePhases.get(item.trade.id) : undefined}
-                    onOpen={(href) => router.push(href as never)}
-                    onMessage={message}
-                  />
-                ))}
+                <View style={s.cards}>
+                  {meetups.map((item) => (
+                    <TradeNeedCard
+                      key={item.key}
+                      trade={"trade" in item ? item.trade : null}
+                      item={item}
+                      phase={item.kind === "code" ? codePhases.get(item.trade.id) : undefined}
+                      onOpen={(href) => router.push(href as never)}
+                      onMessage={message}
+                    />
+                  ))}
+                </View>
               </>
             ) : null}
             {hasCache ? (
@@ -281,8 +292,6 @@ export default function TradesScreen() {
 
 /* ─────────────────────────── helpers ─────────────────────────── */
 
-const FACE_TINTS = ["#e7d3f5", "#f6d35a", "#cfe3c8", "#f4efe4"];
-
 /** "now", "15m", "2h", "3d". */
 function short(iso: string): string {
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
@@ -304,67 +313,53 @@ function meetWhen(iso: string): string {
   return `${days[d.getDay()]}, ${months[d.getMonth()]} ${d.getDate()} · ${h}:${m} ${ampm}`;
 }
 
-function Face({ name, avatar, i, size = 26 }: { name: string; avatar: string | null; i: number; size?: number }) {
-  const style = [
-    s.face,
-    { width: size, height: size, borderRadius: size / 2, backgroundColor: FACE_TINTS[i % FACE_TINTS.length], marginLeft: i ? -8 : 0 },
-  ];
-  return avatar ? (
-    <Image source={{ uri: sizedImage(avatar, "thumb") }} contentFit="cover" style={style} />
-  ) : (
-    <View style={style}>
-      <Text style={s.faceText}>{name.trim().charAt(0).toUpperCase()}</Text>
-    </View>
-  );
-}
-
-/** "4 offers on your Jansport backpack", faces, the newest one. */
-function OfferGroupRow({ group, onPress }: { group: OfferGroup; onPress: () => void }) {
+/**
+ * Offers on one of your listings, as a trade card (design B): your listing and
+ * the newest offered item side by side, a "New offer" tag on step one, then
+ * Review offer and Message (one offer) or See all (several).
+ */
+function OfferGroupCard({ group, onPress, onMessage }: { group: OfferGroup; onPress: () => void; onMessage: (o: LiveOffer) => void }) {
   const n = group.offers.length;
   const newest = group.offers[0]!;
-  const what = newest.offeredItems[0]?.title ?? (newest.offeredLeaves ? `${newest.offeredLeaves} points` : "offer");
-  const who = `${firstName(newest.counterparty.name)}'s ${what}`;
-  const bracket = newest.offeredBracket ?? (newest.offeredItems[0]?.valueLeaves != null ? bracketOf(newest.offeredItems[0].valueLeaves) : null);
-  const title = `${n} ${n === 1 ? "offer" : "offers"} on your ${group.title}`;
+  const what = newest.offeredItems[0]?.title ?? (newest.offeredLeaves ? `${newest.offeredLeaves} points` : "an offer");
+  const name = firstName(newest.counterparty.name);
+  const bracket =
+    newest.offeredBracket ?? (newest.offeredItems[0]?.valueLeaves != null ? bracketOf(newest.offeredItems[0].valueLeaves) : null);
+  const title = n === 1 ? `${name} offers ${what}` : `${n} offers on your ${group.title}`;
+  const sub =
+    n === 1
+      ? [`for your ${lowerFirst(group.title)}`, bracket !== null ? `Bracket ${bracket}` : null, short(newest.createdAt)]
+          .filter(Boolean)
+          .join(" · ")
+      : `Newest: ${name}'s ${lowerFirst(what)} · ${short(newest.createdAt)}`;
   return (
-    <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${title}. Newest: ${who}.`} style={s.row} pressedStyle={{ opacity: 0.7 }}>
-      <View style={s.photo}>
-        {group.image ? <Image source={{ uri: sizedImage(group.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
-      </View>
-      <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
-        <Text style={s.rowTitle} numberOfLines={2}>
-          {title}
-        </Text>
-        {n > 1 ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <View style={{ flexDirection: "row" }}>
-              {group.offers.slice(0, 4).map((o, i) => (
-                <Face key={o.id} name={o.counterparty.name} avatar={o.counterparty.avatar} i={i} />
-              ))}
-            </View>
-            <Text style={[s.sub, { flex: 1 }]} numberOfLines={1}>{`Newest: ${who} · ${short(newest.createdAt)}`}</Text>
-          </View>
-        ) : (
-          <Text style={s.sub} numberOfLines={1}>
-            {[who, bracket !== null ? `Bracket ${bracket}` : null, short(newest.createdAt)].filter(Boolean).join(" · ")}
-          </Text>
-        )}
-      </View>
-      <ChevronRightIcon size={18} stroke={2} color={rd.muted} />
-    </Tappable>
+    <TradeCard
+      give={group.image}
+      get={newest.offeredItems[0]?.image}
+      title={title}
+      sub={sub}
+      onPress={onPress}
+      buttons={
+        n === 1
+          ? [
+              { label: "Review offer", onPress, tone: "yellow" },
+              { label: "Message", onPress: () => onMessage(newest) },
+            ]
+          : [{ label: `See all ${n} offers`, onPress, tone: "yellow" }]
+      }
+    >
+      <TradeProgress tag={n === 1 ? "New offer" : `${n} new offers`} tagBg={TAG.yours} at={0} />
+    </TradeCard>
   );
 }
 
-/** The item the viewer gets from a trade, for the row's photo and words. */
-function yourSide(trade: ActiveTrade) {
-  return trade.direction === "sent" ? trade.requestedItem : (trade.offeredItem ?? trade.requestedItem);
-}
+const lowerFirst = (t: string) => (t ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 
 /**
- * One trade as a row (board 4's Meetups): the item, the partner's initial on
- * it, one sentence, when, and [main action][Message].
+ * One trade that needs you, as a trade card (design B): both items, one
+ * sentence, a tag on the five-step bar, and [main action][Message].
  */
-function TradeRow({
+function TradeNeedCard({
   trade,
   item,
   phase,
@@ -379,118 +374,80 @@ function TradeRow({
 }) {
   if (!trade) return null;
   const partner = firstName(trade.counterparty.name);
-  const thing = yourSide(trade);
-  const thingTitle = thing.title.charAt(0).toLowerCase() + thing.title.slice(1);
+  const get = trade.direction === "sent" ? trade.requestedItem : trade.offeredItem;
+  const give = trade.direction === "sent" ? trade.offeredItem : trade.requestedItem;
+  const thingTitle = lowerFirst((get ?? trade.requestedItem).title);
   const href = present.tradeHref(trade.id);
   const plan = trade.meetup;
   const state = trade.status === "ACCEPTED" ? meetupState(trade) : null;
+  const today = !!plan && new Date(plan.at).toDateString() === new Date().toDateString();
 
-  let line: React.ReactNode;
-  let when: string;
-  let main: { label: string; href: string; yellow?: boolean };
+  let title: string;
+  let sub: string;
+  let main: string;
+  let mainHref = href;
+  let tag: { text: string; bg: string };
+  let at = 2;
 
   if (item?.kind === "trade-request" || trade.status === "PENDING") {
-    line = (
-      <>
-        <Text style={s.b}>{partner}</Text>
-        {` wants to swap for your ${thingTitle}.`}
-      </>
-    );
-    when = short(trade.createdAt);
-    main = { label: "Review", href };
+    title = `${partner} wants to swap`;
+    sub = `for your ${lowerFirst(trade.requestedItem.title)} · ${short(trade.createdAt)}`;
+    main = "Review";
+    tag = { text: "Swap request", bg: TAG.yours };
+    at = 0;
   } else if (trade.status === "CONFIRMING") {
     const live = (phase ?? (trade.codesLive ? "live" : "expired")) === "live";
-    line = (
-      <>
-        {"Swap codes with "}
-        <Text style={s.b}>{partner}</Text>
-        {plan ? (
-          <>
-            {" at "}
-            <Text style={s.b}>{plan.hub.name}</Text>
-          </>
-        ) : null}
-        {"."}
-      </>
-    );
-    when = live ? "Codes are open now" : "Codes ran out, open new ones at the hub";
-    main = { label: "Show code", href, yellow: true };
+    title = `Swap codes with ${partner}`;
+    sub = [plan?.hub.name, live ? "codes are open now" : "codes ran out, open new ones at the hub"].filter(Boolean).join(" · ");
+    main = "Show code";
+    tag = { text: live ? "Codes open" : "Codes ran out", bg: TAG.yours };
+    at = 3;
   } else if (state === "agreed" && plan) {
-    line = (
-      <>
-        {"Meet "}
-        <Text style={s.b}>{partner}</Text>
-        {" at "}
-        <Text style={s.b}>{plan.hub.name}</Text>
-        {` for the ${thingTitle}.`}
-      </>
-    );
-    when = `${meetWhen(plan.at)} · agreed`;
-    main = { label: "I'm here", href: `${href}&here=1`, yellow: true };
+    title = `Meet ${partner} · ${clockOf(plan.at)}`;
+    sub = `${plan.hub.name} · ${thingTitle}`;
+    main = "I'm here";
+    mainHref = `${href}&here=1`;
+    tag = { text: today ? "Meetup today" : "Meetup set", bg: TAG.meet };
   } else if (state === "yours-to-answer" && plan) {
-    line = (
-      <>
-        <Text style={s.b}>{partner}</Text>
-        {" suggested "}
-        <Text style={s.b}>{plan.hub.name}</Text>
-        {` for the ${thingTitle}.`}
-      </>
-    );
-    when = meetWhen(plan.at);
-    main = { label: "Answer", href };
+    title = `${partner} suggested ${plan.hub.name}`;
+    sub = `${meetWhen(plan.at)} · ${thingTitle}`;
+    main = "Answer";
+    tag = { text: "Your call", bg: TAG.yours };
   } else if (plan) {
-    line = (
-      <>
-        {"You suggested "}
-        <Text style={s.b}>{plan.hub.name}</Text>
-        {" to "}
-        <Text style={s.b}>{partner}</Text>
-        {` for the ${thingTitle}.`}
-      </>
-    );
-    when = `${meetWhen(plan.at)} · waiting for ${partner}`;
-    main = { label: "Open", href };
+    title = `You suggested ${plan.hub.name}`;
+    sub = `${meetWhen(plan.at)} · waiting for ${partner}`;
+    main = "Open";
+    tag = { text: `Waiting for ${partner}`, bg: TAG.wait };
   } else {
-    line = (
-      <>
-        {"Plan where to meet "}
-        <Text style={s.b}>{partner}</Text>
-        {` for the ${thingTitle}.`}
-      </>
-    );
-    when = `Accepted ${short(trade.createdAt)} ago`;
-    main = { label: "Plan meetup", href };
+    title = `Plan where to meet ${partner}`;
+    sub = `for the ${thingTitle} · accepted ${short(trade.createdAt)} ago`;
+    main = "Plan meetup";
+    tag = { text: "Plan meetup", bg: TAG.yours };
   }
 
   return (
-    <View style={[s.row, { alignItems: "flex-start" }]}>
-      <Tappable onPress={() => onOpen(href)} accessibilityRole="button" accessibilityLabel={`Open the trade with ${trade.counterparty.name}`} style={s.round}>
-        <View style={[s.photo, { borderRadius: 36 }]}>
-          {thing.image ? <Image source={{ uri: sizedImage(thing.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
-        </View>
-        <View style={s.roundBadge}>
-          <Text style={s.roundBadgeText}>{partner.charAt(0).toUpperCase()}</Text>
-        </View>
-      </Tappable>
-      <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-        <Text style={s.line}>{line}</Text>
-        <Text style={s.sub}>{when}</Text>
-        <View style={s.actions}>
-          <Tappable
-            onPress={() => onOpen(main.href)}
-            accessibilityRole="button"
-            style={[s.action, main.yellow ? s.actionYellow : s.actionGreen]}
-            pressedStyle={{ opacity: 0.8 }}
-          >
-            <Text style={[s.actionText, !main.yellow && { color: rd.white }]}>{main.label}</Text>
-          </Tappable>
-          <Tappable onPress={() => onMessage(trade)} accessibilityRole="button" style={[s.action, s.actionGrey]} pressedStyle={{ opacity: 0.8 }}>
-            <Text style={s.actionText}>Message</Text>
-          </Tappable>
-        </View>
-      </View>
-    </View>
+    <TradeCard
+      give={give?.image}
+      get={get?.image}
+      title={title}
+      sub={sub}
+      onPress={() => onOpen(href)}
+      buttons={[
+        { label: main, onPress: () => onOpen(mainHref), tone: "yellow" },
+        { label: "Message", onPress: () => onMessage(trade) },
+      ]}
+    >
+      <TradeProgress tag={tag.text} tagBg={tag.bg} at={at} />
+    </TradeCard>
   );
+}
+
+/** "3:00 PM". */
+function clockOf(iso: string): string {
+  return new Date(iso).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  });
 }
 
 function EndOfList({ title, body }: { title: string; body: string }) {
@@ -505,18 +462,22 @@ function EndOfList({ title, body }: { title: string; body: string }) {
 
 const s = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 40, gap: 14, flexGrow: 1 },
-  seg: { flexDirection: "row", gap: 4, backgroundColor: rd.field, borderRadius: 12, padding: 4 },
-  segItem: { flex: 1, height: 38, borderRadius: 9, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
-  segOn: { backgroundColor: rd.white, shadowColor: "#12140f", shadowOpacity: 0.14, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
-  segText: { fontFamily: rf.semi, fontSize: 14, color: rd.ink2 },
-  segTextOn: { fontFamily: rf.bold, color: rd.ink },
-  segDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: rd.red },
+  chipsScroll: { marginHorizontal: -16, flexGrow: 0 },
+  chips: { gap: 8, paddingHorizontal: 16 },
+  chip: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 6 },
+  chipOn: { backgroundColor: rd.ink, borderColor: rd.ink },
+  chipOff: { borderColor: rd.chipLine },
+  chipText: { fontFamily: rf.semi, fontSize: 14, color: rd.ink },
+  chipTextOn: { fontFamily: rf.bold, color: rd.white },
+  chipDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: rd.red },
   pills: { gap: 8, alignItems: "center" },
   pill: { backgroundColor: rd.control, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   pillOn: { backgroundColor: rd.field },
   pillText: { fontFamily: rf.semi, fontSize: 14, color: rd.ink },
   pillTextOn: { fontFamily: rf.bold },
   h2: { fontFamily: rf.bold, fontSize: 16, color: rd.ink },
+  // The page has a 14 gap and each card a 10 top margin: pull the list up a little.
+  cards: { marginTop: -12 },
   rule: { height: 1, backgroundColor: rd.line },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   photo: { width: 72, height: 72, borderRadius: 12, overflow: "hidden", backgroundColor: rd.field },

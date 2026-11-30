@@ -314,3 +314,18 @@ Built from the live mockup john approved ("Baylo dock and Home").
 - **Tour:** the tabs step points down at the dock, the post step at the +.
 - **Still to check on a phone:** the wave video's backdrop against the header
   green (sampled from the video, but the video has a soft gradient).
+
+### Follow-ups the same night (john, 30 Nov 2026)
+
+- **Market, Shops only:** a second chip row under the filters lists the shop
+  categories that have shops here, with a count (from the browse facets), and
+  any picked one. Several can be picked; turning Shops only off clears them.
+- **Dock:** it now leaves to the left and comes back sideways out of the dock
+  circle with a soft spring (fading and growing a little), instead of sliding
+  up from the bottom.
+- **Trades, design B "Trade cards":** chips with counts (Needs you · n,
+  Sent · n, Active · n, Done) replace the grey segmented tabs. Every trade is
+  a bordered card: both photos with a swap badge between them, the title and a
+  line, a status tag on a five-step bar (offer, accepted, meetup, codes,
+  done), then the main button and Message. Sent and Done use the same card
+  without the bar.

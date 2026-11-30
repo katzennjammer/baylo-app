@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Animated, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Animated, Easing, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 /**
@@ -36,7 +36,13 @@ const listeners = new Set<(hidden: boolean) => void>();
 function setHidden(next: boolean) {
   if (next === hidden) return;
   hidden = next;
-  Animated.timing(dockShown, { toValue: next ? 0 : 1, duration: 200, useNativeDriver: true }).start();
+  // Away: a quick slide out to the left. Back: a soft spring in from the left,
+  // out of the dock circle (john, 30 Nov 2026: "opens side ward").
+  if (next) {
+    Animated.timing(dockShown, { toValue: 0, duration: 220, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start();
+  } else {
+    Animated.spring(dockShown, { toValue: 1, damping: 18, stiffness: 170, mass: 0.9, useNativeDriver: true }).start();
+  }
   listeners.forEach((l) => l(next));
 }
 

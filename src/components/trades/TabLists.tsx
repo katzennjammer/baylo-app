@@ -18,6 +18,12 @@ import * as present from "./present";
  * Boards 4e, 4f and 4g (Nov 2026): the Sent, Active and Done lists of the
  * Trades tab. One row shape for all three: both photos, a title and a line,
  * then a status, steps or a rating, then up to two buttons.
+ *
+ * Trades design B, "Trade cards" (john, 30 Nov 2026): every row is a card
+ * with a border, both photos side by side with a swap badge between them,
+ * and, where it helps, a status tag and the five-step bar
+ * (offer, accepted, meetup, codes, done). `TradeCard` is the same card for
+ * the Needs you list on the Trades screen.
  */
 
 const short = (t: string | null | undefined) => (t ?? "").split(/[,(]/)[0]!.trim();
@@ -39,7 +45,35 @@ function message(router: ReturnType<typeof useRouter>, c: { id: string; name: st
 
 /* ───────────────────────── the shared row ───────────────────────── */
 
-type Btn = { label: string; onPress: () => void; tone?: "green" | "yellow" | "grey" };
+export type Btn = { label: string; onPress: () => void; tone?: "green" | "yellow" | "grey" };
+
+/** The five steps of every trade, for the bar on a card. */
+export const TRADE_STEPS = ["Offer", "Accepted", "Meetup", "Codes", "Done"] as const;
+
+/** Tag colours: yellow for "your move", green for a meetup, grey for waiting. */
+export const TAG = { yours: "#fff1c2", meet: "#dff1e3", wait: "#eef0eb" } as const;
+
+/**
+ * The tag and the five-step bar. `at` is the step in progress (0 = Offer);
+ * every step before it is done, and 5 means the whole trade is done.
+ */
+export function TradeProgress({ tag, tagBg = TAG.wait, at }: { tag: string; tagBg?: string; at: number }) {
+  const now = Math.min(at, TRADE_STEPS.length - 1);
+  return (
+    <View style={s.prog} accessible accessibilityLabel={`${tag}. Step ${now + 1} of 5, ${TRADE_STEPS[now]}`}>
+      <View style={[s.tag, { backgroundColor: tagBg }]}>
+        <Text style={s.tagText} numberOfLines={1}>{tag}</Text>
+      </View>
+      <View style={s.bar}>
+        {TRADE_STEPS.map((label, i) => (
+          <View key={label} style={[s.seg, { backgroundColor: i < at ? rd.green : i === at ? rd.yellow : "#e6e9e2" }]} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+export const TradeCard = Row;
 
 function Row({
   give,
@@ -66,11 +100,13 @@ function Row({
     <View style={[s.row, faded && { opacity: 0.7 }]}>
       <Tappable onPress={onPress} disabled={!onPress} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}`} style={s.top} pressedStyle={{ opacity: 0.8 }}>
         <Thumb uri={give} />
-        <SwapIcon size={16} stroke={2} color={rd.muted} />
+        <View style={s.swap}>
+          <SwapIcon size={12} stroke={2.4} color={rd.ink2} />
+        </View>
         <Thumb uri={get} />
-        <View style={{ flex: 1, minWidth: 0, paddingLeft: 4, gap: 2 }}>
-          <Text style={s.title} numberOfLines={1}>{title}</Text>
-          <Text style={s.sub} numberOfLines={1}>{sub}</Text>
+        <View style={{ flex: 1, minWidth: 0, paddingLeft: 10, gap: 2 }}>
+          <Text style={s.title} numberOfLines={2}>{title}</Text>
+          <Text style={s.sub} numberOfLines={2}>{sub}</Text>
         </View>
         {right}
       </Tappable>
@@ -212,8 +248,6 @@ export function SentList({
 
 /* ───────────────────────── 4f · Active ───────────────────────── */
 
-const ACTIVE_STEPS = ["Agreed", "Meetup set", "At the hub", "Codes swapped"] as const;
-
 export function ActiveList({ trades }: { trades: ActiveTrade[] }) {
   const router = useRouter();
   return (
@@ -226,8 +260,17 @@ export function ActiveList({ trades }: { trades: ActiveTrade[] }) {
         const state = meetupState(t);
         const plan = t.meetup;
         const href = present.tradeHref(t.id);
-        // How many steps are done: Agreed is always done here.
-        const done = t.status === "CONFIRMING" ? 3 : state === "agreed" ? 2 : 1;
+        const today = !!plan && new Date(plan.at).toDateString() === new Date().toDateString();
+        const tag =
+          t.status === "CONFIRMING"
+            ? { text: "Swap codes", bg: TAG.yours }
+            : state === "agreed"
+              ? { text: today ? "Meetup today" : "Meetup set", bg: TAG.meet }
+              : state === "yours-to-answer"
+                ? { text: "Your call", bg: TAG.yours }
+                : plan
+                  ? { text: `Waiting for ${p}`, bg: TAG.wait }
+                  : { text: "Plan meetup", bg: TAG.yours };
         const when = plan
           ? `${new Date(plan.at).toDateString() === new Date().toDateString() ? "Today" : new Date(plan.at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}, ${new Date(plan.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })} · ${plan.hub.name}`
           : `Accepted ${day(t.updatedAt)} · no meetup yet`;
@@ -251,18 +294,7 @@ export function ActiveList({ trades }: { trades: ActiveTrade[] }) {
             onPress={() => router.push(href as never)}
             buttons={[main, { label: "Message", onPress: () => message(router, t.counterparty) }]}
           >
-            <View style={{ flexDirection: "row", gap: 6 }} accessible accessibilityLabel={`Step ${Math.min(done + 1, 4)} of 4: ${ACTIVE_STEPS[Math.min(done, 3)]}`}>
-              {ACTIVE_STEPS.map((label, i) => {
-                const on = i < done;
-                const now = i === done;
-                return (
-                  <View key={label} style={{ flex: 1, gap: 5 }}>
-                    <View style={{ height: 4, borderRadius: 2, backgroundColor: on ? rd.ink : now ? rd.gold : "#dfe4da" }} />
-                    <Text style={[s.step, on || now ? { color: rd.ink, fontFamily: rf.bold } : null]} numberOfLines={1}>{label}</Text>
-                  </View>
-                );
-              })}
-            </View>
+            <TradeProgress tag={tag.text} tagBg={tag.bg} at={t.status === "CONFIRMING" ? 3 : 2} />
           </Row>
         );
       })}
@@ -392,16 +424,32 @@ export function DoneList({ trades }: { trades: ActiveTrade[] }) {
 
 const s = StyleSheet.create({
   intro: { fontFamily: rf.regular, fontSize: 13, color: rd.ink2, paddingBottom: 4 },
-  row: { gap: 10, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
-  top: { flexDirection: "row", alignItems: "center", gap: 8 },
-  thumb: { width: 48, height: 48, borderRadius: 10, overflow: "hidden", backgroundColor: rd.field },
+  row: { gap: 10, padding: 12, marginTop: 10, borderWidth: 1, borderColor: "#e1e5dc", borderRadius: 16, backgroundColor: rd.white },
+  top: { flexDirection: "row", alignItems: "center" },
+  thumb: { width: 54, height: 54, borderRadius: 12, overflow: "hidden", backgroundColor: rd.field },
+  swap: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    marginHorizontal: -8,
+    zIndex: 1,
+    backgroundColor: "#eef0eb",
+    borderWidth: 2,
+    borderColor: rd.white,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  prog: { flexDirection: "row", alignItems: "center", gap: 10 },
+  tag: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, flexShrink: 0 },
+  tagText: { fontFamily: rf.bold, fontSize: 11.5, color: rd.ink },
+  bar: { flex: 1, flexDirection: "row", gap: 4 },
+  seg: { flex: 1, height: 5, borderRadius: 3 },
   title: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
   sub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
   status: { fontFamily: rf.bold, fontSize: 12.5, color: rd.ink },
   btn: { flex: 1, borderRadius: 10, padding: 10, alignItems: "center" },
   btnText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
   link: { fontFamily: rf.bold, fontSize: 14, color: rd.green },
-  step: { fontFamily: rf.semi, fontSize: 11.5, color: rd.muted },
   note: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 18, borderWidth: 1, borderColor: rd.line, borderRadius: 12, padding: 12 },
   noteText: { flex: 1, fontFamily: rf.regular, fontSize: 13, lineHeight: 18, color: rd.ink2 },
   doneHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
