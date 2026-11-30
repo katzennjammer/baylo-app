@@ -5,28 +5,19 @@ import {
   AccessibilityInfo,
   Animated,
   BackHandler,
-  Easing,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import Svg, { Path } from "react-native-svg";
 
 import { useSession } from "../../auth/session";
-import { color, radius, size, textStyle, type } from "../../theme/tokens";
-import {
-  holeFor,
-  isUsable,
-  mascotLeft,
-  placementFor,
-  scrimPath,
-  unionRect,
-  type Hole,
-  type Rect,
-} from "../../tutorial/layout";
-import { TOUR_STEPS, type MascotPose, type TourStep } from "../../tutorial/steps";
+import { rd, rf } from "../../theme/redesign";
+import { MASCOT } from "../../media/mascots";
+import { useFirstListingReward } from "../post/RdStepReview";
+import { holeFor, isUsable, scrimPath, unionRect, type Hole, type Rect } from "../../tutorial/layout";
+import { TOUR_STEPS, type TourStep } from "../../tutorial/steps";
 import {
   endTour,
   measureTarget,
@@ -72,33 +63,24 @@ import { Tappable } from "../Tappable";
  * button is the card's Back — and Skip on the first step, where there is
  * nothing to go back to.
  *
- * ── THE LOOK ────────────────────────────────────────────────────────────────
+ * ── THE LOOK (Phase 8, boards TourWelcome to TourDone) ──────────────────────
  *
- * Home's own vocabulary (HomeTopSection): the dark outline, the hard offset
- * shadow and the yellow primary of its "View trades" button, so the tour
- * reads as part of that screen rather than a dialog laid over it.
+ * A warm-black scrim; the hole gets a white outline and a soft halo. Steps 2
+ * to 5 are a white card under (or over) the hole with the progress dots and
+ * "2 of 6", Chiggy peeking over its top-right corner, and Skip tour / Back /
+ * Next. The welcome and the last step are centred cards with a big Chiggy
+ * standing on them; the last one offers three first steps.
  */
 
-const POSES: Record<MascotPose, { source: number; ratio: number }> = {
-  // ratio = width / height of the cut-out file, so the box never letterboxes.
-  wave: { source: require("../../../assets/mascots/Tour_duck_waving.webp"), ratio: 492 / 640 },
-  up: { source: require("../../../assets/mascots/Tour_duck_pointing_up.webp"), ratio: 528 / 640 },
-  down: { source: require("../../../assets/mascots/Tour_duck_pointing_down.webp"), ratio: 505 / 640 },
-  cheer: { source: require("../../../assets/mascots/Tour_duck_cheering.webp"), ratio: 665 / 640 },
-};
-
-/** Mascot height beside a hole, and on the two centred cards. */
-const MASCOT_BESIDE = 150;
-const MASCOT_CENTRED = 200;
-/** How far the mascot's feet stand in front of the card's edge. */
-const OVERLAP = 10;
-const CARD_MARGIN = 24;
-const CARD_MAX = 420;
-const RING = 3;
-/** The hard shadow's offset, down and right, as on Home's action buttons. */
-const SHADOW = 4;
-/** `color.homeOutline` at 74%: the dim is the brand's dark green, not grey. */
-const SCRIM = "rgba(13, 40, 23, 0.74)";
+/** Board scrim: warm black at 58%. */
+const SCRIM = "rgba(18,20,15,0.58)";
+/** The white outline hugs the hole; the halo sits this far outside it. */
+const HALO = 7;
+/** Room above a step card for Chiggy peeking over its corner. */
+const PEEK = 60;
+const DOT_OFF = "#d5dbd0";
+/** Chiggy waving, as a still cut-out (MASCOT.wave is the video). */
+const WAVING = require("../../../assets/mascots/Tour_duck_waving.webp");
 
 export function TutorialOverlay() {
   const tour = useTourState();
@@ -115,6 +97,7 @@ function ActiveTour({ index }: { index: number }) {
   const router = useRouter();
   const { session } = useSession();
   const userId = session?.user.id ?? null;
+  const reward = useFirstListingReward();
 
   const step = TOUR_STEPS[index] ?? TOUR_STEPS[0];
   const first = index === 0;
@@ -125,6 +108,7 @@ function ActiveTour({ index }: { index: number }) {
   const [frame, setFrame] = useState<Rect | null>(null);
   /** The hole for the step it was measured for. Stale until `index` matches. */
   const [measured, setMeasured] = useState<{ index: number; hole: Hole | null } | null>(null);
+  const [cardHeight, setCardHeight] = useState(0);
 
   const onLayout = () => {
     root.current?.measureInWindow((x, y, width, height) => setFrame({ x, y, width, height }));
@@ -164,18 +148,23 @@ function ActiveTour({ index }: { index: number }) {
     Animated.timing(fade, { toValue: 1, duration: 200, useNativeDriver: true }).start();
   }, [fade]);
 
-  const bob = useBob();
-
   const ready = frame !== null && measured !== null && measured.index === index;
   const hole = ready ? measured.hole : null;
-  const window = frame ?? { width: 0, height: 0 };
-  const centred = step.targets.length === 0;
+  const win = frame ?? { width: 0, height: 0 };
 
   const finish = () => endTour(userId);
-  const postFirstItem = () => {
+  const go = (href: string) => {
     endTour(userId);
-    router.push("/post-item");
+    router.push(href as never);
   };
+
+  // A step card sits under its hole, with room for Chiggy above it, or over
+  // the hole when there isn't room below.
+  let cardPos: { top?: number; bottom?: number } = {};
+  if (hole) {
+    const below = hole.y + hole.height + HALO + PEEK;
+    cardPos = below + Math.max(cardHeight, 200) < win.height - 16 ? { top: below } : { bottom: win.height - hole.y + HALO + 16 };
+  }
 
   return (
     <Animated.View
@@ -195,61 +184,87 @@ function ActiveTour({ index }: { index: number }) {
       </Pressable>
 
       {hole ? (
-        <View
-          pointerEvents="none"
-          style={[
-            s.ring,
-            {
-              left: hole.x - RING,
-              top: hole.y - RING,
-              width: hole.width + RING * 2,
-              height: hole.height + RING * 2,
-              borderRadius: hole.radius + RING,
-            },
-          ]}
-        />
+        <>
+          <View
+            pointerEvents="none"
+            style={[s.outline, { left: hole.x, top: hole.y, width: hole.width, height: hole.height, borderRadius: hole.radius }]}
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              s.halo,
+              { left: hole.x - HALO, top: hole.y - HALO, width: hole.width + HALO * 2, height: hole.height + HALO * 2, borderRadius: hole.radius + HALO },
+            ]}
+          />
+        </>
       ) : null}
 
-      {ready ? (
-        <Stage step={step} hole={hole} window={window} bob={bob}>
-          {/* Progress on the left, Skip in the corner. The last step has
-              nothing left to skip, so its dots sit alone in the middle. */}
-          <View style={[s.header, last ? s.headerAlone : null]}>
-            <Dots index={index} />
-            {last ? null : <TourButton tone="text" label="Skip" onPress={finish} />}
+      {!ready ? null : first ? (
+        // Board TourWelcome.
+        <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, s.centre]}>
+          <View style={[s.bigCard, { paddingTop: 24 }]}>
+            <Image source={WAVING} contentFit="contain" style={[s.bigChiggy, { marginTop: -90 }]} accessible={false} />
+            <Text style={s.bigTitle} accessibilityRole="header">{step.title}</Text>
+            <Text style={[s.body, { textAlign: "center", marginTop: 6, fontSize: 15 }]}>{step.body}</Text>
+            <Tappable onPress={nextTourStep} accessibilityRole="button" style={s.wideGreen} pressedStyle={s.pressed}>
+              <Text style={s.wideGreenText}>Show me around</Text>
+            </Tappable>
+            <Tappable onPress={finish} accessibilityRole="button" style={s.later} pressedStyle={s.pressed}>
+              <Text style={s.laterText}>Maybe later</Text>
+            </Tappable>
           </View>
-
-          <Text
-            style={[textStyle(centred ? type.dDisplay : type.dSheetTitle), s.title, centred ? s.centredText : null]}
-            accessibilityRole="header"
-          >
-            {step.title}
-          </Text>
-          <Text style={[textStyle(type.emptyBody), s.body, centred ? s.centredText : null]}>{step.body}</Text>
-
-          {last ? (
-            <View style={s.stack}>
-              <View style={s.lastRow}>
-                <TourButton tone="outline" label="Back" icon="back" iconOnly onPress={prevTourStep} />
-                <TourButton tone="primary" label="Post my first item" onPress={postFirstItem} grow />
-              </View>
-              <TourButton tone="outline" label="Start browsing" onPress={finish} />
-              <Text style={[textStyle(type.emptyBody), s.footnote]}>
-                You can replay this tour anytime from Settings.
-              </Text>
+        </View>
+      ) : last ? (
+        // Board TourDone: three first steps.
+        <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, s.centre]}>
+          <View style={[s.bigCard, { paddingTop: 22, paddingHorizontal: 18, paddingBottom: 16 }]}>
+            <Image source={MASCOT.celebrateTrimmed} contentFit="contain" style={[s.doneChiggy]} accessible={false} />
+            <Text style={[s.bigTitle, { fontSize: 23, marginTop: 2 }]} accessibilityRole="header">{step.title}</Text>
+            <Text style={[s.body, { textAlign: "center", marginTop: 4 }]}>{step.body}</Text>
+            <View style={s.choices}>
+              <Choice label="Post your first item" badge={reward ? `+${reward}` : null} onPress={() => go("/post-item")} />
+              <Choice label="Browse the Market" onPress={() => go("/marketplace")} />
+              <Choice label="See today's quests" onPress={() => go("/quests")} />
             </View>
-          ) : first ? (
-            <View style={s.stack}>
-              <TourButton tone="primary" label="Show me around" icon="forward" onPress={nextTourStep} />
+            <Tappable onPress={finish} accessibilityRole="button" style={s.later} pressedStyle={s.pressed}>
+              <Text style={[s.laterText, { color: rd.green, fontFamily: rf.bold }]}>Done</Text>
+            </Tappable>
+          </View>
+        </View>
+      ) : (
+        // Boards TourSearch, TourTabs, TourPost, TourPoints.
+        <View
+          onLayout={(e) => setCardHeight(e.nativeEvent.layout.height)}
+          style={[s.stepCard, hole ? cardPos : { top: Math.round(win.height * 0.3) }]}
+        >
+          <Image source={WAVING} contentFit="contain" style={s.peek} accessible={false} />
+          <View style={s.progress}>
+            <Dots index={index} />
+            <Text style={s.count}>{`${index + 1} of ${TOUR_STEPS.length}`}</Text>
+          </View>
+          <Text style={s.title} accessibilityRole="header">{step.title}</Text>
+          <Text style={[s.body, { marginTop: 4 }]}>{step.body}</Text>
+          {step.id === "tabs" ? (
+            <View style={s.tabChips}>
+              {["Home", "People", "Market", "Trades", "Alerts", "Menu"].map((t) => (
+                <Text key={t} style={s.tabChip}>{t}</Text>
+              ))}
             </View>
-          ) : (
-            <View style={s.row}>
-              <TourButton tone="outline" label="Back" icon="back" onPress={prevTourStep} />
-              <TourButton tone="primary" label="Next" icon="forward" onPress={nextTourStep} />
-            </View>
-          )}
-        </Stage>
-      ) : null}
+          ) : null}
+          <View style={s.buttons}>
+            <Tappable onPress={finish} accessibilityRole="button" hitSlop={8} pressedStyle={s.pressed}>
+              <Text style={s.skip}>Skip tour</Text>
+            </Tappable>
+            <View style={{ flex: 1 }} />
+            <Tappable onPress={prevTourStep} accessibilityRole="button" style={s.back} pressedStyle={s.pressed}>
+              <Text style={s.backText}>Back</Text>
+            </Tappable>
+            <Tappable onPress={nextTourStep} accessibilityRole="button" style={s.next} pressedStyle={s.pressed}>
+              <Text style={s.nextText}>Next</Text>
+            </Tappable>
+          </View>
+        </View>
+      )}
     </Animated.View>
   );
 }
@@ -268,303 +283,61 @@ async function locate(step: TourStep, frame: Rect): Promise<Hole | null> {
   return box ? holeFor(box, step.shape, frame) : null;
 }
 
-/** Six dots, the current one stretched; everything up to it is filled. */
+/** Six dots, the current one stretched green. */
 function Dots({ index }: { index: number }) {
   return (
-    <View
-      style={s.dots}
-      accessible
-      accessibilityRole="text"
-      accessibilityLabel={`Step ${index + 1} of ${TOUR_STEPS.length}`}
-    >
-      {TOUR_STEPS.map((step, i) => (
-        <View
-          key={step.id}
-          style={[s.dot, i <= index ? s.dotDone : null, i === index ? s.dotCurrent : null]}
-        />
+    <View style={s.dots} accessible accessibilityRole="text" accessibilityLabel={`Step ${index + 1} of ${TOUR_STEPS.length}`}>
+      {TOUR_STEPS.map((st, i) => (
+        <View key={st.id} style={[s.dot, i === index && s.dotOn]} />
       ))}
     </View>
   );
 }
 
-/** The mascot and the card, arranged around the hole (or centred without one). */
-function Stage({
-  step,
-  hole,
-  window,
-  bob,
-  children,
-}: {
-  step: TourStep;
-  hole: Hole | null;
-  window: { width: number; height: number };
-  bob: Animated.Value;
-  children: React.ReactNode;
-}) {
-  const place = placementFor(hole, window);
-  // WHICH POINTING POSE IS DECIDED HERE, by where the mascot ended up, not by
-  // the step. The step only says "this one points". The same target can be
-  // above the mascot on one phone and below it on a taller one, and a finger
-  // raised at something underneath it is worse than no finger at all. A
-  // pointing step that lost its target has nothing to point at and waves.
-  const pointing = step.pose === "up" || step.pose === "down";
-  const poseKey: MascotPose = !pointing
-    ? step.pose
-    : place.mode === "below"
-      ? "up"
-      : place.mode === "above"
-        ? "down"
-        : "wave";
-  const pose = POSES[poseKey];
-  const cardWidth = Math.min(window.width - CARD_MARGIN * 2, CARD_MAX);
-
-  const mascotHeight = place.mode === "center" ? MASCOT_CENTRED : MASCOT_BESIDE;
-  const mascotWidth = Math.round(mascotHeight * pose.ratio);
-
-  // Aimed at the hole when the step has a pointing pose and a hole to point
-  // at; a step that lost its target is centred and never gets here.
-  let left = 0;
-  if (hole && place.mode !== "center") {
-    const aim = poseKey === "down" ? "down" : "up";
-    // In "above" the mascot is the last thing in a stack pinned `bottom` up
-    // from the window's bottom edge, so that is where its feet are.
-    const feet = place.mode === "above" ? window.height - place.bottom : 0;
-    left = mascotLeft(aim, hole, { width: mascotWidth, height: mascotHeight }, feet, window);
-  }
-
-  const mascot = (
-    <Animated.View
-      // Decoration: the card's own text is what a screen reader should land on.
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      pointerEvents="none"
-      style={[
-        s.mascot,
-        { width: mascotWidth, height: mascotHeight, transform: [{ translateY: bob }] },
-        place.mode === "center" ? { alignSelf: "center", marginBottom: -OVERLAP } : { marginLeft: left },
-        place.mode === "below" ? { marginBottom: -OVERLAP } : null,
-        place.mode === "above" ? { marginTop: -OVERLAP / 2 } : null,
-      ]}
-    >
-      <Image source={pose.source} style={s.mascotImage} contentFit="contain" />
-    </Animated.View>
-  );
-
-  const card = (
-    <View style={[s.cardSlot, { width: cardWidth }]}>
-      <View pointerEvents="none" style={s.cardShadow} />
-      <View style={s.card}>{children}</View>
-    </View>
-  );
-
-  if (place.mode === "center") {
-    return (
-      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, s.centre]}>
-        {mascot}
-        {card}
-      </View>
-    );
-  }
-  if (place.mode === "below") {
-    return (
-      <View pointerEvents="box-none" style={[s.beside, { top: place.top }]}>
-        {mascot}
-        {card}
-      </View>
-    );
-  }
+function Choice({ label, badge, onPress }: { label: string; badge?: string | null; onPress: () => void }) {
   return (
-    <View pointerEvents="box-none" style={[s.beside, { bottom: place.bottom }]}>
-      {card}
-      {mascot}
-    </View>
+    <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={s.choice} pressedStyle={s.pressed}>
+      <Text style={s.choiceText}>{label}</Text>
+      {badge ? <Text style={s.badge}>{badge}</Text> : <Text style={s.chev}>›</Text>}
+    </Tappable>
   );
 }
 
-function TourButton({
-  tone,
-  label,
-  onPress,
-  icon,
-  iconOnly = false,
-  grow = false,
-}: {
-  tone: "primary" | "outline" | "text";
-  label: string;
-  onPress: () => void;
-  /** A chevron: before the label for `back`, after it for `forward`. */
-  icon?: "back" | "forward";
-  /** A round button showing only the chevron; `label` is still what is read out. */
-  iconOnly?: boolean;
-  /** Takes the row's remaining width. */
-  grow?: boolean;
-}) {
-  const chevron = icon ? (
-    <Ionicons
-      name={icon === "back" ? "chevron-back" : "chevron-forward"}
-      size={18}
-      color={color.homeOutline}
-    />
-  ) : null;
-
-  if (tone === "text") {
-    return (
-      <Tappable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        pressedStyle={s.pressedText}
-        hitSlop={6}
-        style={s.textButton}
-      >
-        <Text style={[textStyle(type.primaryButton), { color: color.forest }]}>{label}</Text>
-      </Tappable>
-    );
-  }
-
-  return (
-    <View style={grow ? s.grow : null}>
-      {tone === "primary" ? <View pointerEvents="none" style={s.buttonShadow} /> : null}
-      <Tappable
-        onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        // Primary sinks onto its own shadow; outline has none and just dims.
-        pressedStyle={tone === "primary" ? s.pressedPrimary : s.pressedText}
-        style={[
-          s.button,
-          tone === "primary" ? s.buttonPrimary : s.buttonOutline,
-          iconOnly ? s.buttonRound : null,
-        ]}
-      >
-        {icon === "back" ? chevron : null}
-        {iconOnly ? null : (
-          <Text style={[textStyle(type.primaryButton), { color: color.homeOutline }]} numberOfLines={1}>
-            {label}
-          </Text>
-        )}
-        {icon === "forward" ? chevron : null}
-      </Tappable>
-    </View>
-  );
-}
-
-/**
- * A slow 6 px bob, so the mascot reads as alive rather than pasted on. Off
- * entirely under Reduce Motion — the value simply stays at 0.
- */
-function useBob(): Animated.Value {
-  const bob = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    let loop: Animated.CompositeAnimation | null = null;
-    let cancelled = false;
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .catch(() => false)
-      .then((reduced) => {
-        if (reduced || cancelled) return;
-        const leg = (toValue: number) =>
-          Animated.timing(bob, {
-            toValue,
-            duration: 1300,
-            easing: Easing.inOut(Easing.sin),
-            useNativeDriver: true,
-          });
-        loop = Animated.loop(Animated.sequence([leg(-6), leg(0)]));
-        loop.start();
-      });
-    return () => {
-      cancelled = true;
-      loop?.stop();
-    };
-  }, [bob]);
-  return bob;
-}
-
-const BUTTON_HEIGHT = 46;
-const CARD_RADIUS = 22;
+const shadow = { shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 15, shadowOffset: { width: 0, height: 12 }, elevation: 14 };
 
 const s = StyleSheet.create({
-  ring: {
-    position: "absolute",
-    borderWidth: RING,
-    borderColor: color.homeYellow,
-  },
-  centre: { justifyContent: "center", alignItems: "center" },
-  beside: { position: "absolute", left: 0, right: 0 },
-  mascot: { zIndex: 1 },
-  mascotImage: { width: "100%", height: "100%" },
-
-  cardSlot: { alignSelf: "center" },
-  cardShadow: {
-    position: "absolute",
-    top: SHADOW,
-    left: SHADOW,
-    right: -SHADOW,
-    bottom: -SHADOW,
-    borderRadius: CARD_RADIUS,
-    backgroundColor: color.homeOutline,
-  },
-  card: {
-    backgroundColor: color.surface,
-    borderRadius: CARD_RADIUS,
-    borderWidth: 2,
-    borderColor: color.homeOutline,
-    paddingHorizontal: 18,
-    paddingTop: 8,
-    paddingBottom: 16,
-  },
-
-  header: {
-    height: 44,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  headerAlone: { justifyContent: "center" },
-  dots: { flexDirection: "row", alignItems: "center", gap: 6, height: 24 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: color.dashed },
-  dotDone: { backgroundColor: color.accentGreen },
-  dotCurrent: { width: 20 },
-
-  title: { color: color.ink, marginTop: 2 },
-  body: { color: color.inkSecondary, marginTop: 6 },
-  centredText: { textAlign: "center" },
-  footnote: { color: color.inkSecondary, textAlign: "center" },
-
-  stack: { marginTop: 16, gap: 12 },
-  lastRow: { flexDirection: "row", gap: 8 },
-  row: {
-    marginTop: 16,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  grow: { flex: 1 },
-
-  button: {
-    height: BUTTON_HEIGHT,
-    borderRadius: BUTTON_HEIGHT / 2,
-    borderWidth: 2,
-    borderColor: color.homeOutline,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    paddingHorizontal: 20,
-  },
-  buttonPrimary: { backgroundColor: color.homeYellow },
-  buttonOutline: { backgroundColor: color.surface },
-  buttonRound: { width: BUTTON_HEIGHT, paddingHorizontal: 0 },
-  buttonShadow: {
-    position: "absolute",
-    top: 3,
-    left: 3,
-    right: -3,
-    bottom: -3,
-    borderRadius: BUTTON_HEIGHT / 2,
-    backgroundColor: color.homeOutline,
-  },
-  textButton: { height: 44, justifyContent: "center", paddingLeft: 12 },
-  pressedPrimary: { transform: [{ translateX: 3 }, { translateY: 3 }] },
-  pressedText: { opacity: 0.7 },
+  outline: { position: "absolute", borderWidth: 3, borderColor: rd.white },
+  halo: { position: "absolute", borderWidth: 2, borderColor: "rgba(255,255,255,0.45)" },
+  centre: { justifyContent: "center", paddingHorizontal: 20 },
+  bigCard: { backgroundColor: rd.white, borderRadius: 22, paddingHorizontal: 20, paddingBottom: 18, alignItems: "stretch", ...shadow },
+  bigChiggy: { width: 140, height: 140, alignSelf: "center" },
+  doneChiggy: { width: 130, height: 130, alignSelf: "center", marginTop: -86 },
+  bigTitle: { fontFamily: rf.display, fontSize: 24, color: rd.ink, textAlign: "center", marginTop: 4 },
+  wideGreen: { marginTop: 18, backgroundColor: rd.green, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
+  wideGreenText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
+  later: { marginTop: 6, paddingVertical: 10, alignItems: "center" },
+  laterText: { fontFamily: rf.semi, fontSize: 14.5, color: rd.muted },
+  choices: { gap: 8, marginTop: 16 },
+  choice: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: rd.line, borderRadius: 12, padding: 12 },
+  choiceText: { flex: 1, fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  badge: { backgroundColor: rd.yellow, borderRadius: 999, overflow: "hidden", paddingHorizontal: 9, paddingVertical: 3, fontFamily: rf.bold, fontSize: 12.5, color: rd.ink },
+  chev: { fontFamily: rf.regular, fontSize: 18, color: rd.muted },
+  stepCard: { position: "absolute", left: 16, right: 16, backgroundColor: rd.white, borderRadius: 18, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 12, ...shadow },
+  peek: { position: "absolute", right: 8, top: -58, width: 84, height: 84 },
+  progress: { flexDirection: "row", alignItems: "center", gap: 10 },
+  dots: { flexDirection: "row", gap: 5 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: DOT_OFF },
+  dotOn: { width: 18, backgroundColor: rd.green },
+  count: { fontFamily: rf.semi, fontSize: 12, color: "#8a8f85" },
+  title: { fontFamily: rf.display, fontSize: 20, color: rd.ink, marginTop: 10, paddingRight: 60 },
+  body: { fontFamily: rf.regular, fontSize: 14.5, lineHeight: 21, color: rd.ink2 },
+  tabChips: { flexDirection: "row", gap: 4, marginTop: 10 },
+  tabChip: { flex: 1, textAlign: "center", backgroundColor: rd.lineSoft, borderRadius: 6, overflow: "hidden", paddingVertical: 5, fontFamily: rf.bold, fontSize: 11.5, color: rd.ink },
+  buttons: { flexDirection: "row", alignItems: "center", marginTop: 12 },
+  skip: { fontFamily: rf.semi, fontSize: 14, color: "#8a8f85" },
+  back: { paddingVertical: 10, paddingHorizontal: 14 },
+  backText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink2 },
+  next: { backgroundColor: rd.green, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 18 },
+  nextText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.white },
+  pressed: { opacity: 0.8 },
 });

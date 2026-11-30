@@ -222,3 +222,17 @@ Updated each phase. Board numbers match the design canvas.
 - **Stories:** no listing sticker in the composer or the viewer (john's
   call). The Swap and View listing buttons still open the listing.
 - **Menu tab:** three lines instead of the dotted circle.
+
+## Phase 8: Tour
+
+- **Look:** the boards' warm-black scrim, white outline and halo round the
+  spotlight, step cards with dots and "N of 6", Chiggy peeking over the
+  corner, and Skip tour / Back / Next. The welcome and "You're all set"
+  cards are centred on the screen; the boards place them a little above
+  centre.
+- **Chiggy:** the step cards use the waving cut-out (the boards' peeking
+  Chiggy), not the pointing poses the old tour aimed at the target.
+- **"Post your first item +15":** the badge shows the points the server
+  says a first listing earns, and is hidden once you have posted.
+- **Step 5 copy** ("up to 15 points a day") matches today's quest rewards:
+  2 easy at 2, 2 medium at 3 and 1 hard at 5.
