@@ -185,3 +185,26 @@ Updated each phase. Board numbers match the design canvas.
   so it can still be dragged down to close. The buy button stays disabled
   because payments aren't open.
 - **Still in the old style:** the tour's overlay (Phase 8).
+
+## Fixes from the Phase 7 phone test (30 Nov 2026)
+
+- **Offers and accounts:** on a Premium listing, an account without Premium
+  now sees the Premium lock first, even when another of your accounts has an
+  offer on it. Your own accounts' posts on Home show no "Offer trade".
+- **Story replies:** a reply or reaction from a story goes as a new
+  `story_reply` chat message that shows the story's photo and title. The
+  server stores it like any message; a server-made preview (for example a
+  push notification) may show it as raw text until the server learns the
+  type.
+- **Quick replies in chat** ("Is this still available?") only show once the
+  chat has an offer, a shared listing or a story reply in it.
+- **Listing bar:** the locked button says "See Premium", because "See what
+  Premium includes" didn't fit beside Message and Save.
+- **Where you can meet (edit):** uses the post flow's hub picker (search,
+  list and map). Hubs the other trader already offers are listed first.
+- **Your post (Manage listings):** uses the Home post card.
+- **Share to story:** the sticker and caption can be dragged and pinched;
+  tap the caption to type. The "Your story" pill is gone (it did nothing).
+  The placement is sent with the story, but the server doesn't store it yet,
+  so viewers see the default placement until it does (needs a server change
+  and the owner's OK).
