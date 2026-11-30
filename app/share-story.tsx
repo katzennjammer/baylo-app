@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CloseIcon } from "../src/components/icons";
 import { StorySticker } from "../src/components/stories/StorySticker";
+import { Movable, type StoryLayout } from "../src/components/stories/Movable";
 import { rd, rf } from "../src/theme/redesign";
 import { Tappable } from "../src/components/Tappable";
 import { sizedImage } from "../src/media/image-url";
@@ -47,7 +48,7 @@ import { border, color, radius, size, space, textStyle, type } from "../src/them
 export default function ShareStoryScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const captionRef = useRef<TextInput>(null);
   const actingAsShop = getActingOrgId() !== null;
 
@@ -61,6 +62,13 @@ export default function ShareStoryScreen() {
 
   const [selected, setSelected] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
+  const [editingCaption, setEditingCaption] = useState(false);
+  // Where the sticker and caption sit (drag and pinch). Sent with the story;
+  // see useCreateStory for an older server that doesn't keep it.
+  const [layout, setLayout] = useState<Required<StoryLayout>>(() => ({
+    sticker: { x: 24 / Math.max(width, 1), y: 0.36, scale: 1 },
+    caption: { x: 20 / Math.max(width, 1), y: Math.min(0.8, 0.36 + 170 / Math.max(height, 1)), scale: 1 },
+  }));
 
   const inStory = useMemo(
     () => new Set((authors.find((a) => a.isOwn)?.stories ?? []).map((st) => st.item.id)),
@@ -79,7 +87,7 @@ export default function ShareStoryScreen() {
   const share = () => {
     if (!selected || create.isPending) return;
     create.mutate(
-      { itemId: selected, caption },
+      { itemId: selected, caption, layout },
       {
         onSuccess: close,
         onError: (e) => {
@@ -186,7 +194,6 @@ export default function ShareStoryScreen() {
   if (pick !== selected) setSelected(pick);
   const shown = listings.find((i) => i.id === pick) ?? null;
   const cover = shown?.images[0] ?? null;
-  const poster = actingAsShop ? { name: shop?.name ?? "Shop", avatar: shop?.logoUrl ?? null } : { name: personal.data?.user.name ?? "You", avatar: personal.data?.user.avatar ?? null };
 
   return (
     <KeyboardAvoidingView style={s.dark} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -204,7 +211,7 @@ export default function ShareStoryScreen() {
         <CloseIcon size={20} stroke={2.2} color="#ffffff" />
       </Tappable>
       <View style={[s.tools, { top: insets.top + 12 }]}>
-        <Tappable onPress={() => captionRef.current?.focus()} accessibilityRole="button" accessibilityLabel="Add text" style={s.tool}>
+        <Tappable onPress={() => setEditingCaption(true)} accessibilityRole="button" accessibilityLabel="Add text" style={s.tool}>
           <View style={s.toolCircle}>
             <Text style={s.toolGlyph}>Aa</Text>
           </View>
@@ -212,19 +219,45 @@ export default function ShareStoryScreen() {
         </Tappable>
       </View>
 
-      {shown ? <StorySticker item={shown} tilt={3} style={{ position: "absolute", left: 24, top: height * 0.36 }} /> : null}
+      {shown ? (
+        <Movable place={layout.sticker} screen={{ width, height }} onChange={(p) => setLayout((l) => ({ ...l, sticker: p }))}>
+          <StorySticker item={shown} tilt={3} />
+        </Movable>
+      ) : null}
 
-      <TextInput
-        ref={captionRef}
-        value={caption}
-        onChangeText={(v) => setCaption(v.slice(0, STORY_CAPTION_MAX))}
-        placeholder="Tap to add a caption"
-        placeholderTextColor="rgba(255,255,255,0.7)"
-        multiline
-        maxLength={STORY_CAPTION_MAX}
-        style={[s.caption, { top: height * 0.36 + 150 }]}
-        accessibilityLabel="Caption"
-      />
+      {/* The caption: drag and pinch it like the sticker; tap it to type. */}
+      {!editingCaption ? (
+        <Movable
+          place={layout.caption}
+          screen={{ width, height }}
+          onChange={(p) => setLayout((l) => ({ ...l, caption: p }))}
+          onTap={() => setEditingCaption(true)}
+          style={{ width: width - 40 }}
+        >
+          <Text style={[s.caption, !caption && s.captionPlaceholder]} accessibilityRole="button" accessibilityLabel={caption ? `Caption: ${caption}. Tap to edit` : "Add a caption"}>
+            {caption || "Tap to add a caption"}
+          </Text>
+        </Movable>
+      ) : (
+        <View style={[StyleSheet.absoluteFill, s.typing]}>
+          <TextInput
+            ref={captionRef}
+            value={caption}
+            onChangeText={(v) => setCaption(v.slice(0, STORY_CAPTION_MAX))}
+            onBlur={() => setEditingCaption(false)}
+            placeholder="Type a caption"
+            placeholderTextColor="rgba(255,255,255,0.7)"
+            multiline
+            autoFocus
+            maxLength={STORY_CAPTION_MAX}
+            style={[s.caption, { marginTop: height * 0.28 }]}
+            accessibilityLabel="Caption"
+          />
+          <Tappable onPress={() => setEditingCaption(false)} accessibilityRole="button" style={[s.doneTyping, { top: insets.top + 12 }]}>
+            <Text style={s.doneTypingText}>Done</Text>
+          </Tappable>
+        </View>
+      )}
 
       <View style={[s.bottom, { paddingBottom: insets.bottom + 16 }]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} keyboardShouldPersistTaps="handled">
@@ -246,12 +279,6 @@ export default function ShareStoryScreen() {
           })}
         </ScrollView>
         <View style={s.actions}>
-          <View style={s.whoPill}>
-            <View style={s.whoFace}>
-              {poster.avatar ? <Image source={{ uri: sizedImage(poster.avatar, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : <Text style={s.whoInitial}>{poster.name.trim().charAt(0).toUpperCase()}</Text>}
-            </View>
-            <Text style={s.whoText}>Your story</Text>
-          </View>
           <Tappable
             onPress={share}
             disabled={!pick || create.isPending}
@@ -301,7 +328,7 @@ const s = StyleSheet.create({
   toolCircle: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" },
   toolGlyph: { fontFamily: rf.bold, fontSize: 16, color: "#ffffff" },
   toolLabel: { fontFamily: rf.bold, fontSize: 10.5, color: "#ffffff" },
-  caption: { position: "absolute", left: 20, right: 20, textAlign: "center", fontFamily: rf.bold, fontSize: 22, color: "#ffffff", textShadowColor: "rgba(0,0,0,0.5)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
+  caption: { textAlign: "center", fontFamily: rf.bold, fontSize: 22, color: "#ffffff", textShadowColor: "rgba(0,0,0,0.5)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
   bottom: { position: "absolute", left: 12, right: 12, bottom: 0, gap: 10 },
   thumb: { width: 54, height: 54, borderRadius: 10, overflow: "hidden", borderWidth: 2, borderColor: "transparent", backgroundColor: "rgba(255,255,255,0.12)" },
   thumbOn: { borderColor: "#ffffff" },
@@ -310,7 +337,11 @@ const s = StyleSheet.create({
   whoFace: { width: 22, height: 22, borderRadius: 11, overflow: "hidden", backgroundColor: "#cfe3c8", alignItems: "center", justifyContent: "center" },
   whoInitial: { fontFamily: rf.bold, fontSize: 9, color: rd.green },
   whoText: { fontFamily: rf.bold, fontSize: 14, color: "#ffffff" },
-  sharePill: { flex: 1.4, alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff", borderRadius: 999, paddingVertical: 12 },
+  captionPlaceholder: { color: "rgba(255,255,255,0.75)" },
+  typing: { backgroundColor: "rgba(0,0,0,0.55)", paddingHorizontal: 20 },
+  doneTyping: { position: "absolute", right: 14, backgroundColor: "#ffffff", borderRadius: 999, paddingVertical: 8, paddingHorizontal: 16 },
+  doneTypingText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
+  sharePill: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff", borderRadius: 999, paddingVertical: 12 },
   shareText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
   pickPhoto: { borderRadius: 12, overflow: "hidden", backgroundColor: color.control },
   editBody: { padding: 16, gap: 10 },

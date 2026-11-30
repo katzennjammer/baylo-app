@@ -36,6 +36,7 @@ import { sizedImage } from "../src/media/image-url";
 import { PremiumTag } from "../src/components/PremiumTag";
 import { storyAvatar } from "../src/components/home/StoriesRow";
 import { StorySticker } from "../src/components/stories/StorySticker";
+import { readPlacement } from "../src/components/stories/Movable";
 import { useSendMessage } from "../src/api/messages";
 import { useKeyboardState } from "../src/components/auth-sheet";
 import { rd, rf } from "../src/theme/redesign";
@@ -344,11 +345,13 @@ export default function StoryViewer() {
   if (!story || !author) return <View style={s.root} />;
 
   const item = story.item;
+  const stickerAt = readPlacement(story.layout?.sticker);
+  const captionAt = readPlacement(story.layout?.caption);
 
   /**
    * Board H1's reactions and reply. The server has no story-reply endpoint,
-   * so both go to the author as an ordinary chat message that names the
-   * listing; the chat carries the conversation from there.
+   * so both go to the author as a `story_reply` chat message, which the chat
+   * draws with the story's photo; the chat carries on from there.
    */
   /** A `story_reply` message: the chat draws it with the story's photo. */
   const storyPayload = (extra: { text: string } | { reaction: string }) =>
@@ -469,14 +472,27 @@ export default function StoryViewer() {
           onPress={openListing}
           accessibilityRole="button"
           accessibilityLabel={`View listing: ${item.title}`}
-          style={[s.sticker, { top: height * 0.36 }]}
+          style={
+            stickerAt
+              ? [s.stickerPlaced, { left: stickerAt.x * width, top: stickerAt.y * height, transform: [{ scale: stickerAt.scale }] }]
+              : [s.sticker, { top: height * 0.36 }]
+          }
         >
-          <StorySticker item={item} />
+          <StorySticker item={item} tilt={stickerAt ? 3 : undefined} />
         </Tappable>
+        {/* A caption the poster placed sits where they put it. */}
+        {story.caption && captionAt ? (
+          <Text
+            style={[s.captionPlaced, { left: captionAt.x * width, top: captionAt.y * height, width: width - 40, transform: [{ scale: captionAt.scale }] }]}
+            pointerEvents="none"
+          >
+            {story.caption}
+          </Text>
+        ) : null}
 
         {/* ── bottom: caption, reactions + Swap, reply ── */}
         <View style={[s.bottom, { paddingBottom: (keyboardUp ? imeHeight : insets.bottom) + 18 }]} pointerEvents="box-none">
-          {story.caption ? (
+          {story.caption && !captionAt ? (
             <Text style={s.captionText} pointerEvents="none">{story.caption}</Text>
           ) : null}
           {item.perishable ? (
@@ -576,6 +592,8 @@ const AVATAR = 32;
 
 const s = StyleSheet.create({
   sticker: { position: "absolute", left: 20 },
+  stickerPlaced: { position: "absolute" },
+  captionPlaced: { position: "absolute", textAlign: "center", fontFamily: rf.bold, fontSize: 22, color: "#ffffff", textShadowColor: "rgba(0,0,0,0.5)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
   captionText: { fontFamily: rf.semi, fontSize: 16.5, color: "#ffffff", textShadowColor: "rgba(0,0,0,0.4)", textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
   reactRow: { flexDirection: "row", gap: 8 },
   react: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
