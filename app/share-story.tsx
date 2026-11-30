@@ -15,7 +15,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CloseIcon } from "../src/components/icons";
-import { StorySticker } from "../src/components/stories/StorySticker";
 import { Movable, type StoryLayout } from "../src/components/stories/Movable";
 import { rd, rf } from "../src/theme/redesign";
 import { Tappable } from "../src/components/Tappable";
@@ -219,13 +218,8 @@ export default function ShareStoryScreen() {
         </Tappable>
       </View>
 
-      {shown ? (
-        <Movable place={layout.sticker} screen={{ width, height }} onChange={(p) => setLayout((l) => ({ ...l, sticker: p }))}>
-          <StorySticker item={shown} tilt={3} />
-        </Movable>
-      ) : null}
-
-      {/* The caption: drag and pinch it like the sticker; tap it to type. */}
+      {/* The caption: drag and pinch it; tap it to type. No listing sticker
+          (john, 30 Nov): the photo and the words carry the story. */}
       {!editingCaption ? (
         <Movable
           place={layout.caption}

@@ -22,6 +22,10 @@ import { OPENING_BACKGROUND } from "../src/media/opening-tier";
 import { readOpeningTier } from "../src/media/opening-tier-store";
 import { sheetColor } from "../src/theme/auth-sheet-tokens";
 import { color } from "../src/theme/tokens";
+import { installNavGuard } from "../src/lib/nav-guard";
+
+// One press, one screen: see src/lib/nav-guard.ts.
+installNavGuard();
 
 /**
  * Created once, at module scope, NOT inside the component.

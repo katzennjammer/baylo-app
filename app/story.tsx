@@ -35,7 +35,6 @@ import { border, color, icon, radius, size, space, textStyle, type } from "../sr
 import { sizedImage } from "../src/media/image-url";
 import { PremiumTag } from "../src/components/PremiumTag";
 import { storyAvatar } from "../src/components/home/StoriesRow";
-import { StorySticker } from "../src/components/stories/StorySticker";
 import { readPlacement } from "../src/components/stories/Movable";
 import { useSendMessage } from "../src/api/messages";
 import { useKeyboardState } from "../src/components/auth-sheet";
@@ -345,7 +344,6 @@ export default function StoryViewer() {
   if (!story || !author) return <View style={s.root} />;
 
   const item = story.item;
-  const stickerAt = readPlacement(story.layout?.sticker);
   const captionAt = readPlacement(story.layout?.caption);
 
   /**
@@ -467,19 +465,6 @@ export default function StoryViewer() {
           </View>
         </View>
 
-        {/* ── board H1: the listing as a sticker on the photo ── */}
-        <Tappable
-          onPress={openListing}
-          accessibilityRole="button"
-          accessibilityLabel={`View listing: ${item.title}`}
-          style={
-            stickerAt
-              ? [s.stickerPlaced, { left: stickerAt.x * width, top: stickerAt.y * height, transform: [{ scale: stickerAt.scale }] }]
-              : [s.sticker, { top: height * 0.36 }]
-          }
-        >
-          <StorySticker item={item} tilt={stickerAt ? 3 : undefined} />
-        </Tappable>
         {/* A caption the poster placed sits where they put it. */}
         {story.caption && captionAt ? (
           <Text
@@ -591,8 +576,6 @@ function Avatar({ uri, name }: { uri: string | null; name: string }) {
 const AVATAR = 32;
 
 const s = StyleSheet.create({
-  sticker: { position: "absolute", left: 20 },
-  stickerPlaced: { position: "absolute" },
   captionPlaced: { position: "absolute", textAlign: "center", fontFamily: rf.bold, fontSize: 22, color: "#ffffff", textShadowColor: "rgba(0,0,0,0.5)", textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } },
   captionText: { fontFamily: rf.semi, fontSize: 16.5, color: "#ffffff", textShadowColor: "rgba(0,0,0,0.4)", textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
   reactRow: { flexDirection: "row", gap: 8 },
