@@ -59,7 +59,7 @@ import { usePullToRefresh } from "../../src/lib/pull-to-refresh";
 import { useRefetchOnFocus } from "../../src/lib/refetch-on-focus";
 import { border, color, radius, space } from "../../src/theme/tokens";
 import type { Item } from "../../src/api/types";
-import { businessCategoryLabel } from "../../src/lib/business-category";
+import { KNOWN_BUSINESS_CATEGORIES, businessCategoryLabel } from "../../src/lib/business-category";
 
 
 /** The category whose chip opens board 2e's food list. */
@@ -378,11 +378,15 @@ export default function MarketplaceScreen() {
     const picked = filters.businessCategories ?? [];
     const seen = new Set<string>();
     const out: MarketChip[] = [];
-    for (const f of businessFacets) {
+    // The server's counts when it sends them; every known shop type otherwise
+    // (an older server, or the first page still loading), so the row is never
+    // missing under "Shops only".
+    for (const f of businessFacets.length > 0 ? businessFacets : KNOWN_BUSINESS_CATEGORIES.map((c) => ({ businessCategory: c, label: "", count: null as number | null }))) {
+      if (!f.businessCategory) continue;
       seen.add(f.businessCategory);
       out.push({
         key: `cat-${f.businessCategory}`,
-        label: `${f.label || businessCategoryLabel(f.businessCategory)} · ${f.count}`,
+        label: f.count != null ? `${f.label || businessCategoryLabel(f.businessCategory)} · ${f.count}` : f.label || businessCategoryLabel(f.businessCategory),
         selected: picked.includes(f.businessCategory),
         onPress: () => toggleBusinessCategory(f.businessCategory),
       });
