@@ -55,6 +55,8 @@ export function StoriesRow({
 
   return (
     <View style={{ backgroundColor: rd.white }}>
+      {/* The section label (30 Nov 2026), as on the approved mockup. */}
+      <Text style={s.label} accessibilityRole="header">Stories</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rail}>
         {me ? (
           <OwnCard
@@ -159,7 +161,8 @@ export function storyAvatar(author: StoryAuthor): string | null {
 }
 
 const s = StyleSheet.create({
-  rail: { paddingVertical: 12, paddingHorizontal: 12, gap: 8 },
+  label: { fontFamily: rf.bold, fontSize: 16, color: rd.ink, paddingHorizontal: 14, paddingTop: 4 },
+  rail: { paddingTop: 10, paddingBottom: 12, paddingHorizontal: 12, gap: 8 },
   card: { width: 96, height: 160, borderRadius: 12, overflow: "hidden", backgroundColor: rd.control, justifyContent: "flex-end", padding: 8 },
   shade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.16)" },
   cardName: { fontFamily: rf.semi, fontSize: 12, color: rd.white, textShadowColor: "rgba(0,0,0,0.7)", textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },

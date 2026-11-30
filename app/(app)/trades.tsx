@@ -547,7 +547,9 @@ const s = StyleSheet.create({
   actionGreen: { backgroundColor: rd.green },
   actionGrey: { backgroundColor: rd.control },
   actionText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
-  end: { marginTop: "auto", marginBottom: 18, alignItems: "center", gap: 6, paddingTop: 12 },
+  // Right under the list (or the tabs, when there is none), not pushed to the
+  // foot of the page: with the dock there it read as lost at the bottom.
+  end: { marginTop: 28, marginBottom: 18, alignItems: "center", gap: 6, paddingTop: 12 },
   endTitle: { fontFamily: rf.bold, fontSize: 15, color: rd.ink, textAlign: "center" },
   endBody: { fontFamily: rf.regular, fontSize: 13, color: rd.muted, textAlign: "center", maxWidth: 260 },
 });

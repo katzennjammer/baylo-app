@@ -209,7 +209,11 @@ export function AppHeader({
             Baylo<Text style={s.wordmarkDot}>.</Text>
           </Text>
 
-          <View style={[s.actions, { gap: tight ? space.header.gapTight : space.header.gap }]}>
+          {/* Four icons sit here since the bell came back (floating dock, 30
+              Nov 2026), so in that bar they pack closer: the wordmark is what
+              yields when space runs out, and "Bay…" on a 360 phone was the
+              result. */}
+          <View style={[s.actions, { gap: topTabs ? (tight ? 0 : 2) : tight ? space.header.gapTight : space.header.gap }]}>
             <View ref={topTabs ? tourTarget("leaves") : undefined} collapsable={false}>
             <LeavesPill
               // A dash, not 0. Before the first response lands the balance is
@@ -228,6 +232,7 @@ export function AppHeader({
                 label="Quests"
                 count={questBadge}
                 tight={tight}
+                compact={topTabs}
                 onPress={() => router.push("/quests")}
               >
                 <QuestIcon
@@ -245,6 +250,7 @@ export function AppHeader({
                 label="Search"
                 count={0}
                 tight={tight}
+                compact={topTabs}
                 // The full search page (boards 1c/1d/1j, phase 2): listings,
                 // people, shops and hubs in one box.
                 onPress={() => router.push("/search")}
@@ -265,6 +271,7 @@ export function AppHeader({
               label="Notifications"
               count={unread?.notifications ?? 0}
               tight={tight}
+              compact={topTabs}
               // It opens something now. This was `() => {}` for the life of the
               // client while the badge beside it reported a real, accurate,
               // unreachable number — see the note at the top of
@@ -283,6 +290,7 @@ export function AppHeader({
               label="Messages"
               count={unread?.messageConversations ?? 0}
               tight={tight}
+              compact={topTabs}
               onPress={() => router.push("/messages")}
             >
               <MessageIcon
@@ -384,12 +392,15 @@ function HeaderIconButton({
   label,
   count,
   tight,
+  compact = false,
   onPress,
   children,
 }: {
   label: string;
   count: number;
   tight: boolean;
+  /** Narrower, for the four-icon top bar. Height (the thumb's axis) is kept. */
+  compact?: boolean;
   onPress: () => void;
   children: React.ReactNode;
 }) {
@@ -399,7 +410,7 @@ function HeaderIconButton({
       accessibilityRole="button"
       accessibilityLabel={count > 0 ? `${label}, ${count} unread` : label}
       style={{
-        width: tight ? size.control.headerIconTight : size.control.headerIcon,
+        width: compact ? (tight ? 34 : 38) : tight ? size.control.headerIconTight : size.control.headerIcon,
         height: size.control.headerIcon,
         alignItems: "center",
         justifyContent: "center",

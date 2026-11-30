@@ -1,33 +1,26 @@
 import { Image } from "expo-image";
-import { useCallback, useState } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { useHome } from "../../api/home";
 import { MASCOT } from "../../media/mascots";
-import { videoKit } from "../../media/video-kit";
-import { VideoFallback } from "../../media/VideoFallback";
 import { rd, rf } from "../../theme/redesign";
-import { color } from "../../theme/tokens";
-import { useMascotMotion, WaveVideo } from "../home-redesign/HeroBanner";
+import { useMascotMotion } from "../home-redesign/HeroBanner";
 
 /**
  * THE HOME HEADER (30 Nov 2026, the "soft wave" pick on the live mockup).
  *
  * A full-width green band at the top of Home: the date, a big greeting, your
- * points in yellow, and Chiggy waving on the right -- the same wave video the
- * old Home banner played (HeroBanner), with the same rules: it plays only
- * while Home is focused and the app is in front, and never under reduced
- * motion or power saving, where the still celebrating Chiggy stands in. The
+ * points in yellow, and Chiggy waving on the right. The wave is the
+ * transparent animated WebP (Duck_wave.webp), not the old banner's MP4: the
+ * MP4 carries its own green backdrop, which showed as a box on the phone. It
+ * animates only while Home is focused and the app is in front, and never
+ * under reduced motion or power saving, where the still Chiggy stands in. The
  * bottom edge is a soft wave into the page.
  *
  * No buttons: Market is in the dock and Quests is in the top bar.
- *
- * The band's green is sampled from the video's own backdrop, so Chiggy's
- * square sits in it without a visible edge.
  */
 
-/** The wave video's backdrop, sampled from its frames. */
 const BAND = "#25603f";
 const WAVE_H = 40;
 
@@ -41,8 +34,6 @@ export function HomeHeader() {
   const { viewer, acting } = useHome();
   const { width } = useWindowDimensions();
   const { focused, foreground, reduceMotion, powerSaver } = useMascotMotion();
-  const [videoFailed, setVideoFailed] = useState(false);
-  const failVideo = useCallback(() => setVideoFailed(true), []);
 
   const now = new Date();
   const date = now
@@ -53,8 +44,7 @@ export function HomeHeader() {
   const first = acting ? acting.name : name.split(/\s+/)[0];
   const points = acting ? acting.leaves : viewer?.leaves;
 
-  const videoOn = reduceMotion === false && powerSaver === false && !videoFailed && !!videoKit;
-  const stillOn = !videoOn && (videoFailed || reduceMotion === true || powerSaver === true || !videoKit);
+  const animate = focused && foreground && reduceMotion === false && powerSaver === false;
   const duck = Math.min(150, Math.round(width * 0.38));
 
   return (
@@ -72,13 +62,12 @@ export function HomeHeader() {
       </View>
 
       <View style={[s.duck, { width: duck, height: duck }]} pointerEvents="none">
-        {videoOn ? (
-          <VideoFallback what="Home header mascot video" fallback={<Still />}>
-            <WaveVideo focused={focused && foreground} onFailure={failVideo} />
-          </VideoFallback>
-        ) : stillOn ? (
-          <Still />
-        ) : null}
+        <Image
+          source={animate ? MASCOT.waveWebp : MASCOT.celebrateTrimmed}
+          contentFit="contain"
+          style={StyleSheet.absoluteFill}
+          accessible={false}
+        />
       </View>
 
       <Svg
@@ -89,14 +78,10 @@ export function HomeHeader() {
         style={s.wave}
         pointerEvents="none"
       >
-        <Path d="M0 0 Q90 40 185 22 T370 40 V44 H0 Z" fill={color.surface} />
+        <Path d="M0 0 Q90 40 185 22 T370 40 V44 H0 Z" fill={rd.white} />
       </Svg>
     </View>
   );
-}
-
-function Still() {
-  return <Image source={MASCOT.celebrateTrimmed} contentFit="contain" style={StyleSheet.absoluteFill} accessible={false} />;
 }
 
 const s = StyleSheet.create({
@@ -106,6 +91,6 @@ const s = StyleSheet.create({
   hello: { fontFamily: rf.display, fontSize: 34, lineHeight: 36, color: rd.white, marginTop: 8, marginBottom: 10 },
   points: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: "#dce9de" },
   pointsNum: { fontFamily: rf.bold, fontSize: 16, color: rd.yellow },
-  duck: { position: "absolute", right: 0, bottom: WAVE_H - 6, overflow: "hidden" },
+  duck: { position: "absolute", right: 4, bottom: WAVE_H - 20 },
   wave: { position: "absolute", left: 0, bottom: -1 },
 });

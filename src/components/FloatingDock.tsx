@@ -18,8 +18,9 @@ import { RdFace } from "./profile/RdProfile";
  * Replaces the six-icon row under the top bar. A dark pill holds four tabs
  * (Home, Market, Trades, and your photo for the Profile/menu page), and a
  * separate yellow circle beside it is Post. Tapping Post opens a speed dial:
- * three labelled round buttons rise above it (Post an item, Post food, Share
- * to your story) and the + turns into ×.
+ * labelled round buttons rise above it (Post an item, Share to your story)
+ * and the + turns into ×. Food is posted from Post an item, as before (john
+ * took the separate Post food choice out after trying it, 30 Nov 2026).
  *
  * While the list under it scrolls down the dock slides away; a small dark
  * circle stays at the bottom left, and tapping it (or scrolling up) brings the
@@ -44,7 +45,6 @@ const DOCK_PATHS = new Set(["/", "/marketplace", "/trades", "/profile", "/people
 
 const POST_ACTIONS = [
   { key: "item", label: "Post an item", href: "/post-item", bg: "#e7f3e9", ink: rd.green, Glyph: BoxGlyph },
-  { key: "food", label: "Post food", href: "/post-item?kind=food", bg: "#fff4d6", ink: "#b8901c", Glyph: BowlGlyph },
   { key: "story", label: "Share to your story", href: "/share-story", bg: "#f1e8f8", ink: "#7a3fb0", Glyph: StoryGlyph },
 ] as const;
 
@@ -211,15 +211,6 @@ function BoxGlyph(p: { size: number; color: string; stroke?: number }) {
     <Glyph {...p}>
       <Path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
       <Path d="M4 7.5l8 4.5 8-4.5M12 12v9" />
-    </Glyph>
-  );
-}
-
-function BowlGlyph(p: { size: number; color: string; stroke?: number }) {
-  return (
-    <Glyph {...p}>
-      <Path d="M4 12h16a8 8 0 0 1-16 0z" />
-      <Path d="M9 4c0 2 2 2 2 4M14 4c0 2 2 2 2 4" />
     </Glyph>
   );
 }
