@@ -145,6 +145,9 @@ Updated each phase. Board numbers match the design canvas.
   the tour's overlay (Phase 8). Both change with their own phase.
 - **Hub map card (13):** a "See all N listings" button under the thumbnails
   opens the hub's page. The board has no button there; john asked for it.
+- **Post review preview (18):** uses the Home feed's own post card instead of
+  the board's compact preview, so the preview matches the feed exactly
+  (john's call). The description isn't on it, as in the feed.
 - **Reviews (7c):** the traded item shows as a small photo with its title.
   Old reviews whose item has no photo show Chiggy with the box.
 - **Ended trades:** called off, declined and finished trades no longer offer

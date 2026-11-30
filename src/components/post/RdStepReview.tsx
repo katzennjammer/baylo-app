@@ -1,4 +1,3 @@
-import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 
 import { useHubs } from "../../api/hubs";
@@ -6,13 +5,12 @@ import { CATEGORY_LABELS, conditionLabel } from "../../api/post";
 import type { ActingOrg } from "../../api/organizations";
 import { useProfileMe } from "../../api/profile";
 import { bracketLabel, bracketOf } from "../../lib/brackets";
-import { leadPhoto } from "../../post/photos";
 import { effectiveValue, photoProblem, unitLabel, usePost } from "../../post/state";
 import { rd, rf } from "../../theme/redesign";
-import { RdFace, RdPremiumTag } from "../profile/RdProfile";
 import { shortPlace } from "../profile/profile-data";
+import type { Item } from "../../api/types";
+import { FeedCard } from "../home/FeedCard";
 import { Tappable } from "../Tappable";
-import { rdPost } from "./rd-post";
 
 /** The points a first listing earns, when the server's task list says. */
 export function useFirstListingReward(): number | null {
@@ -32,7 +30,6 @@ export function RdStepReview({ actingShop }: { actingShop?: ActingOrg }) {
   const hubsQuery = useHubs();
   const user = me.data?.user;
   const premium = !actingShop && (me.data?.reputation?.premium === true || me.data?.reputation?.vip === true);
-  const lead = leadPhoto(state.photos);
   const value = effectiveValue(state);
   const hubNames = state.hubIds.map((id) => hubsQuery.data?.hubs.find((h) => h.id === id)?.name).filter(Boolean) as string[];
   const firstHubCity = state.hubIds.map((id) => hubsQuery.data?.hubs.find((h) => h.id === id)?.city).find(Boolean);
@@ -40,8 +37,54 @@ export function RdStepReview({ actingShop }: { actingShop?: ActingOrg }) {
   const name = actingShop?.name ?? user?.name ?? "You";
   const problems = state.photos.filter((p) => photoProblem(p) !== null).length;
   const bracket = value !== null ? bracketLabel(bracketOf(value)) : null;
-  const strip = [bracket, state.isPerishable ? `${state.tradeWithinHours}-hour window` : null, hubNames.length ? `${hubNames.length} Safe ${hubNames.length === 1 ? "Hub" : "Hubs"}` : null].filter(Boolean).join(" · ");
   const body = (state.description ?? "").trim() || state.title.trim();
+
+  const previewItem: Item = {
+    id: "preview",
+    title: state.title.trim() || "Your listing",
+    description: body,
+    images: state.photos.map((p) => p.localUri),
+    category: state.category ?? "OTHER",
+    categoryLabel: state.category ? CATEGORY_LABELS[state.category] : "No category",
+    condition: state.condition,
+    conditionLabel: state.isPerishable ? (state.quantity ? `${state.quantity} ${unitLabel(state.quantityUnit)}` : "Perishable") : conditionLabel(state.condition),
+    valueLeaves: value,
+    suggestedLeaves: null,
+    valuationSource: null,
+    status: "AVAILABLE",
+    hiddenByModerator: false,
+    valueRejectionReason: null,
+    wanted: null,
+    perishable: state.isPerishable
+      ? {
+          quantity: state.quantity ? Number(state.quantity) : null,
+          quantityUnit: state.quantityUnit,
+          tradeWithinHours: state.tradeWithinHours,
+          expiresAt: new Date(Date.now() + state.tradeWithinHours * 3_600_000).toISOString(),
+          expired: false,
+        }
+      : null,
+    lookingFor: state.returnCategories,
+    lookingForLabels: state.returnCategories.map((c) => CATEGORY_LABELS[c]),
+    pickup: null,
+    owner: {
+      id: user?.id ?? "me",
+      name,
+      avatar: actingShop ? actingShop.logoUrl : user?.avatar ?? null,
+      location: place,
+      rating: me.data?.reputation?.rating ?? user?.rating ?? 0,
+      totalTrades: user?.totalTrades ?? 0,
+      lifetimeLeaves: user?.lifetimeLeaves ?? 0,
+      rank: user?.rank.label ?? "",
+      trustTier: actingShop ? null : me.data?.reputation?.tier ?? null,
+      featuredAchievement: null,
+      premium,
+      org: actingShop ? { id: actingShop.id, name: actingShop.name, logoUrl: actingShop.logoUrl, businessCategory: "", verified: actingShop.verified } : null,
+    },
+    stats: { likes: 0, liked: false, comments: 0 },
+    safeZones: (hubsQuery.data?.hubs ?? []).filter((h) => state.hubIds.includes(h.id)),
+    createdAt: new Date().toISOString(),
+  };
 
   const rows: { label: string; value: string; step: number }[] = [
     { label: "Photos", value: `${state.photos.length} ${state.photos.length === 1 ? "photo" : "photos"}${problems ? ` · ${problems} need${problems === 1 ? "s" : ""} a look` : ""}`, step: 0 },
@@ -58,27 +101,11 @@ export function RdStepReview({ actingShop }: { actingShop?: ActingOrg }) {
   return (
     <View style={{ paddingBottom: 24 }}>
       <Text style={s.eyebrow}>PREVIEW · HOW OTHERS WILL SEE IT</Text>
-      <View style={s.card}>
-        <View style={s.head}>
-          <RdFace uri={actingShop ? actingShop.logoUrl : user?.avatar} name={name} size={40} bg={actingShop ? "#f4efe4" : "#cfe3c8"} letters={actingShop ? 2 : 1} fontSize={16} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <View style={s.nameRow}>
-              <Text style={s.name} numberOfLines={1}>{name}</Text>
-              {premium ? <RdPremiumTag small /> : null}
-            </View>
-            <Text style={rdPost.small} numberOfLines={1}>{["Just now", place].filter(Boolean).join(" · ")}</Text>
-          </View>
-          <Text style={s.more}>···</Text>
-        </View>
-        {body ? <Text style={s.body}>{body}</Text> : null}
-        {lead ? <Image source={{ uri: lead.localUri }} contentFit="cover" style={s.photo} /> : <View style={[s.photo, { backgroundColor: rd.control }]} />}
-        <View style={s.strip}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.stripTitle} numberOfLines={1}>{state.title || "Your listing"}</Text>
-            {strip ? <Text style={rdPost.small} numberOfLines={1}>{strip}</Text> : null}
-          </View>
-          <View style={s.offer}><Text style={s.offerText}>Send offer</Text></View>
-        </View>
+      {/* The listing exactly as the Home feed draws it (john, 30 Nov 2026):
+          the same card, fed a listing built from the answers so far. Nothing
+          on it is tappable here. */}
+      <View pointerEvents="none" style={s.card}>
+        <FeedCard item={previewItem} />
       </View>
 
       <View style={{ paddingHorizontal: 16, paddingTop: 6 }}>
@@ -96,17 +123,7 @@ export function RdStepReview({ actingShop }: { actingShop?: ActingOrg }) {
 
 const s = StyleSheet.create({
   eyebrow: { paddingTop: 12, paddingHorizontal: 16, paddingBottom: 6, fontFamily: rf.bold, fontSize: 13, letterSpacing: 0.4, color: rd.muted },
-  card: { marginHorizontal: 12, borderWidth: 1, borderColor: rd.line, borderRadius: 14, overflow: "hidden", backgroundColor: rd.white },
-  head: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 10, paddingHorizontal: 14, paddingBottom: 4 },
-  nameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  name: { flexShrink: 1, fontFamily: rf.bold, fontSize: 15, color: rd.ink },
-  more: { width: 36, textAlign: "center", fontFamily: rf.bold, fontSize: 20, color: rd.muted },
-  body: { paddingHorizontal: 14, paddingBottom: 8, fontFamily: rf.regular, fontSize: 15, lineHeight: 21, color: rd.ink },
-  photo: { width: "100%", height: 170 },
-  strip: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: "#f6f7f4" },
-  stripTitle: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
-  offer: { backgroundColor: rd.green, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 12 },
-  offerText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.white },
+  card: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: rd.line, backgroundColor: rd.white },
   row: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
   rowLabel: { width: 96, fontFamily: rf.regular, fontSize: 13.5, color: rd.muted },
   rowValue: { flex: 1, fontFamily: rf.semi, fontSize: 14, color: rd.ink },
