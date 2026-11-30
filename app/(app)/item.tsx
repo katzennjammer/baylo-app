@@ -70,10 +70,10 @@ import {
 } from "../../src/theme/tokens";
 import type { Item, SafeZoneHub } from "../../src/api/types";
 import { showDialog } from "../../src/components/dialog";
-import { listingUrl, shareListing } from "../../src/lib/share";
+import { listingUrl } from "../../src/lib/share";
 import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
-import { SendToChatSheet } from "../../src/components/messages/SendToChatSheet";
+import { ShareListingSheet } from "../../src/components/messages/ShareListingSheet";
 import { sizedImage } from "../../src/media/image-url";
 import { useQueryClient } from "@tanstack/react-query";
 import { confirmRelist } from "../../src/api/relist";
@@ -429,12 +429,9 @@ export default function ItemDetailScreen() {
     );
   };
 
-  // The listing's public web link, not just its title: see src/lib/share.ts.
-  const onShare = () => {
-    void shareListing(item).then(({ ok }) => {
-      if (!ok) showDialog("Could not share", "This build has no Baylo web address set, so there is no link to send yet.");
-    });
-  };
+  // Board 3c: one sheet for Messages and for outside Baylo (src/lib/share.ts
+  // still makes the link; "More" there opens the OS sheet).
+  const onShare = () => setSendingToChat(true);
 
   // ── Board 3 / 3b / 2f / 2g / 3d, from here down (redesign phase 2) ──────
   const area = listingArea(item);
@@ -973,7 +970,7 @@ export default function ItemDetailScreen() {
           )}
         </SheetShell>
       ) : null}
-      {sendingToChat ? <SendToChatSheet item={item} onClose={() => setSendingToChat(false)} /> : null}
+      {sendingToChat ? <ShareListingSheet item={item} onClose={() => setSendingToChat(false)} /> : null}
       <EditListingSheet
         item={editing ? item : null}
         onClose={() => setEditing(false)}

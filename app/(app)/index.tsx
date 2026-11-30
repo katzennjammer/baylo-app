@@ -26,7 +26,7 @@ import { useLike } from "../../src/api/social";
 import { usePullToRefresh } from "../../src/lib/pull-to-refresh";
 import { useRefetchOnFocus } from "../../src/lib/refetch-on-focus";
 import { useTabReselect } from "../../src/lib/tab-reselect";
-import { shareListing } from "../../src/lib/share";
+import { ShareListingSheet } from "../../src/components/messages/ShareListingSheet";
 import type { Item } from "../../src/api/types";
 
 /**
@@ -118,6 +118,7 @@ export default function HomeScreen() {
    */
   const [menuId, setMenuId] = useState<string | null>(null);
   const [commentsId, setCommentsId] = useState<string | null>(null);
+  const [sharingId, setSharingId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   // `mutate`, not the whole mutation object. useMutation() returns a NEW object
   // on every render — it carries isPending and friends — so depending on it
@@ -184,10 +185,8 @@ export default function HomeScreen() {
     [like],
   );
 
-  /** The OS share sheet, with a link to the listing's public web page. */
-  const onShare = useCallback((item: Item) => {
-    void shareListing(item);
-  }, []);
+  /** Board 3c: Send in Messages, or share outside Baylo. */
+  const onShare = useCallback((item: Item) => setSharingId(item.id), []);
 
   const openMenu = useCallback((item: Item) => setMenuId(item.id), []);
   const openComments = useCallback((item: Item) => setCommentsId(item.id), []);
@@ -245,6 +244,7 @@ export default function HomeScreen() {
   const byId = (id: string | null) => (id ? (feed.find((i) => i.id === id) ?? null) : null);
   const menuItem = byId(menuId);
   const commentsItem = byId(commentsId);
+  const sharingItem = byId(sharingId);
   const editingItem = byId(editingId);
 
   const hasCache = viewer !== undefined;
@@ -374,6 +374,7 @@ export default function HomeScreen() {
       />
 
       <CommentsSheet item={commentsItem} onClose={() => setCommentsId(null)} />
+      {sharingItem ? <ShareListingSheet item={sharingItem} onClose={() => setSharingId(null)} /> : null}
 
       {/* The floating "Need help?" helper (board 1k), over the feed. */}
       <SearchHelper />
