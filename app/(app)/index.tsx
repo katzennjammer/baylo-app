@@ -13,6 +13,8 @@ import { FeedError } from "../../src/components/home/FeedError";
 import { FeedSkeleton } from "../../src/components/home/FeedSkeleton";
 import { ListingMenu } from "../../src/components/home/ListingMenu";
 import { StoriesRow } from "../../src/components/home/StoriesRow";
+import { ChiggyCard } from "../../src/components/home/ChiggyCard";
+import { HomeFood } from "../../src/components/home/HomeFood";
 import { SearchHelper } from "../../src/components/search-helper/SearchHelper";
 import { Composer } from "../../src/components/home/Composer";
 import { useTutorialAutoStart } from "../../src/tutorial/store";
@@ -308,7 +310,9 @@ export default function HomeScreen() {
               avatar={viewer?.avatar ?? null}
             />
             <Divider />
+            {viewer ? <ChiggyCard name={acting?.name ?? viewer.name} /> : null}
             <StoriesRow viewer={viewer} actingAsShop={acting !== null} />
+            <HomeFood />
           </>
         }
         ListEmptyComponent={
