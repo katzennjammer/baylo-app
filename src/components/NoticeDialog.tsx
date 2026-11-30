@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 
 import type { MascotPose } from "../media/mascots";
-import { border, color, popup, radius, space, textStyle, type } from "../theme/tokens";
+import { rd, rf } from "../theme/redesign";
 import { PopupActions, PopupButton, PopupSheet } from "./PopupSheet";
 
 export function NoticeDialog({
@@ -54,11 +54,11 @@ export function NoticeDialog({
           ) : null}
           <View style={s.previewCopy}>
             {listingPreview.title ? (
-              <Text style={[textStyle(type.itemTitle), s.previewTitle]} numberOfLines={1}>
+              <Text style={s.previewTitle} numberOfLines={1}>
                 {listingPreview.title}
               </Text>
             ) : null}
-            <Text style={[textStyle(type.metadata), s.previewStatus]}>
+            <Text style={s.previewStatus}>
               Live in the marketplace
             </Text>
           </View>
@@ -91,26 +91,18 @@ export function NoticeDialog({
 
 const s = StyleSheet.create({
   preview: {
-    minHeight: popup.previewThumbnail + popup.previewPadding * 2,
     flexDirection: "row",
     alignItems: "center",
-    gap: popup.previewPadding,
-    marginTop: space.sheet.groupGap,
-    padding: popup.previewPadding,
-    borderWidth: border.dashed,
-    borderColor: color.homeOutline,
-    borderStyle: "dashed",
-    borderRadius: popup.previewRadius,
-    backgroundColor: color.inset,
+    gap: 12,
+    marginTop: 16,
+    padding: 8,
+    borderRadius: 12,
+    backgroundColor: rd.lineSoft,
   },
-  previewImage: {
-    width: popup.previewThumbnail,
-    height: popup.previewThumbnail,
-    borderRadius: radius.dPhoto,
-  },
+  previewImage: { width: 56, height: 56, borderRadius: 8 },
   previewCopy: { flex: 1, minWidth: 0 },
-  previewTitle: { color: color.homeOutline },
-  previewStatus: { color: color.inkSecondary, marginTop: 2 },
+  previewTitle: { fontFamily: rf.semi, fontSize: 14.5, color: rd.ink },
+  previewStatus: { fontFamily: rf.regular, fontSize: 12.5, color: rd.green, marginTop: 2 },
   secondarySlot: { flex: 35 },
   primarySlot: { flex: 65 },
 });

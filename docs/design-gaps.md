@@ -137,6 +137,14 @@ Updated each phase. Board numbers match the design canvas.
 
 ## Fixes from the phone test (30 Nov 2026)
 
+- **Pop-ups:** no board draws a dialog. Every dialog, notice and failure
+  pop-up now shares one sheet built from the boards' parts: white, a grab
+  handle, Chiggy in a soft disc, flat green, grey or red buttons with no
+  outline or offset shadow.
+- **Still in the old style:** the Home greeting card's buttons (Phase 7) and
+  the tour's overlay (Phase 8). Both change with their own phase.
+- **Hub map card (13):** a "See all N listings" button under the thumbnails
+  opens the hub's page. The board has no button there; john asked for it.
 - **Reviews (7c):** the traded item shows as a small photo with its title.
   Old reviews whose item has no photo show Chiggy with the box.
 - **Ended trades:** called off, declined and finished trades no longer offer

@@ -166,6 +166,11 @@ function HubCard({ hub, here, bottom, onOpen, onItem }: { hub: SafeZoneHub; here
           ))}
         </ScrollView>
       ) : null}
+      {items.length > 0 ? (
+        <Tappable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`See all ${n} listings at ${hub.name}`} style={s.seeAll} pressedStyle={{ backgroundColor: rd.lineSoft }}>
+          <Text style={s.seeAllText}>{`See all ${n} listings ›`}</Text>
+        </Tappable>
+      ) : null}
     </View>
   );
 }
@@ -197,4 +202,6 @@ const s = StyleSheet.create({
   thumbImg: { width: 110, height: 84, borderRadius: 10 },
   thumbBracket: { fontFamily: rf.bold, fontSize: 12, color: rd.green },
   thumbTitle: { fontFamily: rf.semi, fontSize: 13, color: rd.ink },
+  seeAll: { height: 44, borderRadius: 10, borderWidth: 1, borderColor: rd.chipLine, alignItems: "center", justifyContent: "center" },
+  seeAllText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
 });
