@@ -1,21 +1,20 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect } from "react";
-import { ActivityIndicator, ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
-import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from "react-native-svg";
+import { Path, Rect } from "react-native-svg";
 
 import { getActingOrgId } from "../src/api/org-context";
 import { useOrganizations } from "../src/api/organizations";
 import { useProfileMe, usePublicProfile } from "../src/api/profile";
-import { LockIcon } from "../src/components/offer/icons";
 import { OfferSheet } from "../src/components/offer/OfferSheet";
 import { Glyph, LeafIcon, StarIcon, StoreIcon, type IconProps } from "../src/components/icons";
+import { RdLock } from "../src/components/market/glyphs";
 import { Tappable } from "../src/components/Tappable";
 import { BRACKET_COUNT, bracketLabel, PREMIUM_MIN_BRACKET, VIP_MIN_BRACKET } from "../src/lib/brackets";
 import { MASCOT } from "../src/media/mascots";
 import {
   hasPremiumAccess,
-  PREMIUM_BETA_NOTE,
   PREMIUM_BRIDGE_FEE_PER_BRACKET,
   PREMIUM_PRICE,
   PREMIUM_TERM_LABEL,
@@ -23,15 +22,7 @@ import {
 } from "../src/lib/premium";
 import { BRIDGE_FEE_PER_BRACKET } from "../src/lib/trade-rules";
 import { noteOpeningReputation } from "../src/media/opening-tier-store";
-import {
-  offerBorder,
-  offerColor,
-  offerIcon,
-  offerRadius,
-  offerSpace,
-  offerType,
-  textStyle,
-} from "../src/theme/offer-tokens";
+import { rd, rf } from "../src/theme/redesign";
 
 /**
  * The Premium sheet — the ONE paywall.
@@ -52,14 +43,14 @@ import {
  * first-run prompt this one is dismissible: a scrim tap, the back gesture, a
  * drag down on the handle, or `Done`, all of which pop the route.
  *
- * ── THE LAYOUT ───────────────────────────────────────────────────────────────
+ * ── THE LAYOUT (board 3e) ───────────────────────────────────────────────────
  *
- * A storefront paywall, top to bottom: a green-wash hero with a cloud-shaped
- * top, sparkles and Baylo's leaf-holding duck; a large
- * two-line Bricolage headline with its payoff in forest green; one plan card
- * (term, a BETA tag, the price, the beta note); `What's included for you`; and
- * a dark pill button pinned at the bottom with one centred line under it.
- * There is one plan, so there is no `Show more plans`.
+ * A white sheet with a dark header: a yellow PREMIUM · BETA tag, the
+ * two-line Bricolage headline with its payoff in yellow, and Chiggy at the
+ * bottom right. Under it the gate's one-line reason (when a gate sent you),
+ * `What's included for you` as three perks on soft-yellow squares, the price
+ * on one line, and the buy button, grey and disabled, with the beta line
+ * under it. There is one plan, so there is no plan picker.
  *
  * ── WHAT THIS SCREEN MUST NOT DO ─────────────────────────────────────────────
  *
@@ -87,14 +78,9 @@ const DISCOUNT_PERCENT = Math.round(
   ((BRIDGE_FEE_PER_BRACKET - PREMIUM_BRIDGE_FEE_PER_BRACKET) / BRIDGE_FEE_PER_BRACKET) * 100,
 );
 
-/** `one-time · lifetime` → the price's suffix and the card's title word. */
-const [TERM_PAYMENT, TERM_LENGTH = ""] = PREMIUM_TERM_LABEL.split(" · ");
-const TERM_TITLE = TERM_LENGTH ? TERM_LENGTH[0].toUpperCase() + TERM_LENGTH.slice(1) : "Premium";
-
-const HERO_HEIGHT = 236;
-/** The top of the hero wash: a step deeper than `trackGreen`, so white sparkles and the sticker edge read on it. */
-const HERO_WASH = "#C9E8D0";
-const NOT_CHARGED = "Payments open in a future update. You will not be charged today.";
+/** Board 3e's soft yellow behind each perk's icon. */
+const PERK_WASH = "#fbf3d0";
+const NOT_CHARGED = "Payments open in a future update. You will not be charged today. Beta pricing may change.";
 
 /**
  * The perks, each one something a live subscription actually changes on the
@@ -115,15 +101,13 @@ const PERKS: readonly { key: string; Icon: (p: IconProps) => React.JSX.Element; 
     key: "bridge",
     Icon: LeafIcon,
     title: "Cheaper bridging fees",
-    body:
-      `${PREMIUM_BRIDGE_FEE_PER_BRACKET} points per bracket instead of ${BRIDGE_FEE_PER_BRACKET} — ` +
-      `${DISCOUNT_PERCENT}% off whenever you're the one paying the bridge.`,
+    body: `${PREMIUM_BRIDGE_FEE_PER_BRACKET} points per bracket instead of ${BRIDGE_FEE_PER_BRACKET}, whenever you're the one paying the bridge.`,
   },
   {
     key: "badge",
     Icon: StarIcon,
     title: "Premium badge",
-    body: "The Premium Member badge, shown on your profile. It stays yours even if Premium lapses.",
+    body: "The Premium Member badge on your profile. It stays yours even if Premium lapses.",
   },
 ];
 
@@ -163,274 +147,103 @@ export default function PremiumScreen() {
   useEffect(() => {
     if (rep) noteOpeningReputation({ premium: rep.premium, vip: rep.vip });
   }, [rep?.premium, rep?.vip]); // eslint-disable-line react-hooks/exhaustive-deps
-  const p = offerSpace.prompt;
-  // Taller than `How trading works`: the hero takes the top of the sheet.
-  const height = Math.round(windowHeight * 0.92);
   const close = () => router.back();
+  const sheet = {
+    dismissible: true,
+    swipeToDismiss: true,
+    onDismiss: close,
+    surface: rd.white,
+    handleStrip: { ground: rd.ink, handle: "rgba(255,255,255,0.3)" },
+  };
 
   if (isLoading) {
     return (
-      <OfferSheet dismissible swipeToDismiss onDismiss={close} height={height}>
+      <OfferSheet {...sheet} height={320}>
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          <ActivityIndicator color={offerColor.green} accessibilityLabel="Loading Premium" />
+          <ActivityIndicator color={rd.green} accessibilityLabel="Loading Premium" />
         </View>
       </OfferSheet>
     );
   }
 
+  const [term, length = ""] = PREMIUM_TERM_LABEL.split(" · ");
+
   return (
-    <OfferSheet dismissible swipeToDismiss onDismiss={close} height={height}>
-      <ScrollView
-        style={{ flex: 1 }}
-        contentContainerStyle={{ paddingBottom: p.listToButton }}
-        showsVerticalScrollIndicator={false}
-      >
-        <Hero />
-
-        <View style={{ paddingHorizontal: p.x }}>
-          {/* ── Headline ──────────────────────────────────────────────── */}
-          <Text
-            style={[
-              textStyle(offerType.screenHeading),
-              { color: offerColor.ink, fontSize: 30, lineHeight: 36, letterSpacing: -0.4, textAlign: "center" },
-            ]}
-            accessibilityRole="header"
-          >
+    <OfferSheet {...sheet}>
+      <ScrollView style={{ maxHeight: Math.round(windowHeight * 0.86) }} bounces={false} showsVerticalScrollIndicator={false}>
+        {/* ── The dark header ───────────────────────────────────────── */}
+        <View style={s.hero}>
+          <View style={s.tag}>
+            <Text style={s.tagText}>PREMIUM · BETA</Text>
+          </View>
+          <Text style={s.headline} accessibilityRole="header">
             {active ? (viewingShop ? "Your shop is a\n" : "You're a\n") : "Trade bigger.\nBridge "}
-            <Text style={{ color: offerColor.deep }}>{active ? "Premium member" : `${DISCOUNT_PERCENT}% cheaper`}</Text>
-            {active ? "" : "."}
+            <Text style={{ color: rd.yellow }}>{active ? "Premium member" : `${DISCOUNT_PERCENT}% cheaper`}</Text>
           </Text>
-          {rep ? (
-            <View style={{ alignItems: "center" }}>
-              <StatusPill active={active} rep={viewingShop ? {} : rep} />
-            </View>
-          ) : null}
+          {rep && active ? <StatusPill active rep={viewingShop ? {} : rep} /> : null}
+          <Image
+            source={MASCOT.leaf}
+            contentFit="contain"
+            style={s.chiggy}
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+        </View>
 
+        <View style={s.body}>
           {/* ── Whose Premium this is, while acting as a shop ────────── */}
           {shop ? <ShopPremiumNote name={shop.name} shopPremium={shopPremium} personActive={personActive} /> : null}
 
           {/* ── Why you're here, when a gate sent you ────────────────── */}
-          {reason && !active ? <BlockedNote reason={reason} bracket={bracket} /> : null}
-          {reason === "vip" && active ? <BlockedNote reason="vip" bracket={bracket} /> : null}
-
-          {/* ── The plan ──────────────────────────────────────────────── */}
-          {!active ? <PlanCard /> : null}
+          {reason && (!active || reason === "vip") ? <BlockedNote reason={reason} bracket={bracket} /> : null}
+          {rep && !active && rep.premiumUntil ? <StatusPill active={false} rep={rep} /> : null}
 
           {/* ── Perks ─────────────────────────────────────────────────── */}
-          <Text style={[textStyle(offerType.sheetHeading), { color: offerColor.ink, fontSize: 19, marginTop: 28 }]}>
-            {active ? "What's included" : "What's included for you"}
-          </Text>
-          <View style={{ marginTop: 6 }}>
-            {PERKS.map(({ key, Icon, title, body }) => (
-              <View key={key} style={{ flexDirection: "row", gap: 14, paddingVertical: 12 }}>
-                <View
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 18,
-                    backgroundColor: offerColor.trackGreen,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Icon size={18} stroke={1.8} color={offerColor.deep} />
-                </View>
-                <View style={{ flex: 1, gap: p.titleToBody }}>
-                  <Text style={[textStyle(offerType.reachHeading), { color: offerColor.ink }]}>{title}</Text>
-                  <Text style={[textStyle(offerType.bodyDense), { color: offerColor.inkSecondary }]}>{body}</Text>
-                </View>
+          <Text style={s.perksHead}>{active ? "What's included" : "What's included for you"}</Text>
+          {PERKS.map(({ key, Icon, title, body }) => (
+            <View key={key} style={s.perk}>
+              <View style={s.perkIcon}>
+                <Icon size={18} stroke={2.2} color={rd.ink} />
               </View>
-            ))}
-          </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.perkTitle}>{title}</Text>
+                <Text style={s.perkBody}>{body}</Text>
+              </View>
+            </View>
+          ))}
+
+          {active ? (
+            <Tappable onPress={close} accessibilityRole="button" accessibilityLabel="Done" style={[s.button, s.done]} pressedStyle={{ opacity: 0.85 }}>
+              <Text style={[s.buttonText, { color: rd.white }]}>Done</Text>
+            </Tappable>
+          ) : (
+            <>
+              <View
+                style={s.price}
+                accessible
+                accessibilityLabel={`Premium costs ${PREMIUM_PRICE}, ${term}, ${length}.`}
+              >
+                <Text style={s.priceText}>{PREMIUM_PRICE}</Text>
+                <Text style={s.priceTerm}>{PREMIUM_TERM_LABEL}</Text>
+              </View>
+              {/* Disabled: there is no Play Billing yet, and the line under it says so. */}
+              <View
+                style={s.button}
+                accessible
+                accessibilityRole="button"
+                accessibilityState={{ disabled: true }}
+                accessibilityLabel={`Get Premium for ${PREMIUM_PRICE}`}
+                accessibilityHint={NOT_CHARGED}
+              >
+                <Text style={[s.buttonText, { color: "#8a8f85" }]}>Get Premium for {PREMIUM_PRICE}</Text>
+              </View>
+              <Text style={s.footnote}>{NOT_CHARGED}</Text>
+            </>
+          )}
         </View>
       </ScrollView>
-
-      {/* Pinned under the scroll, as `Got it` is. The sheet already pads for
-          the home indicator, so this is not `OfferBottomBar`, which would pad
-          for it a second time. */}
-      <View style={{ paddingHorizontal: p.x, paddingTop: 10 }}>
-        {active ? (
-          <PillButton label="Done" onPress={close} />
-        ) : (
-          <>
-            <PillButton label={`Get Premium for ${PREMIUM_PRICE}`} onPress={() => {}} disabled disabledHint={NOT_CHARGED} />
-            <Text
-              style={[
-                textStyle(offerType.helper),
-                {
-                  color: offerColor.inkTertiary,
-                  marginTop: offerSpace.bottomBar.buttonToFootnote,
-                  textAlign: "center",
-                },
-              ]}
-            >
-              {NOT_CHARGED}
-            </Text>
-          </>
-        )}
-      </View>
     </OfferSheet>
-  );
-}
-
-/**
- * The top of the sheet: a green wash with a scalloped, cloud-like top edge
- * that fades into paper, a smiling cloud, a scatter of sparkles, and the
- * leaf-holding duck standing in the middle.
- */
-function Hero() {
-  return (
-    <View style={{ height: HERO_HEIGHT, marginTop: 6 }} accessible={false} importantForAccessibility="no-hide-descendants">
-      <Svg width="100%" height={HERO_HEIGHT} viewBox={`0 0 360 ${HERO_HEIGHT}`} preserveAspectRatio="none" style={{ position: "absolute" }}>
-        <Defs>
-          <LinearGradient id="wash" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={HERO_WASH} />
-            <Stop offset="0.65" stopColor={offerColor.trackGreen} />
-            <Stop offset="1" stopColor={offerColor.paper} />
-          </LinearGradient>
-        </Defs>
-        <Path
-          d={`M0 78 C0 52 22 40 46 44 C58 16 100 6 130 24 C150 2 206 0 226 24 C254 6 300 12 314 42 C340 40 360 56 360 80 V${HERO_HEIGHT} H0 Z`}
-          fill="url(#wash)"
-        />
-      </Svg>
-
-      {/* The cloud, top left. */}
-      <View style={{ position: "absolute", left: 30, top: 34 }}>
-        <Svg width={64} height={40} viewBox="0 0 64 40">
-          <Path
-            d="M14 38 C5 38 2 30 6 25 C2 18 9 10 17 13 C19 4 31 1 37 8 C43 2 55 5 55 15 C62 16 64 25 59 30 C59 36 54 38 49 38 Z"
-            fill="#FFFFFF"
-          />
-          <Circle cx={26} cy={24} r={1.8} fill={offerColor.ink} />
-          <Circle cx={38} cy={24} r={1.8} fill={offerColor.ink} />
-          <Path d="M29 29 Q32 32 35 29" stroke={offerColor.ink} strokeWidth={1.4} fill="none" strokeLinecap="round" />
-          <Ellipse cx={21} cy={28} rx={3} ry={1.8} fill={offerColor.warm} opacity={0.3} />
-          <Ellipse cx={43} cy={28} rx={3} ry={1.8} fill={offerColor.warm} opacity={0.3} />
-        </Svg>
-      </View>
-
-      <Sparkle size={22} style={{ left: "20%", top: 108 }} />
-      <Sparkle size={26} style={{ right: "22%", top: 38 }} />
-      <Sparkle size={14} style={{ right: "10%", top: 76 }} />
-      <Sparkle size={18} style={{ right: "14%", top: 150 }} />
-
-      <View style={{ position: "absolute", left: 0, right: 0, top: 40, alignItems: "center" }}>
-        <Mascot size={180} />
-      </View>
-    </View>
-  );
-}
-
-/** A white four-point sparkle, absolutely placed. */
-function Sparkle({ size, style }: { size: number; style: { left?: `${number}%`; right?: `${number}%`; top: number } }) {
-  return (
-    <View style={[{ position: "absolute" }, style]}>
-      <Svg width={size} height={size} viewBox="0 0 24 24">
-        <Path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0 Z" fill="#FFFFFF" />
-      </Svg>
-    </View>
-  );
-}
-
-function Mascot({ size }: { size: number }) {
-  const duckHeight = size;
-  const duckWidth = (duckHeight * 240) / 346;
-  return (
-    <Image
-      source={MASCOT.leaf}
-      contentFit="contain"
-      style={{ width: duckWidth, height: duckHeight }}
-      accessible={false}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    />
-  );
-}
-
-/**
- * The one plan: its term, a BETA tag where a discount tag would sit, the
- * price, and the beta note — so nobody reads the beta price as the final figure.
- */
-function PlanCard() {
-  return (
-    <View
-      style={{
-        marginTop: 24,
-        borderRadius: offerRadius.sheet,
-        borderWidth: offerBorder.selected,
-        borderColor: offerColor.green,
-        backgroundColor: offerColor.tintGreen,
-        paddingVertical: 16,
-        paddingHorizontal: 18,
-      }}
-      accessible
-      accessibilityLabel={`Premium costs ${PREMIUM_PRICE}, ${PREMIUM_TERM_LABEL.replace(" · ", ", ")}. ${PREMIUM_BETA_NOTE}`}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Text style={[textStyle(offerType.reachHeading), { color: offerColor.ink }]}>
-          <Text style={{ color: offerColor.deep }}>{TERM_TITLE}</Text> access
-        </Text>
-        <View
-          style={{
-            paddingHorizontal: 10,
-            height: 24,
-            borderRadius: 12,
-            justifyContent: "center",
-            backgroundColor: offerColor.green,
-          }}
-        >
-          <Text style={[textStyle(offerType.chip), { color: offerColor.onGreen, fontSize: 11, letterSpacing: 0.5 }]}>
-            BETA PRICE
-          </Text>
-        </View>
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "flex-end", marginTop: 8 }}>
-        <Text style={[textStyle(offerType.detailTitle), { color: offerColor.ink, fontSize: 30, lineHeight: 36 }]}>
-          {PREMIUM_PRICE}
-        </Text>
-        <Text style={[textStyle(offerType.rowSubtitle), { color: offerColor.inkSecondary, marginLeft: 4, marginBottom: 6 }]}>
-          / {TERM_PAYMENT}
-        </Text>
-      </View>
-      <Text style={[textStyle(offerType.helper), { color: offerColor.inkTertiary, marginTop: 4 }]}>
-        {PREMIUM_BETA_NOTE}
-      </Text>
-    </View>
-  );
-}
-
-/** The paywall's dark pill. Disabled, it fades and says why through its hint. */
-function PillButton({
-  label,
-  onPress,
-  disabled,
-  disabledHint,
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  disabledHint?: string;
-}) {
-  return (
-    <Tappable
-      onPress={disabled ? undefined : onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      accessibilityHint={disabled ? disabledHint : undefined}
-      style={{
-        height: 54,
-        borderRadius: 27,
-        backgroundColor: offerColor.ink,
-        alignItems: "center",
-        justifyContent: "center",
-        opacity: disabled ? 0.55 : 1,
-      }}
-      pressedStyle={disabled ? undefined : { opacity: 0.85 }}
-    >
-      <Text style={[textStyle(offerType.buttonPrimary), { color: offerColor.onDark }]}>{label}</Text>
-    </Tappable>
   );
 }
 
@@ -456,27 +269,15 @@ function StatusPill({
   }
 
   return (
-    <View
-      style={{
-        marginTop: 14,
-        paddingHorizontal: 12,
-        height: 28,
-        borderRadius: 14,
-        justifyContent: "center",
-        backgroundColor: active ? offerColor.trackGreen : offerColor.quiet,
-      }}
-    >
-      <Text style={[textStyle(offerType.chip), { color: active ? offerColor.deep : offerColor.inkSecondary }]}>
-        {label}
-      </Text>
+    <View style={[s.pill, active ? s.pillActive : s.pillIdle]}>
+      <Text style={[s.pillText, { color: active ? rd.ink : rd.muted }]}>{label}</Text>
     </View>
   );
 }
 
 /**
- * What the gate just refused, in one quiet line — the lock panel's treatment
- * (hairline, padlock, inkSecondary), never the warm failure accent: being
- * below a bracket is not an error.
+ * What the gate just refused, in one quiet line: a hairline and a padlock,
+ * never the red failure accent, because being below a bracket is not an error.
  */
 function BlockedNote({ reason, bracket }: { reason: PremiumReason; bracket: number }) {
   const where = Number.isFinite(bracket) ? `That listing is in ${bracketLabel(bracket)}. ` : "";
@@ -486,20 +287,9 @@ function BlockedNote({ reason, bracket }: { reason: PremiumReason; bracket: numb
       : `${where}Trading at ${bracketLabel(PREMIUM_MIN_BRACKET)} and above opens with Premium.`;
 
   return (
-    <View
-      style={{
-        marginTop: 22,
-        flexDirection: "row",
-        gap: 12,
-        padding: 14,
-        borderRadius: offerRadius.row,
-        borderWidth: offerBorder.hairline,
-        borderColor: offerColor.rule,
-        backgroundColor: offerColor.sunk,
-      }}
-    >
-      <LockIcon size={offerIcon.lock.size} stroke={offerIcon.lock.stroke} color={offerColor.inkSecondary} />
-      <Text style={[textStyle(offerType.bodyDense), { color: offerColor.inkSecondary, flex: 1 }]}>{text}</Text>
+    <View style={s.note}>
+      <RdLock size={14} color={rd.muted} w={2.4} />
+      <Text style={s.noteText}>{text}</Text>
     </View>
   );
 }
@@ -532,20 +322,9 @@ function ShopPremiumNote({
       : `You're acting as ${name}, so this page shows ${name}'s Premium. Premium is separate for each account, and yours is ${personActive ? "active" : "not active"}.` +
         (shopPremium ? "" : ` ${name} can't accept items in ${bracketLabel(PREMIUM_MIN_BRACKET)} and above until it has Premium.`);
   return (
-    <View
-      style={{
-        marginTop: 22,
-        flexDirection: "row",
-        gap: 12,
-        padding: 14,
-        borderRadius: offerRadius.row,
-        borderWidth: offerBorder.hairline,
-        borderColor: offerColor.rule,
-        backgroundColor: offerColor.sunk,
-      }}
-    >
-      <StoreIcon size={20} stroke={1.6} color={offerColor.inkSecondary} />
-      <Text style={[textStyle(offerType.bodyDense), { color: offerColor.inkSecondary, flex: 1 }]}>{text}</Text>
+    <View style={s.note}>
+      <StoreIcon size={16} stroke={1.8} color={rd.muted} />
+      <Text style={s.noteText}>{text}</Text>
     </View>
   );
 }
@@ -559,3 +338,30 @@ function UnlockIcon(props: IconProps) {
     </Glyph>
   );
 }
+
+const s = StyleSheet.create({
+  hero: { backgroundColor: rd.ink, paddingTop: 10, paddingHorizontal: 18, paddingBottom: 16, minHeight: 116 },
+  tag: { alignSelf: "flex-start", backgroundColor: rd.yellow, borderRadius: 4, paddingHorizontal: 7, paddingVertical: 2 },
+  tagText: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 0.5, color: rd.ink },
+  headline: { fontFamily: rf.display, fontSize: 26, lineHeight: 29, color: rd.white, marginTop: 8, marginRight: 96 },
+  chiggy: { position: "absolute", right: 14, bottom: -6, width: 67, height: 96 },
+  body: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 6, gap: 12 },
+  note: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: rd.line, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
+  noteText: { flex: 1, fontFamily: rf.regular, fontSize: 13, lineHeight: 18, color: rd.ink2 },
+  perksHead: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  perk: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  perkIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: PERK_WASH, alignItems: "center", justifyContent: "center" },
+  perkTitle: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
+  perkBody: { fontFamily: rf.regular, fontSize: 13, lineHeight: 18, color: rd.ink2 },
+  price: { flexDirection: "row", alignItems: "baseline", gap: 8, borderTopWidth: 1, borderTopColor: rd.lineSoft, paddingTop: 12 },
+  priceText: { fontFamily: rf.display, fontSize: 26, color: rd.ink },
+  priceTerm: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
+  button: { backgroundColor: rd.control, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
+  done: { backgroundColor: rd.green, marginTop: 4 },
+  buttonText: { fontFamily: rf.bold, fontSize: 16 },
+  footnote: { fontFamily: rf.regular, fontSize: 12, lineHeight: 16, color: rd.muted, textAlign: "center", marginTop: -4 },
+  pill: { alignSelf: "flex-start", marginTop: 10, paddingHorizontal: 10, height: 26, borderRadius: 13, justifyContent: "center" },
+  pillActive: { backgroundColor: rd.yellow },
+  pillIdle: { backgroundColor: rd.control, marginTop: 0 },
+  pillText: { fontFamily: rf.semi, fontSize: 12.5 },
+});

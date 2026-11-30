@@ -76,8 +76,14 @@ export function OfferSheet({
    * whole sheet, so a body that scrolls keeps its own vertical gesture.
    */
   swipeToDismiss = false,
+  surface,
+  handleStrip,
   children,
 }: {
+  /** The sheet's ground. Default `paper`; board 3e's Premium sheet is white. */
+  surface?: string;
+  /** Colours the handle strip, so a dark header (board 3e) reaches the top edge. */
+  handleStrip?: { ground: string; handle: string };
   dismissible: boolean;
   onDismiss: () => void;
   height?: number;
@@ -173,7 +179,8 @@ export function OfferSheet({
           }}
           style={{
             height,
-            backgroundColor: offerColor.paper,
+            backgroundColor: surface ?? offerColor.paper,
+            overflow: "hidden",
             borderTopLeftRadius: offerRadius.sheet,
             borderTopRightRadius: offerRadius.sheet,
             paddingBottom: Math.max(offerSpace.prompt.bottom, insets.bottom),
@@ -199,7 +206,7 @@ export function OfferSheet({
               says "this is a sheet" even where it cannot be dragged, and §3.6
               measures the prompt's first gap from it. */}
           <View
-            style={{ alignItems: "center", paddingTop: 10 }}
+            style={{ alignItems: "center", paddingTop: 10, backgroundColor: handleStrip?.ground }}
             // A 4px bar is too thin to grab; the full-width strip around it is the target.
             hitSlop={canSwipe ? { top: 10, bottom: 16 } : undefined}
             {...(canSwipe ? pan.panHandlers : {})}
@@ -209,7 +216,7 @@ export function OfferSheet({
                 width: offerSize.handle.w,
                 height: offerSize.handle.h,
                 borderRadius: offerSize.handle.h / 2,
-                backgroundColor: offerColor.quiet,
+                backgroundColor: handleStrip?.handle ?? offerColor.quiet,
               }}
             />
           </View>
