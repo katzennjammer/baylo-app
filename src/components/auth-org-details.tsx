@@ -9,25 +9,22 @@ import {
   useOrganizations,
   type BusinessCategoryOption,
 } from "../api/organizations";
-import { ApiUrlGear } from "./ApiUrlGear";
 import { Tappable } from "./Tappable";
 import { ChevronLeftIcon, StoreIcon } from "./icons";
+import { AuthFieldsProvider, AuthScreen } from "./auth-sheet";
 import {
-  AuthFieldsProvider,
-  AuthScreen,
-  BandRow,
-  Banner,
-  Body,
-  Field,
-  FooterPrompt,
-  Headline,
-  PickerField,
-  PrimaryButton,
-  Wordmark,
-  bandHeight,
-  gap,
-  keyboardRule,
-} from "./auth-sheet";
+  BOARD_SHEET,
+  BoardBand,
+  BoardBanner,
+  BoardCard,
+  BoardInput,
+  BoardLink,
+  BoardNote,
+  BoardPickRow,
+  BoardPrimary,
+  boardBand,
+} from "./auth-board";
+import { rd, rf } from "../theme/redesign";
 import { authText, authType, sheetColor } from "../theme/auth-sheet-tokens";
 
 /**
@@ -80,7 +77,10 @@ export function OrgDetailsStep({
   onDone,
   onSkip,
   inApp = false,
+  ownerEmail,
 }: {
+  /** Shown read-only in the card, as the board does. Signup passes it. */
+  ownerEmail?: string;
   /**
    * The token the signup flow is holding but has NOT installed.
    *
@@ -191,81 +191,81 @@ export function OrgDetailsStep({
   }
 
   const form = (
-    <>
-      {inApp ? null : <Headline variant="logIn">Tell us about the business</Headline>}
+    <View style={{ gap: BOARD_SHEET.gap }}>
+      <BoardCard>
+        <BoardInput
+          label="Shop name"
+          value={name}
+          onChangeText={(v) => {
+            setName(v);
+            setErrors((e) => (e.name ? { ...e, name: undefined } : e));
+          }}
+          error={errors.name}
+          placeholder="Bahay Living Home Store"
+          maxLength={MAX_NAME}
+          autoCapitalize="words"
+          editable={!busy}
+        />
+        <BoardPickRow
+          label="Kind of business"
+          value={category?.label ?? null}
+          placeholder="Pick the closest one"
+          error={errors.category}
+          disabled={busy || categories.length === 0}
+          onPress={() => setPickerOpen(true)}
+        />
+        <BoardInput
+          label="DTI or permit number"
+          value={dti}
+          onChangeText={(v) => {
+            setDti(v);
+            setErrors((e) => (e.dti ? { ...e, dti: undefined } : e));
+          }}
+          error={errors.dti}
+          hint="Checked before your shop goes live"
+          placeholder="DTI-07-2024-000000"
+          maxLength={MAX_DTI}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          editable={!busy}
+        />
+        <BoardPickRow
+          label="Photo of your DTI or permit"
+          value={documentUri ? "Photo added. Tap to change" : null}
+          placeholder="Add a photo"
+          hint="DTI or SEC registration, or a barangay permit. Deleted once checked."
+          error={errors.document}
+          disabled={busy}
+          onPress={() => void pickDocument()}
+          trailing={
+            documentUri ? (
+              <Image source={{ uri: documentUri }} style={{ width: 44, height: 44, borderRadius: 10 }} resizeMode="cover" />
+            ) : (
+              <View style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: rd.lineSoft, alignItems: "center", justifyContent: "center" }}>
+                <StoreIcon size={20} stroke={1.6} color={rd.muted} />
+              </View>
+            )
+          }
+        />
+        {ownerEmail ? (
+          <View style={{ paddingHorizontal: 14, paddingVertical: 9 }}>
+            <Text style={{ fontFamily: rf.regular, fontSize: 12, color: rd.muted }}>Owner&rsquo;s email</Text>
+            <Text style={{ fontFamily: rf.regular, fontSize: 15, color: rd.ink, marginTop: 2 }} numberOfLines={1}>
+              {ownerEmail}
+            </Text>
+          </View>
+        ) : null}
+      </BoardCard>
 
-      <View style={{ height: gap.headlineToBody }} />
-      <Body>
-        {inApp
-          ? "This adds a shop identity to your account. Once we have checked the document, you can post as the shop and it gets the verified badge."
-          : "Your account is already created. This adds the shop identity. Once we have checked the document, you can post as the shop and it gets the verified badge."}
-      </Body>
+      <BoardNote>
+        You stay the owner and log in as yourself. Your shop shows &ldquo;Under review&rdquo; until
+        it&rsquo;s verified.
+      </BoardNote>
 
-      <View style={{ height: gap.bodyToControl.signIn }} />
+      {banner ? <BoardBanner message={banner} /> : null}
 
-      <Field
-        label="Business name"
-        value={name}
-        onChangeText={(v) => {
-          setName(v);
-          setErrors((e) => (e.name ? { ...e, name: undefined } : e));
-        }}
-        error={errors.name}
-        maxLength={MAX_NAME}
-        autoCapitalize="words"
-        editable={!busy}
-      />
-
-      <View style={{ height: gap.betweenInputs }} />
-      <Field
-        label="DTI registration number"
-        value={dti}
-        onChangeText={(v) => {
-          setDti(v);
-          setErrors((e) => (e.dti ? { ...e, dti: undefined } : e));
-        }}
-        error={errors.dti}
-        maxLength={MAX_DTI}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        editable={!busy}
-      />
-
-      <View style={{ height: gap.betweenInputs }} />
-      <PickerField
-        label="Business category"
-        value={category?.label ?? null}
-        placeholder="Pick the closest one"
-        error={errors.category}
-        disabled={busy || categories.length === 0}
-        onPress={() => setPickerOpen(true)}
-      />
-
-      <View style={{ height: gap.betweenInputs }} />
-      <DocumentPicker
-        uri={documentUri}
-        error={errors.document}
-        disabled={busy}
-        onPress={() => void pickDocument()}
-      />
-
-      {banner ? (
-        <View style={{ marginTop: gap.inputsToDeclaration }}>
-          <Banner message={banner} />
-        </View>
-      ) : null}
-
-      <View style={{ flexGrow: 1 }} />
-      <View style={{ height: gap.declarationToPrimary }} />
-
-      <PrimaryButton label={inApp ? "Register shop" : "Save and continue"} onPress={() => void submit()} busy={busy} disabled={busy} />
-
-      <FooterPrompt
-        prompt="Don't have the document to hand?"
-        label={inApp ? "Cancel" : "Do this later"}
-        onPress={onSkip}
-        disabled={busy}
-      />
+      <BoardPrimary label="Register shop" onPress={() => void submit()} busy={busy} disabled={busy} />
+      <BoardLink label={inApp ? "Cancel" : "Do this later"} onPress={onSkip} disabled={busy} />
 
       <CategorySheet
         open={pickerOpen}
@@ -278,7 +278,7 @@ export function OrgDetailsStep({
         }}
         onClose={() => setPickerOpen(false)}
       />
-    </>
+    </View>
   );
 
   // Inside the app (from Settings or the post screen), a plain app screen:
@@ -305,89 +305,20 @@ export function OrgDetailsStep({
 
   return (
     <AuthScreen
-      scrim="createAccount"
-      band={bandHeight.signIn}
-      padTop={keyboardRule.sheetPadTopSignIn}
+      look="board"
+      scrim="board"
+      band={boardBand.register}
+      padTop={BOARD_SHEET.padTop}
       bandContent={
-        <BandRow trailing={<ApiUrlGear variant="band" />}>
-          <Wordmark />
-        </BandRow>
+        <BoardBand
+          title="Register your shop"
+          sub="Your account is made. Now the shop."
+          step="Step 2 of 2"
+        />
       }
     >
       {form}
     </AuthScreen>
-  );
-}
-
-/**
- * The document field: a tappable well that becomes a thumbnail.
- *
- * Shows the photo once one is chosen, because the single most common failure
- * for this kind of upload is attaching the wrong picture — and the only way
- * anybody catches that is by seeing it before they send it.
- */
-function DocumentPicker({
-  uri,
-  error,
-  disabled,
-  onPress,
-}: {
-  uri: string | null;
-  error?: string;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <View>
-      <Tappable
-        onPress={disabled ? undefined : onPress}
-        accessibilityRole="button"
-        accessibilityLabel={uri ? "Change business document" : "Attach business document"}
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 14,
-          padding: 14,
-          borderRadius: 14,
-          borderWidth: 1,
-          borderColor: error ? sheetColor.errorInk : sheetColor.label,
-          backgroundColor: sheetColor.inputFill,
-        }}
-        pressedStyle={{ opacity: 0.85 }}
-      >
-        {uri ? (
-          <Image source={{ uri }} style={{ width: 52, height: 52, borderRadius: 8 }} resizeMode="cover" />
-        ) : (
-          <View
-            style={{
-              width: 52,
-              height: 52,
-              borderRadius: 8,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: sheetColor.outlineFill,
-            }}
-          >
-            <StoreIcon size={24} stroke={1.6} color={sheetColor.label} />
-          </View>
-        )}
-        <View style={{ flex: 1 }}>
-          <Text style={[authText(authType.inputValue), { color: sheetColor.ink }]}>
-            {uri ? "Document attached" : "Attach your business document"}
-          </Text>
-          <View style={{ height: 3 }} />
-          <Text style={[authText(authType.legal), { color: sheetColor.label }]}>
-            DTI or SEC registration, or a barangay business permit. We delete it
-            as soon as it has been checked.
-          </Text>
-        </View>
-      </Tappable>
-      {error ? (
-        <View style={{ marginTop: 6 }}>
-          <Text style={[authText(authType.legal), { color: sheetColor.errorInk }]}>{error}</Text>
-        </View>
-      ) : null}
-    </View>
   );
 }
 

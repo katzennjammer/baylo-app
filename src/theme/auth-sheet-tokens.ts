@@ -126,6 +126,8 @@ export const scrim = {
   googleDob: ["rgba(20,20,15,0.32)", "rgba(20,20,15,0.56)"],
   createAccount: ["rgba(20,20,15,0.34)", "rgba(20,20,15,0.56)"],
   rejected: ["rgba(20,20,15,0.40)", "rgba(20,20,15,0.62)"],
+  /** Phase 9 boards: dark at the top for the back button, clear in the middle, dark under the title. */
+  board: ["rgba(0,0,0,0.25)", "rgba(0,0,0,0.05)", "rgba(0,0,0,0.55)"],
 } as const;
 
 export type ScrimName = keyof typeof scrim;

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { BackHandler, TextInput, View } from "react-native";
+import { useRef, useState } from "react";
+import { Text, TextInput, View } from "react-native";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 
 import {
@@ -9,36 +10,39 @@ import {
   resendVerification,
 } from "../../src/api/client";
 import { getApiBase } from "../../src/api/config";
-import { ApiUrlGear } from "../../src/components/ApiUrlGear";
 import { useSession } from "../../src/auth/session";
 import type { StoredSession } from "../../src/auth/storage";
 import { UnderAgeSheet } from "../../src/components/auth-under-age";
 import {
   AuthScreen,
-  BandBackButton,
-  BandRow,
-  Banner,
-  Body,
   CompactHeader,
   DateOfBirthField,
-  Declaration,
   DevChip,
-  Field,
-  FooterPrompt,
-  Headline,
-  LegalCopy,
-  OutlineButton,
-  PrimaryButton,
-  Subhead,
-  Wordmark,
-  bandHeight,
   gap,
   keyboardRule,
   useKeyboardState,
 } from "../../src/components/auth-sheet";
-import { MIN_AGE, isAdult, isoDate, type DateParts } from "../../src/lib/dob";
+import { MIN_AGE, formatLongDate, isAdult, isoDate, type DateParts } from "../../src/lib/dob";
+import { requestGoogleFromRegister } from "../../src/auth/google-handoff";
+import {
+  BOARD_SHEET,
+  BoardBand,
+  BoardBanner,
+  BoardCard,
+  BoardGoogle,
+  BoardInput,
+  BoardLink,
+  BoardNote,
+  BoardPickRow,
+  BoardPrimary,
+  BoardSecondary,
+  BoardSegment,
+  boardBand,
+} from "../../src/components/auth-board";
+import { MASCOT } from "../../src/media/mascots";
+import { rd, rf } from "../../src/theme/redesign";
 import { openMailApp } from "../../src/lib/open-mail";
-import { AccountTypeStep, type AccountType } from "../../src/components/auth-account-type";
+import type { AccountType } from "../../src/components/auth-account-type";
 import { OrgDetailsStep } from "../../src/components/auth-org-details";
 import { PasswordStrengthMeter } from "../../src/components/PasswordStrengthMeter";
 import { rememberSignedUpAsOrganization } from "../../src/auth/signup-kind";
@@ -144,7 +148,6 @@ const EMPTY_FORM: FormState = { name: "", email: "", password: "", confirm: "", 
  * screen renders.
  */
 type SignupStage =
-  | { kind: "account-type" }
   | { kind: "form" }
   | { kind: "org-details" }
   | { kind: "check-email" };
@@ -153,23 +156,14 @@ export default function RegisterScreen() {
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [pending, setPending] = useState<PendingSignup | null>(null);
   const [refused, setRefused] = useState<DateParts | null>(null);
-  const [stage, setStage] = useState<SignupStage>({ kind: "account-type" });
-  const [accountType, setAccountType] = useState<AccountType | null>(null);
+  const [stage, setStage] = useState<SignupStage>({ kind: "form" });
   /**
-   * Which kind of signup the form's contents were typed for. Back from the
-   * form keeps them for the same kind, but switching between a trader and a
-   * business starts a clean form: an owner's details are not a trader's, and
-   * carrying a name, email, password and date of birth across read as the app
-   * remembering someone else's answers.
+   * Personal or Shop (MSME), from the switch at the top of the form (Phase 9,
+   * 30 Nov 2026). It replaced the separate "Trader or MSME?" screen. The five
+   * fields are the same for both, so switching keeps what was typed; only the
+   * labels change.
    */
-  const filledFor = useRef<"individual" | "organization">("individual");
-  const openForm = (kind: "individual" | "organization") => {
-    if (filledFor.current !== kind) {
-      setForm(EMPTY_FORM);
-      filledFor.current = kind;
-    }
-    setStage({ kind: "form" });
-  };
+  const [accountType, setAccountType] = useState<AccountType>("individual");
 
   if (refused) {
     return (
@@ -183,30 +177,17 @@ export default function RegisterScreen() {
   }
 
   if (!pending) {
-    if (stage.kind === "account-type") {
-      return (
-        <AccountTypeStep
-          value={accountType}
-          onChange={setAccountType}
-          onContinue={() => openForm(accountType === "organization" ? "organization" : "individual")}
-          // "Decide later" is the individual form without the person having to
-          // claim to be one. Any card tapped on the way is dropped, so the form
-          // does not ask for an owner nobody confirmed.
-          onSkip={() => {
-            setAccountType(null);
-            openForm("individual");
-          }}
-          onBack={() => router.back()}
-        />
-      );
-    }
-
     return (
       <RegisterForm
         form={form}
         setForm={setForm}
-        asOwner={accountType === "organization"}
-        onBack={() => setStage({ kind: "account-type" })}
+        accountType={accountType}
+        onAccountType={setAccountType}
+        onBack={() => router.back()}
+        onGoogle={() => {
+          requestGoogleFromRegister();
+          router.back();
+        }}
         onRegistered={(next) => {
           // Remembered before the business step, so "Do this later" still
           // leaves Post knowing this is an MSME. See src/auth/signup-kind.ts.
@@ -228,6 +209,7 @@ export default function RegisterScreen() {
         // pending pair. Without passing it, every call this screen makes is
         // unauthenticated.
         accessToken={pending.session?.accessToken ?? null}
+        ownerEmail={pending.email}
         onDone={() => setStage({ kind: "check-email" })}
         // Abandoning the details leaves an ordinary account and no
         // Organization row. Nothing to undo, because nothing was created.
@@ -312,7 +294,7 @@ interface FormCopy {
 
 const INDIVIDUAL_COPY: FormCopy = {
   headline: "Create your account",
-  subhead: "Set up once, then trade for good.",
+  subhead: `Get ${VERIFY_CREDIT_LEAVES} points when you verify your email.`,
   name: "Full name",
   nameMissing: "Enter your name.",
   dob: "Date of birth",
@@ -320,8 +302,8 @@ const INDIVIDUAL_COPY: FormCopy = {
 };
 
 const OWNER_COPY: FormCopy = {
-  headline: "Owner's details",
-  subhead: "Your business details come next.",
+  headline: "Register your shop",
+  subhead: "For MSMEs with a DTI or business permit.",
   name: "Owner's full name",
   nameMissing: "Enter the owner's name.",
   dob: "Owner's date of birth",
@@ -331,31 +313,27 @@ const OWNER_COPY: FormCopy = {
 function RegisterForm({
   form,
   setForm,
-  asOwner,
+  accountType,
+  onAccountType,
   onBack,
+  onGoogle,
   onRegistered,
   onRejected,
 }: {
   form: FormState;
   setForm: (next: FormState) => void;
-  /** An MSME signup: same five fields, labelled as the business owner's. */
-  asOwner: boolean;
-  /** Back to the account-type step, which comes before this form. */
+  /** "organization": same five fields, labelled as the business owner's. */
+  accountType: AccountType;
+  onAccountType: (next: AccountType) => void;
+  /** Back to sign in. */
   onBack: () => void;
+  /** "Continue with Google" -- runs on the sign-in screen. */
+  onGoogle: () => void;
   onRegistered: (p: PendingSignup) => void;
   onRejected: (dob: DateParts) => void;
 }) {
+  const asOwner = accountType === "organization";
   const copy = asOwner ? OWNER_COPY : INDIVIDUAL_COPY;
-
-  // Android's back button follows the in-band one: to the account-type step,
-  // not out of signup with the form thrown away.
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      onBack();
-      return true;
-    });
-    return () => subscription.remove();
-  }, [onBack]);
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -482,13 +460,14 @@ function RegisterForm({
   };
 
   const fields = (
-    <>
-      <Field
+    <BoardCard>
+      <BoardInput
         label={copy.name}
         value={form.name}
         onChangeText={edit("name", "name")}
         onFocus={() => setFocusedField(1)}
         error={fieldErrors.name}
+        placeholder={asOwner ? "The owner's name" : "Your name"}
         autoCapitalize="words"
         autoComplete="name"
         autoCorrect={false}
@@ -497,15 +476,14 @@ function RegisterForm({
         onSubmitEditing={() => emailRef.current?.focus()}
         submitBehavior="submit"
       />
-
-      <View style={{ height: gap.betweenInputs }} />
-      <Field
+      <BoardInput
         ref={emailRef}
-        label="Email"
+        label={asOwner ? "Owner's email" : "Email"}
         value={form.email}
         onChangeText={edit("email", "email")}
         onFocus={() => setFocusedField(2)}
         error={fieldErrors.email}
+        placeholder="you@example.com"
         autoCapitalize="none"
         autoComplete="email"
         keyboardType="email-address"
@@ -515,15 +493,14 @@ function RegisterForm({
         onSubmitEditing={() => passwordRef.current?.focus()}
         submitBehavior="submit"
       />
-
-      <View style={{ height: gap.betweenInputs }} />
-      <Field
+      <BoardInput
         ref={passwordRef}
         label="Password"
         value={form.password}
         onChangeText={edit("password", "password")}
         onFocus={() => setFocusedField(3)}
         error={fieldErrors.password}
+        hint="At least 8 characters"
         secureTextEntry={!showPassword}
         autoCapitalize="none"
         autoCorrect={false}
@@ -534,11 +511,7 @@ function RegisterForm({
         submitBehavior="submit"
         reveal={passwordReveal}
       />
-      {/* Advice only; the field's own error (under 8) takes its place. */}
-      {fieldErrors.password ? null : <PasswordStrengthMeter password={form.password} />}
-
-      <View style={{ height: gap.betweenInputs }} />
-      <Field
+      <BoardInput
         ref={confirmRef}
         label="Confirm password"
         value={form.confirm}
@@ -552,13 +525,11 @@ function RegisterForm({
         editable={!busy}
         returnKeyType="done"
         onSubmitEditing={() => confirmRef.current?.blur()}
-        // The check replaces "Show" once the two agree, per the spec — a state
-        // the eye can read without tapping anything.
+        // The check replaces "Show" once the two agree -- a state the eye can
+        // read without tapping anything.
         matched={form.confirm.length > 0 && form.confirm === form.password}
         reveal={confirmPasswordReveal}
       />
-
-      <View style={{ height: gap.betweenInputs }} />
       <DateOfBirthField
         label={copy.dob}
         value={form.dob}
@@ -568,51 +539,61 @@ function RegisterForm({
         }}
         error={fieldErrors.dateOfBirth}
         disabled={busy}
+        trigger={(open) => (
+          <BoardPickRow
+            label={copy.dob}
+            value={form.dob ? formatLongDate(form.dob) : null}
+            placeholder="Pick a date"
+            hint={`You must be ${MIN_AGE} or older`}
+            error={fieldErrors.dateOfBirth}
+            disabled={busy}
+            onPress={open}
+          />
+        )}
       />
-    </>
+    </BoardCard>
   );
 
   const primary = (
-    <PrimaryButton label="Create account" onPress={onSubmit} busy={busy} disabled={busy} />
+    <BoardPrimary
+      label={asOwner ? "Continue" : "Create account"}
+      onPress={onSubmit}
+      busy={busy}
+      disabled={busy}
+    />
   );
 
   /*
    * ── ONE TREE, NOT TWO. THIS IS THE BUG THAT WOULD OTHERWISE BITE ──────────
    *
-   * The tempting shape is `if (keyboardUp) return <AuthScreen>…4c…</AuthScreen>`
-   * with a second return for 4b, and it flickers forever. React reconciles a
-   * children array BY POSITION: the field stack sits at index 4 in the resting
-   * layout (headline, gap, subhead, gap, fields) and at index 2 in the compact
-   * one. Switching branches therefore unmounts and remounts all five
-   * TextInputs, which drops focus, which closes the IME, which flips
-   * `keyboardUp` back, which switches the branch again.
-   *
-   * So the slots are fixed and only their CONTENTS change. Each `keyboardUp`
-   * conditional below is a single child expression, so the fragment holding the
-   * five fields keeps the same index — and the same component instances — in
-   * both states. That is what lets the headline shrink, the subhead vanish and
-   * the band collapse without the caret ever leaving the field being typed in.
+   * Switching between two returned trees on `keyboardUp` would unmount and
+   * remount all five TextInputs, which drops focus, which closes the IME, which
+   * flips `keyboardUp` back -- forever. So the slots are fixed and only their
+   * CONTENTS change: each `keyboardUp` conditional below is a single child
+   * expression, and the card holding the five fields keeps the same index in
+   * both states. The Personal / Shop switch lives inside slot 0 for the same
+   * reason, and flipping it changes only strings.
    */
   return (
     <AuthScreen
-      scrim="createAccount"
-      band={bandHeight.createAccount}
-      padTop={keyboardUp ? keyboardRule.sheetPadTopCompact : keyboardRule.sheetPadTopRest}
+      look="board"
+      scrim="board"
+      band={boardBand.register}
+      padTop={keyboardUp ? keyboardRule.sheetPadTopCompact : BOARD_SHEET.padTop}
       // Past a 380px IME the button cannot stay in the flow: it pins to the
-      // sheet's bottom edge and the fields become the scrolling region. The
-      // fields do not shrink — the spec is explicit about that.
+      // sheet's bottom edge and the fields become the scrolling region.
       pinned={tallIme ? primary : undefined}
-      // Passed in both states rather than dropped when the keyboard is up. The
-      // shell cross-fades it and slides the sheet over it; unmounting it would
-      // take the video with it and restart the loop on every dismissal.
+      // Passed in both states rather than dropped when the keyboard is up;
+      // unmounting it would take the video with it and restart the loop.
       bandContent={
         <>
-          <BandRow
-            leading={<BandBackButton onPress={onBack} label="Back to account type" />}
-            trailing={<ApiUrlGear variant="band" />}
-          >
-            <Wordmark />
-          </BandRow>
+          <BoardBand
+            title={copy.headline}
+            sub={copy.subhead}
+            onBack={onBack}
+            backLabel="Back to sign in"
+            step={asOwner ? "Step 1 of 2" : undefined}
+          />
           <DevChip>{getApiBase() || "no API URL set"}</DevChip>
         </>
       }
@@ -623,30 +604,27 @@ function RegisterForm({
           title={copy.headline}
           counter={`${focusedField} of 5`}
           onBack={onBack}
-          backLabel="Back to account type"
+          backLabel="Back to sign in"
         />
       ) : (
-        <View>
-          <Headline variant="createAccount">{copy.headline}</Headline>
-          <View style={{ height: gap.headlineToSubhead }} />
-          <Subhead>{copy.subhead}</Subhead>
-        </View>
+        <BoardSegment
+          value={accountType}
+          options={ACCOUNT_TABS}
+          onChange={onAccountType}
+          disabled={busy}
+        />
       )}
 
       {/* slot 1 — the gap above the fields */}
-      <View
-        style={{
-          height: keyboardUp ? gap.bodyToControl.compact : gap.bodyToControl.createAccount,
-        }}
-      />
+      <View style={{ height: keyboardUp ? gap.bodyToControl.compact : BOARD_SHEET.gap }} />
 
       {/* slot 2 — the five fields. IDENTICAL in both states; see the note. */}
       {fields}
 
       {/* slot 3 — the screen-level message */}
       {banner ? (
-        <View style={{ marginTop: gap.inputsToDeclaration }}>
-          <Banner message={banner} />
+        <View style={{ marginTop: BOARD_SHEET.gap }}>
+          <BoardBanner message={banner} />
         </View>
       ) : null}
 
@@ -654,41 +632,34 @@ function RegisterForm({
       {keyboardUp ? (
         <View>
           {tallIme ? null : (
-            <>
-              <View style={{ height: gap.inputsToDeclaration }} />
-              {primary}
-              <View style={{ height: gap.primaryToDeclarationCompact }} />
-              <Declaration compact>You must be {MIN_AGE} or older to use Baylo.</Declaration>
-            </>
+            <View style={{ marginTop: BOARD_SHEET.gap }}>{primary}</View>
           )}
         </View>
       ) : (
-        <View style={{ flexGrow: 1 }}>
-          <View style={{ height: gap.inputsToDeclaration }} />
-          <Declaration>
-            By creating an account you confirm you are {MIN_AGE} or older. We check this against
-            the date above and never show it on your profile.
-          </Declaration>
-
-          <View style={{ height: gap.declarationToPrimary }} />
+        <View style={{ gap: BOARD_SHEET.gap, marginTop: BOARD_SHEET.gap }}>
+          {/* Advice only; the field's own error (under 8) takes its place. */}
+          {fieldErrors.password || form.password.length === 0 ? null : (
+            <PasswordStrengthMeter password={form.password} />
+          )}
+          {asOwner ? (
+            <BoardNote>You stay the owner and log in as yourself. Shop details come next.</BoardNote>
+          ) : null}
           {primary}
-
-          <View style={{ height: gap.primaryToLegal }} />
-          <LegalCopy>
-            By creating an account you agree to Baylo&rsquo;s Terms of Service and Privacy Policy.
-          </LegalCopy>
-
-          <FooterPrompt
-            prompt="Already have an account?"
-            label="Log in"
-            onPress={() => router.back()}
-            disabled={busy}
-          />
+          {asOwner ? null : <BoardGoogle onPress={onGoogle} disabled={busy} />}
+          <BoardNote size={11.5}>
+            By creating an account you agree to Baylo&rsquo;s terms and trading policy. We use your
+            date of birth to check you are {MIN_AGE}+ and never show it on your profile.
+          </BoardNote>
         </View>
       )}
     </AuthScreen>
   );
 }
+
+const ACCOUNT_TABS = [
+  { value: "individual", label: "Personal" },
+  { value: "organization", label: "Shop (MSME)" },
+] as const;
 
 // ── The "check your email" step ──────────────────────────────────────────────
 
@@ -796,48 +767,50 @@ function CheckYourEmail({ state }: { state: PendingSignup }) {
 
   return (
     <AuthScreen
-      scrim="signIn"
-      band={bandHeight.signIn}
-      padTop={keyboardRule.sheetPadTopSignIn}
-      bandContent={
-        <BandRow trailing={<ApiUrlGear variant="band" />}>
-          <Wordmark />
-        </BandRow>
-      }
+      look="board"
+      scrim="board"
+      band={boardBand.verify}
+      padTop={BOARD_SHEET.padTop}
+      bandContent={<BoardBand title="Check your email" sub={`We sent a link to ${state.email}.`} />}
     >
-      <Headline variant="logIn">Check your email</Headline>
-
-      <View style={{ height: gap.headlineToBody }} />
-      <Body>
-        We sent a verification link to {state.email}. Open it and {VERIFY_CREDIT_LEAVES} points land
-        in your balance. You can look around without it — browse, message and accept trades — but
-        the points wait until you do.
-      </Body>
-
-      {message ? (
-        <View style={{ marginTop: gap.bodyToControl.logIn }}>
-          <Banner message={message} />
+      <View style={{ gap: BOARD_SHEET.gap }}>
+        <View
+          style={{
+            flexDirection: "row",
+            gap: 12,
+            alignItems: "center",
+            borderWidth: 1,
+            borderColor: rd.line,
+            borderRadius: 14,
+            padding: 12,
+          }}
+        >
+          <Image source={MASCOT.leaf} style={{ width: 64, height: 64 }} contentFit="contain" />
+          <Text style={{ flex: 1, fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2 }}>
+            Open the link to verify your account and get your{" "}
+            <Text style={{ fontFamily: rf.bold, color: rd.ink }}>{VERIFY_CREDIT_LEAVES} welcome points</Text>.
+          </Text>
         </View>
-      ) : null}
 
-      <View style={{ height: gap.bodyToControl.signIn }} />
-      <PrimaryButton label="Open my email" onPress={onOpenMail} disabled={continuing} />
+        <BoardNote size={13}>
+          You can start trading while you wait. The points land as soon as you verify.
+        </BoardNote>
 
-      <View style={{ height: gap.buttonToDivider }} />
-      <OutlineButton
-        label={state.session ? "Continue to Baylo" : "Go to log in"}
-        onPress={onContinue}
-        busy={continuing}
-      />
+        {message ? <BoardBanner message={message} tone={error ? "error" : "success"} /> : null}
 
-      <FooterPrompt
-        prompt={state.emailSent ? "Didn't arrive?" : "Not sent yet."}
-        label={busy ? "Sending…" : "Resend email"}
-        onPress={onResend}
-        // Without a session there is no way to call the endpoint — it is
-        // authenticated. Logging in first is the route back to it.
-        disabled={!state.session || busy || continuing}
-      />
+        <BoardPrimary label="Open my email" onPress={onOpenMail} disabled={continuing} />
+        <BoardSecondary
+          label={state.session ? "Continue to Baylo" : "Go to log in"}
+          onPress={onContinue}
+          busy={continuing}
+        />
+        <BoardLink
+          label={busy ? "Sending…" : "Send the link again"}
+          onPress={onResend}
+          disabled={!state.session || busy || continuing}
+          size={13.5}
+        />
+      </View>
     </AuthScreen>
   );
 }

@@ -236,3 +236,15 @@ Updated each phase. Board numbers match the design canvas.
   says a first listing earns, and is hidden once you have posted.
 - **Step 5 copy** ("up to 15 points a day") matches today's quest rewards:
   2 easy at 2, 2 medium at 3 and 1 hard at 5.
+
+## Phase 9 — Sign-in (30 Nov 2026)
+
+Boards: Login, LoginEmail, Register, RegisterShop, VerifyEmail. The band is still the sign-in video (AuthScreen, `look="board"`, `scrim="board"`); only the sheet and band text changed.
+
+- **RegisterShop: no City field.** The server's Organization has nowhere to keep a city, and this phase makes no server change.
+- **RegisterShop: permit photo kept.** Not on the board, but the server needs the document to verify the shop.
+- **RegisterShop for a new user is two steps.** A shop needs an owner who can log in, so the Shop (MSME) tab first asks for the owner's account fields (Step 1 of 2), then the shop card (Step 2 of 2). The board shows only the shop card.
+- **VerifyEmail copy.** The board says "Posting and offers open once you're verified"; the app does not gate posting on email verification, so the line reads "You can start trading while you wait. The points land as soon as you verify."
+- **Register: password strength meter kept** under the card once typing starts, and a short terms / date-of-birth note under the buttons.
+- **Continue with Google on Register** goes back to the sign-in screen and starts Google there (`src/auth/google-handoff.ts`), because the Google token pair must not cross a route.
+- **Not on any board, left as they were:** the Google account-type and date-of-birth steps, the under-18 screen, and the suspended screen.
