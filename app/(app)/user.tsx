@@ -19,6 +19,7 @@ import { SheetRow, SheetRows, SheetShell } from "../../src/components/sheet-ui";
 import { showDialog } from "../../src/components/dialog";
 import { businessCategoryLabel } from "../../src/lib/business-category";
 import { rd } from "../../src/theme/redesign";
+import { useInlineConnections } from "../../src/components/profile/ConnectionsInline";
 import { joinedLabel, RdPersonAbout, RdProfileBar, RdProfileHeader, RdReviewRow, RdReviewStrip, RdReviewSummary, RdShelf, type RdTile } from "../../src/components/profile/RdProfile";
 import { bracketTag, personChips, shopChips, starCounts } from "../../src/components/profile/profile-data";
 import { color, dark as darkTokens, font, icon, space } from "../../src/theme/tokens";
@@ -34,6 +35,7 @@ export default function UserProfileScreen() {
   const unfollow = useUnfollow();
   const block = useBlockUser();
   const report = useReport();
+  const conn = useInlineConnections();
   const dark = useColorScheme() === "dark";
   const palette = dark ? darkColors : lightColors;
   const insets = useSafeAreaInsets();
@@ -187,8 +189,11 @@ export default function UserProfileScreen() {
           trades: org ? org.completedTrades ?? data.counts.completedTrades : data.counts.completedTrades,
           rating: data.user.rating,
           followers: data.counts.followers,
-          onFollowers: () => router.push({ pathname: "/connections", params: { userId: data.user.id, kind: "followers" } }),
+          onFollowers: conn.onFollowers,
+          following: data.counts.following,
+          onFollowing: conn.onFollowing,
         }}
+        inline={conn.panel(data.user.id, { followers: data.counts.followers, following: data.counts.following })}
         bio={org
           ? `Business · ${org.description?.trim() || businessCategoryLabel(org.businessCategory)}`
           : data.user.bio?.trim() || null}

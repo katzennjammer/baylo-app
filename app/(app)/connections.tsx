@@ -3,16 +3,12 @@ import { useMemo, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { followButtonStatus, useFollow, useProfileConnections, usePublicProfile, useRemoveFollower, useUnfollow } from "../../src/api/profile";
-import type { ProfileConnectionUser } from "../../src/api/types";
+import { useProfileConnections, usePublicProfile } from "../../src/api/profile";
 import { useSession } from "../../src/auth/session";
-import { showDialog } from "../../src/components/dialog";
 import { G } from "../../src/components/market/glyphs";
 import { MascotEmptyState } from "../../src/components/MascotEmptyState";
-import { RdPremiumTag, RdFace } from "../../src/components/profile/RdProfile";
-import { tierLabel } from "../../src/components/profile/profile-data";
+import { ConnectionRow } from "../../src/components/profile/ConnectionsInline";
 import { RdScreenHead } from "../../src/components/trades/RdScreenHead";
-import { Tappable } from "../../src/components/Tappable";
 import { goBack } from "../../src/lib/go-back";
 import { rd, rf } from "../../src/theme/redesign";
 import { Circle, Path } from "react-native-svg";
@@ -139,57 +135,6 @@ export default function ConnectionsScreen() {
   );
 }
 
-function ConnectionRow({ user, last, viewerId, ownFollowers, onPress }: { user: ProfileConnectionUser; last: boolean; viewerId?: string; ownFollowers: boolean; onPress: () => void }) {
-  const follow = useFollow();
-  const unfollow = useUnfollow();
-  const remove = useRemoveFollower(viewerId);
-  const state = followButtonStatus(user.follow.status);
-  const busy = follow.isPending || unfollow.isPending || remove.isPending;
-  const self = viewerId === user.id;
-  const filled = state === "Follow";
-  const label = state === "Follow" ? (user.followsYou ? "Follow back" : "Follow") : state;
-
-  const onButton = () => {
-    if (busy) return;
-    if (state === "Follow") { follow.mutate({ userId: user.id }); return; }
-    if (state === "Requested") return;
-    // On your own followers, "Following" also offers to remove them.
-    showDialog(user.name, ownFollowers ? "You follow each other." : "You follow this trader.", [
-      { text: "Cancel", style: "cancel" },
-      ...(ownFollowers ? [{ text: "Remove follower", style: "destructive" as const, onPress: () => remove.mutate({ userId: user.id }) }] : []),
-      { text: "Unfollow", style: "destructive", onPress: () => unfollow.mutate({ userId: user.id }) },
-    ]);
-  };
-  const onLongPress = () => {
-    if (!ownFollowers || self) return;
-    showDialog("Remove follower?", `${user.name} will stop following you. They won't be told, and they can follow you again.`, [
-      { text: "Keep", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: () => remove.mutate({ userId: user.id }) },
-    ]);
-  };
-  const sub = [tierLabel(user.trustTier), !ownFollowers && user.followsYou ? "Follows you" : null].filter(Boolean).join(" · ");
-
-  return (
-    <View style={[s.row, !last && s.rowLine]}>
-      <Pressable onPress={onPress} onLongPress={onLongPress} style={s.identity} accessibilityRole="button" accessibilityLabel={`View ${user.name}'s profile`}>
-        <RdFace uri={user.avatar} name={user.name} size={40} fontSize={15} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <View style={s.nameLine}>
-            <Text style={s.name} numberOfLines={1}>{user.name}</Text>
-            {user.premium ? <RdPremiumTag small /> : null}
-          </View>
-          {sub ? <Text style={s.sub} numberOfLines={1}>{sub}</Text> : null}
-        </View>
-      </Pressable>
-      {self ? null : (
-        <Tappable onPress={onButton} disabled={busy || state === "Requested"} accessibilityRole="button" accessibilityLabel={`${label}, ${user.name}`} style={[s.btn, filled ? s.btnGreen : s.btnGrey, busy && { opacity: 0.55 }]}>
-          <Text style={[s.btnText, filled && { color: rd.white }]}>{busy ? "…" : label}</Text>
-        </Tappable>
-      )}
-    </View>
-  );
-}
-
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: rd.lineSoft },
   tabs: { flexDirection: "row", backgroundColor: rd.white, borderBottomWidth: 1, borderBottomColor: rd.line },
@@ -204,14 +149,4 @@ const s = StyleSheet.create({
   section: { gap: 6 },
   h2: { marginHorizontal: 6, fontFamily: rf.bold, fontSize: 13, letterSpacing: 0.5, textTransform: "uppercase", color: rd.muted },
   card: { backgroundColor: rd.white, borderRadius: 14, overflow: "hidden" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
-  rowLine: { borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
-  identity: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 },
-  nameLine: { flexDirection: "row", alignItems: "center", gap: 6 },
-  name: { flexShrink: 1, fontFamily: rf.semi, fontSize: 15, color: rd.ink },
-  sub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 1 },
-  btn: { borderRadius: 8, paddingVertical: 6, paddingHorizontal: 12 },
-  btnGreen: { backgroundColor: rd.green },
-  btnGrey: { backgroundColor: rd.control },
-  btnText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
 });

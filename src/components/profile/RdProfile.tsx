@@ -111,13 +111,16 @@ export function RdProfileHeader({
   actions,
   badges,
   tabs,
+  inline,
 }: {
   cover: { uri?: string | null; bg?: string; chiggy?: boolean; note?: string | null; onEdit?: () => void };
   avatar: { uri: string | null; name: string; bg?: string; ink?: string; letters?: number; onEdit?: () => void };
   name: string;
   verified: boolean;
   premium: boolean;
-  stats: { trades: number; rating: number | null; followers: number; onFollowers?: () => void };
+  stats: { trades: number; rating: number | null; followers: number; onFollowers?: () => void; following?: number; onFollowing?: () => void };
+  /** Drawn right under the stats line: the inline followers / following list. */
+  inline?: ReactNode;
   bio: string | null;
   chips: RdChipSpec[];
   actions: { left: RdButtonSpec; right: RdButtonSpec; moreLabel: string; onMore: () => void };
@@ -161,6 +164,14 @@ export function RdProfileHeader({
           <Text onPress={stats.onFollowers} accessibilityRole={stats.onFollowers ? "link" : undefined}>
             {`${stats.followers} ${stats.followers === 1 ? "follower" : "followers"}`}
           </Text>
+          {stats.following !== undefined ? (
+            <>
+              {" · "}
+              <Text onPress={stats.onFollowing} accessibilityRole={stats.onFollowing ? "link" : undefined}>
+                {`${stats.following} following`}
+              </Text>
+            </>
+          ) : null}
         </Text>
         {bio ? <Text style={s.bio}>{bio}</Text> : null}
         {chips.length > 0 ? (
@@ -174,6 +185,8 @@ export function RdProfileHeader({
           </View>
         ) : null}
       </View>
+
+      {inline}
 
       {/* buttons */}
       <View style={s.actions}>
