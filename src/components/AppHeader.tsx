@@ -38,10 +38,11 @@ import { tourTarget } from "../tutorial/store";
 /**
  * The tab screens' bar (topTabs) is a little taller with bigger icons: with
  * the tab row gone it is the only thing at the top, and at 56 / 21 it read as
- * small on a phone (john, 30 Nov 2026).
+ * small on a phone (john, 30 Nov 2026). A bit bigger again in round 2
+ * (icons 25, wordmark 26), still well under the wordmark.
  */
-const TOP_ROW = 60;
-const TOP_ICON = { size: 22, stroke: 1.9 } as const;
+const TOP_ROW = 62;
+const TOP_ICON = { size: 25, stroke: 2 } as const;
 
 /**
  * The header on every tab: wordmark, Leaves balance, notifications, messages
@@ -210,6 +211,7 @@ export function AppHeader({
               // this the wordmark refuses to give ground and the row overflows
               // instead of eliding — which is the opposite of the rule above.
               { color: color.ink, flexShrink: 1 },
+              topTabs ? { fontSize: tight ? 23 : 26, letterSpacing: -0.5 } : null,
             ]}
             numberOfLines={1}
             accessibilityLabel="Baylo"

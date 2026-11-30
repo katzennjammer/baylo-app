@@ -17,8 +17,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
  * React-visible boolean (the dock circle on the left reads it).
  */
 
-/** The dock pill's height. */
-export const DOCK_HEIGHT = 64;
+/** The dock pill's height (58 since round 2, 30 Nov 2026: 64 read as thick). */
+export const DOCK_HEIGHT = 58;
 /** Gap between the dock and the bottom of the screen (above the inset). */
 export const DOCK_GAP = 14;
 /** A scroll step smaller than this is jitter, not a direction. */

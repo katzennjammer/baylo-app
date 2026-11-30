@@ -21,8 +21,10 @@ import { useSession } from "../src/auth/session";
 import type { Item, SafeZoneHub, UserSearchResult } from "../src/api/types";
 import { useUserSearch, useUserSearchSuggestions } from "../src/api/users";
 import { FilterSheet } from "../src/components/marketplace/FilterSheet";
-import { RdBack, RdCheckBadge, RdClock, RdClose, RdFillIn, RdFilterLines, RdPin, RdSearch } from "../src/components/market/glyphs";
+import { RdBack, RdCheckBadge, RdChevron, RdClock, RdClose, RdFillIn, RdFilterLines, RdPin, RdSearch } from "../src/components/market/glyphs";
+import { FALLBACK_CATEGORY_ICON, HOME_CATEGORY_ICONS } from "../src/components/home-redesign/category-icon-map";
 import { Tappable } from "../src/components/Tappable";
+import type { Category } from "../src/api/post";
 import { bracketLabel, bracketOf } from "../src/lib/brackets";
 import { businessCategoryLabel } from "../src/lib/business-category";
 import { listingArea } from "../src/lib/listing-area";
@@ -37,8 +39,8 @@ import { rd, rf } from "../src/theme/redesign";
  * One box for everything, like Facebook's: listings, people, shops and Safe
  * Hubs. Three states of one screen:
  *
- *   1c  empty      Recent (your searches and what you opened) and popular
- *                  categories
+ *   1c  empty      Recent searches (and what you opened) and top
+ *                  categories, each with a round coloured icon
  *   1d  typing     suggested searches, then live matches grouped into
  *                  Listings, People and shops, Hubs, and "See all results"
  *   1j  results    tabs All · Listings · People · Shops · Hubs
@@ -55,11 +57,14 @@ export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const input = useRef<TextInput>(null);
   // `?q=` opens straight on results (the Sent list's "Find similar", Nov 2026).
-  const { q: startQ } = useLocalSearchParams<{ q?: string }>();
+  // `?scope=listings` comes from Market's box (round 2, 30 Nov 2026): the
+  // page says "Search Market" and results open on Listings.
+  const { q: startQ, scope } = useLocalSearchParams<{ q?: string; scope?: string }>();
+  const fromMarket = scope === "listings";
   const [text, setText] = useState(startQ ?? "");
   /** The submitted query; null while not showing results. */
   const [submitted, setSubmitted] = useState<string | null>(startQ?.trim() ? startQ.trim() : null);
-  const [tab, setTab] = useState<Tab>("all");
+  const [tab, setTab] = useState<Tab>(fromMarket ? "listings" : "all");
   const [debounced, setDebounced] = useState("");
   const [sheet, setSheet] = useState(false);
 
@@ -80,7 +85,7 @@ export default function SearchScreen() {
     Keyboard.dismiss();
     setText(value);
     setSubmitted(value);
-    setTab("all");
+    setTab(fromMarket ? "listings" : "all");
     addRecent({ kind: "query", label: value });
   };
 
@@ -120,7 +125,7 @@ export default function SearchScreen() {
               onChangeText={setText}
               onSubmitEditing={() => submit(text)}
               returnKeyType="search"
-              placeholder="Search Baylo"
+              placeholder={fromMarket ? "Search Market" : "Search Baylo"}
               placeholderTextColor={rd.muted}
               autoCorrect={false}
               autoCapitalize="none"
@@ -128,7 +133,7 @@ export default function SearchScreen() {
               selectionColor={rd.green}
               cursorColor={rd.green}
               style={s.input}
-              accessibilityLabel="Search Baylo"
+              accessibilityLabel={fromMarket ? "Search Market" : "Search Baylo"}
             />
             {text.length > 0 ? (
               <Tappable onPress={() => setText("")} accessibilityRole="button" accessibilityLabel="Clear" hitSlop={8}>
@@ -184,6 +189,16 @@ export default function SearchScreen() {
 
 /* ───────────────────────────── 1c · empty ───────────────────────────── */
 
+/** Round 2 (30 Nov 2026): each top category gets a soft coloured circle. */
+const CATEGORY_TINTS = [
+  { bg: "#e3eefc", fg: "#1d6fd6" },
+  { bg: "#fbe7ef", fg: "#b8336a" },
+  { bg: "#fff1c2", fg: "#a66d00" },
+  { bg: "#e7f3e9", fg: "#0f6a24" },
+  { bg: "#fde8dc", fg: "#c0581c" },
+  { bg: "#ece6fa", fg: "#6a42c2" },
+] as const;
+
 function Start({
   onQuery,
   onOpen,
@@ -206,7 +221,7 @@ function Start({
       {recent.length > 0 ? (
         <>
           <View style={s.secHead}>
-            <Text style={s.h2}>Recent</Text>
+            <Text style={s.h2}>Recent searches</Text>
             {recent.length > 6 ? (
               <Tappable onPress={() => setAll((v) => !v)} accessibilityRole="button" hitSlop={8}>
                 <Text style={s.link}>{all ? "Show less" : "See all"}</Text>
@@ -249,15 +264,23 @@ function Start({
       {popular.length > 0 ? (
         <>
           <View style={[s.secHead, { paddingTop: 16, paddingBottom: 8 }]}>
-            <Text style={s.h2}>Popular on Baylo</Text>
+            <Text style={s.h2}>Top categories</Text>
           </View>
-          <View style={s.popular}>
-            {popular.map((f) => (
-              <Tappable key={f.category} onPress={() => onCategory(f.category)} accessibilityRole="button" style={s.pop} pressedStyle={s.rowPressed}>
-                <Text style={s.popText}>{f.label}</Text>
+          {popular.map((f, i) => {
+            const Icon = HOME_CATEGORY_ICONS[f.category as Category] ?? FALLBACK_CATEGORY_ICON;
+            const tint = CATEGORY_TINTS[i % CATEGORY_TINTS.length]!;
+            return (
+              <Tappable key={f.category} onPress={() => onCategory(f.category)} accessibilityRole="button" style={s.row} pressedStyle={s.rowPressed}>
+                <View style={[s.catCircle, { backgroundColor: tint.bg }]}>
+                  <Icon size={22} color={tint.fg} weight="bold" />
+                </View>
+                <Text style={[s.rowTitle, s.rowText]} numberOfLines={1}>
+                  {f.label}
+                </Text>
+                <RdChevron size={16} color={rd.muted} />
               </Tappable>
-            ))}
-          </View>
+            );
+          })}
         </>
       ) : null}
     </ScrollView>
@@ -788,7 +811,8 @@ const s = StyleSheet.create({
   input: { flex: 1, fontFamily: rf.regular, fontSize: 15.5, color: rd.ink, paddingVertical: 0 },
   inputText: { flex: 1, fontFamily: rf.regular, fontSize: 15.5, color: rd.ink },
   secHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingTop: 14, paddingBottom: 6, paddingHorizontal: 16 },
-  h2: { fontFamily: rf.bold, fontSize: 17, color: rd.ink },
+  h2: { fontFamily: rf.display, fontSize: 20, color: rd.ink },
+  catCircle: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
   h3: { fontFamily: rf.bold, fontSize: 16, color: rd.ink },
   link: { fontFamily: rf.semi, fontSize: 14, color: rd.green },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 16 },
@@ -801,9 +825,6 @@ const s = StyleSheet.create({
   nameBold: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
   initials: { alignItems: "center", justifyContent: "center" },
   initialsText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
-  popular: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 16 },
-  pop: { backgroundColor: rd.field, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  popText: { fontFamily: rf.semi, fontSize: 14, color: rd.ink },
   thick: { height: 8, backgroundColor: rd.field },
   thickBleed: { height: 8, backgroundColor: rd.field, marginHorizontal: -16, marginTop: 14 },
   group: {

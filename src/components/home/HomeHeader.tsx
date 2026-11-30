@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
@@ -19,6 +20,10 @@ import { useMascotMotion } from "../home-redesign/HeroBanner";
  * bottom edge is a soft wave into the page.
  *
  * No buttons: Market is in the dock and Quests is in the top bar.
+ *
+ * Design H3 (john, 30 Nov 2026): the stories row lives inside the band, under
+ * the greeting (passed as children). Chiggy is smaller and stands beside the
+ * greeting, so its feet stay clear of the story circles.
  */
 
 const BAND = "#25603f";
@@ -30,7 +35,7 @@ function greeting(now: Date): string {
   return h < 12 ? "Morning" : h < 18 ? "Afternoon" : "Evening";
 }
 
-export function HomeHeader() {
+export function HomeHeader({ children }: { children?: ReactNode }) {
   const { viewer, acting } = useHome();
   const { width } = useWindowDimensions();
   const { focused, foreground, reduceMotion, powerSaver } = useMascotMotion();
@@ -45,15 +50,15 @@ export function HomeHeader() {
   const points = acting ? acting.leaves : viewer?.leaves;
 
   const animate = focused && foreground && reduceMotion === false && powerSaver === false;
-  // Bigger, per john on the phone (30 Nov 2026): Chiggy read as small.
-  const duck = Math.min(200, Math.round(width * 0.5));
+  // Beside the greeting, clear of the stories under it (design H3).
+  const duck = Math.min(124, Math.round(width * 0.31));
 
   return (
     <View style={s.band}>
-      <View style={[s.text, { paddingRight: duck - 44 }]}>
+      <View style={[s.text, { paddingRight: duck - 18 }]}>
         <Text style={s.date}>{date}</Text>
         <Text style={s.hello} numberOfLines={2} accessibilityRole="header">
-          {first ? `${greeting(now)},\n${first}` : greeting(now)}
+          {first ? `${greeting(now)}, ${first}` : greeting(now)}
         </Text>
         {points !== undefined ? (
           <Text style={s.points}>
@@ -61,6 +66,8 @@ export function HomeHeader() {
           </Text>
         ) : null}
       </View>
+
+      {children ? <View style={s.stories}>{children}</View> : null}
 
       <View style={[s.duck, { width: duck, height: duck }]} pointerEvents="none">
         <Image
@@ -86,12 +93,13 @@ export function HomeHeader() {
 }
 
 const s = StyleSheet.create({
-  band: { backgroundColor: BAND, paddingTop: 30, paddingHorizontal: 20, paddingBottom: WAVE_H + 14, overflow: "hidden" },
+  band: { backgroundColor: BAND, paddingTop: 22, paddingHorizontal: 20, paddingBottom: WAVE_H + 6, overflow: "hidden" },
   text: { zIndex: 1 },
   date: { fontFamily: rf.bold, fontSize: 11.5, letterSpacing: 1.6, color: "#b9d7bf" },
-  hello: { fontFamily: rf.display, fontSize: 34, lineHeight: 36, color: rd.white, marginTop: 8, marginBottom: 10 },
+  hello: { fontFamily: rf.display, fontSize: 28, lineHeight: 31, color: rd.white, marginTop: 6, marginBottom: 6 },
   points: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: "#dce9de" },
   pointsNum: { fontFamily: rf.bold, fontSize: 16, color: rd.yellow },
-  duck: { position: "absolute", right: -6, bottom: WAVE_H - 20 },
+  duck: { position: "absolute", right: 4, top: 6 },
+  stories: { marginTop: 14, marginHorizontal: -20, zIndex: 1 },
   wave: { position: "absolute", left: 0, bottom: -1 },
 });

@@ -222,7 +222,7 @@ export function FloatingDock() {
           style={[s.fab, menu && s.fabOpen]}
         >
           <Animated.View style={{ transform: [{ rotate: dial.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "45deg"] }) }] }}>
-            <Glyph size={28} color={rd.ink} stroke={2.8}>
+            <Glyph size={24} color={rd.ink} stroke={2.6}>
               <Path d="M12 5v14M5 12h14" />
             </Glyph>
           </Animated.View>
@@ -258,6 +258,9 @@ const shadow = {
   elevation: 10,
 };
 
+/** The yellow + beside the dock. */
+const FAB_SIZE = 52;
+
 const s = StyleSheet.create({
   scrim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(18,20,15,0.6)" },
   row: { position: "absolute", left: 16, right: 16, flexDirection: "row", alignItems: "center", gap: 10 },
@@ -272,9 +275,9 @@ const s = StyleSheet.create({
     paddingHorizontal: 6,
     ...shadow,
   },
-  tab: { height: 46, minWidth: 44, borderRadius: 23, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 },
+  tab: { height: 42, minWidth: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 },
   tabOn: { backgroundColor: rd.yellow, paddingLeft: 10, paddingRight: 12 },
-  tabOnRound: { backgroundColor: rd.yellow, width: 46 },
+  tabOnRound: { backgroundColor: rd.yellow, width: 42 },
   count: {
     position: "absolute",
     top: 3,
@@ -293,16 +296,21 @@ const s = StyleSheet.create({
   tabLabel: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
   face: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   badge: { position: "absolute", top: 8, right: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: rd.red, borderWidth: 2, borderColor: rd.ink },
+  // A touch smaller than the dock so the dock leads (design D2, john, 30 Nov
+  // 2026): at the dock's own 64 the yellow + was the loudest thing on screen.
   fab: {
-    width: DOCK_HEIGHT,
-    height: DOCK_HEIGHT,
-    borderRadius: DOCK_HEIGHT / 2,
+    width: FAB_SIZE,
+    height: FAB_SIZE,
+    borderRadius: FAB_SIZE / 2,
     backgroundColor: rd.yellow,
     alignItems: "center",
     justifyContent: "center",
     ...shadow,
     shadowColor: "#b48c14",
-    shadowOpacity: 0.45,
+    shadowOpacity: 0.35,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 7,
   },
   fabOpen: { backgroundColor: rd.white },
   dial: { position: "absolute", right: 20, alignItems: "flex-end", gap: 14 },

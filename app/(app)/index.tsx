@@ -311,8 +311,10 @@ export default function HomeScreen() {
             {/* The green header (30 Nov 2026): date, greeting, points, and
                 Chiggy waving. The composer and the Chiggy card it replaces
                 are gone -- posting is the dock's yellow + now. */}
-            <HomeHeader />
-            <StoriesRow viewer={viewer} actingAsShop={acting !== null} />
+            {/* Design H3: the stories sit inside the green header. */}
+            <HomeHeader>
+              <StoriesRow viewer={viewer} actingAsShop={acting !== null} onDark />
+            </HomeHeader>
             <HomeFood />
           </>
         }

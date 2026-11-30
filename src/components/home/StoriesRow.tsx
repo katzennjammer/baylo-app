@@ -29,13 +29,19 @@ import { sizedImage } from "../../media/image-url";
  * the row is not filtered by where you are). Each circle is the author's face
  * (or their newest listing photo, or their initial) in a ring: green =
  * something unseen, grey = all seen. Your own circle carries a green +.
+ *
+ * Design H3 (john, 30 Nov 2026): `onDark` draws the row inside Home's green
+ * header: no title or divider, white names, a yellow ring for something new
+ * and a faint white one for all seen.
  */
 export function StoriesRow({
   viewer,
   actingAsShop,
+  onDark = false,
 }: {
   viewer: { id: string; name: string; avatar: string | null } | undefined;
   actingAsShop: boolean;
+  onDark?: boolean;
 }) {
   const router = useRouter();
   const { data: authors = [] } = useStories();
@@ -57,25 +63,33 @@ export function StoriesRow({
   if (!me && others.length === 0) return null;
 
   return (
-    <View style={{ backgroundColor: rd.white }}>
-      <View style={s.head}>
-        <Text style={s.label} accessibilityRole="header">Stories</Text>
-        <Text style={s.labelSub}>What traders are sharing today</Text>
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rail}>
+    <View style={onDark ? null : { backgroundColor: rd.white }}>
+      {onDark ? null : (
+        <View style={s.head}>
+          <Text style={s.label} accessibilityRole="header">Stories</Text>
+          <Text style={s.labelSub}>What traders are sharing today</Text>
+        </View>
+      )}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={[s.rail, onDark && s.railDark]}
+        accessibilityLabel={onDark ? "Stories" : undefined}
+      >
         {me ? (
           <OwnCard
             me={me}
             own={own}
             onOpen={own && own.stories.length > 0 ? () => openViewer(own.user.id) : openShare}
             onAdd={openShare}
+            dark={onDark}
           />
         ) : null}
         {others.map((a) => (
-          <AuthorCard key={a.user.id} author={a} onPress={() => openViewer(a.user.id)} />
+          <AuthorCard key={a.user.id} author={a} onPress={() => openViewer(a.user.id)} dark={onDark} />
         ))}
       </ScrollView>
-      <Divider />
+      {onDark ? null : <Divider />}
     </View>
   );
 }
@@ -92,11 +106,13 @@ function OwnCard({
   own,
   onOpen,
   onAdd,
+  dark,
 }: {
   me: { name: string; avatar: string | null };
   own: StoryAuthor | null;
   onOpen: () => void;
   onAdd: () => void;
+  dark: boolean;
 }) {
   const count = own?.stories.length ?? 0;
   const pic = me.avatar ?? coverOf(own);
@@ -106,20 +122,20 @@ function OwnCard({
         onPress={onOpen}
         accessibilityRole="button"
         accessibilityLabel={count > 0 ? `Your story, ${count} shared. Open` : "Create a story: share a listing"}
-        style={[s.ring, { borderColor: count > 0 ? GREEN : rd.chipLine }]}
+        style={[s.ring, { borderColor: count > 0 ? (dark ? rd.yellow : GREEN) : dark ? SEEN_DARK : rd.chipLine }]}
       >
         <Face uri={pic} name={me.name} />
       </Pressable>
-      <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel="Share a listing to your story" hitSlop={8} style={s.addBadge}>
-        <Text style={s.plusText}>+</Text>
+      <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel="Share a listing to your story" hitSlop={8} style={[s.addBadge, dark && s.addBadgeDark]}>
+        <Text style={[s.plusText, dark && { color: rd.ink }]}>+</Text>
       </Pressable>
-      <Text style={s.name} numberOfLines={1}>Your story</Text>
+      <Text style={[s.name, dark && s.nameDark]} numberOfLines={1}>Your story</Text>
     </View>
   );
 }
 
 /** An author's circle: their face in a ring (green = something new), their first name. */
-function AuthorCard({ author, onPress }: { author: StoryAuthor; onPress: () => void }) {
+function AuthorCard({ author, onPress, dark }: { author: StoryAuthor; onPress: () => void; dark: boolean }) {
   const seen = author.allSeen;
   const pic = storyAvatar(author) ?? coverOf(author);
   return (
@@ -129,10 +145,10 @@ function AuthorCard({ author, onPress }: { author: StoryAuthor; onPress: () => v
       accessibilityLabel={`${author.user.name}'s story${seen ? "" : ", new"}. Open`}
       style={s.item}
     >
-      <View style={[s.ring, { borderColor: seen ? rd.chipLine : GREEN }]}>
+      <View style={[s.ring, { borderColor: seen ? (dark ? SEEN_DARK : rd.chipLine) : dark ? rd.yellow : GREEN }]}>
         <Face uri={pic} name={author.user.name} />
       </View>
-      <Text style={s.name} numberOfLines={1}>{author.user.org ? author.user.name : author.user.name.trim().split(/\s+/)[0]}</Text>
+      <Text style={[s.name, dark && s.nameDark]} numberOfLines={1}>{author.user.org ? author.user.name : author.user.name.trim().split(/\s+/)[0]}</Text>
     </Pressable>
   );
 }
@@ -148,6 +164,8 @@ function Face({ uri, name }: { uri: string | null; name: string }) {
 }
 
 const GREEN = "#2f8a1f";
+/** An all-seen ring on the green header. */
+const SEEN_DARK = "rgba(255,255,255,0.35)";
 
 /** A shop author shows its logo; a person their photo. */
 export function storyAvatar(author: StoryAuthor): string | null {
@@ -165,6 +183,9 @@ const s = StyleSheet.create({
   faceFallback: { alignItems: "center", justifyContent: "center", backgroundColor: "#cfe3c8" },
   faceInitial: { fontFamily: rf.display, fontSize: 22, color: rd.green },
   name: { fontFamily: rf.regular, fontSize: 12, color: rd.ink, maxWidth: 68 },
+  nameDark: { fontFamily: rf.semi, color: rd.white },
+  railDark: { paddingTop: 0, paddingBottom: 4, paddingHorizontal: 18 },
   plusText: { fontFamily: rf.bold, fontSize: 16, lineHeight: 18, color: rd.white },
   addBadge: { position: "absolute", top: 46, right: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: GREEN, borderWidth: 2, borderColor: rd.white, alignItems: "center", justifyContent: "center" },
+  addBadgeDark: { backgroundColor: rd.yellow, borderColor: "#25603f" },
 });

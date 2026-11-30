@@ -10,13 +10,18 @@ import { RdClose, RdFilterLines, RdGrid, RdMap, RdSearch } from "./glyphs";
  * button at its end (a red dot while a filter is on), and the Grid | Map
  * switch beside it. Market searches LISTINGS only; people, shops and hubs are
  * found from the magnifier in the top bar (comment on 2e, 29 Nov 2026).
+ *
+ * With `onOpen` (round 2, 30 Nov 2026) the pill is not typed into: tapping it
+ * opens the search page, and it only shows the current query.
  */
 export const MarketSearchRow = forwardRef<
   TextInput,
   {
     value: string;
-    onChange: (next: string) => void;
-    onSubmit: () => void;
+    onChange?: (next: string) => void;
+    onSubmit?: () => void;
+    /** Open the search page instead of typing here. */
+    onOpen?: () => void;
     onClear: () => void;
     placeholder?: string;
     filterActive?: boolean;
@@ -25,13 +30,18 @@ export const MarketSearchRow = forwardRef<
     onView: (next: "grid" | "map") => void;
   }
 >(function MarketSearchRow(
-  { value, onChange, onSubmit, onClear, placeholder = "Search listings", filterActive, onFilter, view, onView },
+  { value, onChange, onSubmit, onOpen, onClear, placeholder = "Search listings", filterActive, onFilter, view, onView },
   ref,
 ) {
   return (
     <View style={s.row}>
       <View style={s.field}>
         <RdSearch size={18} color={rd.muted} />
+        {onOpen ? (
+          <Tappable onPress={onOpen} accessibilityRole="search" accessibilityLabel={value ? `Search: ${value}` : placeholder} style={s.opener}>
+            <Text style={[s.openerText, !value && { color: rd.muted }]} numberOfLines={1}>{value || placeholder}</Text>
+          </Tappable>
+        ) : (
         <TextInput
           ref={ref}
           value={value}
@@ -45,6 +55,7 @@ export const MarketSearchRow = forwardRef<
           style={s.input}
           accessibilityLabel={placeholder}
         />
+        )}
         {value.length > 0 ? (
           <Tappable onPress={onClear} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8} style={s.clear}>
             <RdClose size={16} color={rd.muted} />
@@ -111,6 +122,8 @@ export function MarketChips({ chips }: { chips: MarketChip[] }) {
 }
 
 const s = StyleSheet.create({
+  opener: { flex: 1, alignSelf: "stretch", justifyContent: "center" },
+  openerText: { fontFamily: rf.regular, fontSize: 14.5, color: rd.ink },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
   field: {
     flex: 1,

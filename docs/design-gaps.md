@@ -371,3 +371,12 @@ Built from the live mockup john approved ("Baylo dock and Home").
   a red outlined button. After a no: the step turns grey with ✕, "your X is
   free again", and Find something similar. No deal strip, no message bar; chat
   is in the ··· menu. Comments sheet: the count sits top left.
+
+## Round 2 picks (30 Nov 2026, 10:38 PM)
+
+- Home H3: the stories row sits inside the green header (yellow ring = new, white names); Chiggy is smaller and stands beside the greeting. Going fast is a sideways rail of tall photo cards with a time pill (red when close).
+- Top bar on the tab screens: icons 25 (stroke 2), row 62, wordmark 26 (23 on tight phones).
+- Dock D2: dock 58, tabs 42, + 52 with a 24 plus and a softer shadow.
+- Market's search box opens the search page (`/search?scope=listings`): "Search Market", Recent searches, Top categories with round coloured icons, results open on Listings. The dropdown suggestions under Market's box are gone.
+- The Newest / Ending soon toggle is gone from Market's grid. Food has a two-part switch (Closing soon / Newest), design F1.
+- Gap: the Home "stories in header" leaves a small empty gap when there are no stories at all.

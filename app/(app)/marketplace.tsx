@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  Keyboard,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -19,15 +18,12 @@ import {
   activeFilterCount,
   isFiltered,
   useBrowse,
-  useBrowseSuggestions,
   usePerishablesInScope,
   type BrowseFilters,
 } from "../../src/api/browse";
 import {
-  SortToggle,
   type BrowseSort,
   type BrowseView,
-  type SearchMode,
 } from "../../src/components/marketplace/BrowseControls";
 import { Tappable } from "../../src/components/Tappable";
 import { FilterSheet } from "../../src/components/marketplace/FilterSheet";
@@ -41,14 +37,13 @@ import {
   BrowseNoMatches,
   BrowseSkeleton,
 } from "../../src/components/marketplace/BrowseStates";
-import { ItemSearchSuggestions } from "../../src/components/marketplace/ItemSearchSuggestions";
 import { useReach, tileOutOfReach } from "../../src/api/offer";
 import { useSession } from "../../src/auth/session";
 import { HowTradingWorks } from "../../src/components/market/HowTradingWorks";
 import { MarketChips, MarketSearchRow, type MarketChip } from "../../src/components/market/MarketControls";
 import { MarketTile } from "../../src/components/market/MarketTile";
 import { FoodNote, FoodRow } from "../../src/components/market/food";
-import { RdCheckBadge } from "../../src/components/market/glyphs";
+import { RdCheckBadge, RdClock } from "../../src/components/market/glyphs";
 import { sizedImage } from "../../src/media/image-url";
 import { useRecommended } from "../../src/api/recommended";
 import { MASCOT } from "../../src/media/mascots";
@@ -108,13 +103,12 @@ const GRID_GAP = 10;
  * for LISTINGS. Hub distance is computed on-device once the map has a position,
  * so listing search never receives coordinates.
  *
- * ── SEARCH PREVIEWS, RESULTS ON SUBMIT ──────────────────────────────────────
+ * ── SEARCH OPENS ITS OWN PAGE ───────────────────────────────────────────────
  *
- * The field holds its own text and only becomes a query on submit or on clear.
- * A short, debounced request returns at most four item suggestions while the
- * user types; the full grid still changes only on submit. This avoids turning
- * every prefix into a full browse query. The category chips ARE live, because
- * a chip is one complete decision and a half-typed word is not.
+ * Round 2 (john, 30 Nov 2026): the box is not typed into here. Tapping it
+ * opens the search page (app/search.tsx) on Listings: recent searches and
+ * categories, suggestions while typing, then the results there. The box shows
+ * the query a link arrived with (`q`), and its × clears it.
  */
 /**
  * Hidden tabs a search result leads into. Focus moving to one of these keeps
@@ -162,51 +156,15 @@ export default function MarketplaceScreen() {
     [clearScrollStopTimer],
   );
 
-  /** The text in the box, which is not yet the text being searched for. */
-  const [draftQuery, setDraftQuery] = useState("");
   const [filters, setFilters] = useState<BrowseFilters>({});
   const [sheetOpen, setSheetOpen] = useState(false);
   // The floating dock (30 Nov 2026): room under the lists, and the scroll that hides it.
   const dockSpace = useDockSpace();
   const onDockScroll = useDockScroll();
-  const [searchMode, setSearchMode] = useState<SearchMode>("items");
-  const [debouncedItemQuery, setDebouncedItemQuery] = useState("");
 
   /** Grid or map. See the note in the header on why this is a mode, not a skin. */
   const [view, setView] = useState<BrowseView>("grid");
-  const itemQuery = draftQuery.trim();
-  const showItemSuggestions =
-    searchMode === "items" &&
-    itemQuery.length >= 2 &&
-    itemQuery !== (filters.q?.trim() ?? "");
 
-  useEffect(() => {
-    if (searchMode !== "items" || itemQuery.length < 2) {
-      setDebouncedItemQuery("");
-      return;
-    }
-
-    const timer = setTimeout(() => setDebouncedItemQuery(itemQuery), 350);
-    return () => clearTimeout(timer);
-  }, [itemQuery, searchMode]);
-
-  const itemSuggestionFilters = useMemo(
-    () => ({ ...filters, q: debouncedItemQuery }),
-    [filters, debouncedItemQuery],
-  );
-  const itemSuggestions = useBrowseSuggestions(
-    itemSuggestionFilters,
-    showItemSuggestions && itemQuery === debouncedItemQuery,
-  );
-  const isItemSuggestionLoading =
-    showItemSuggestions &&
-    (itemQuery !== debouncedItemQuery || itemSuggestions.isPending);
-
-  // Market searches listings only (redesign phase 2): people, shops and
-  // hubs are found from the top bar's magnifier, so "@" is just a character.
-  const changeSearchText = useCallback((next: string) => {
-    setDraftQuery(next.slice(0, 100));
-  }, []);
 
   // ── Arriving from Home ────────────────────────────────────────────────────
   //
@@ -267,16 +225,12 @@ export default function MarketplaceScreen() {
     const whole = parseMarketplaceFilters(arrivingFilters);
     if (whole) {
       setFilters(whole);
-      setDraftQuery(whole.q ?? "");
-      setSearchMode("items");
       setView("grid");
       return;
     }
     const known = (CATEGORIES as readonly string[]).includes(arrivingCategory ?? "");
     const q = arrivingQuery?.trim().replace(/^@+/, "").slice(0, 100) || undefined;
     setFilters({ ...(known ? { categories: [arrivingCategory!] } : {}), ...(q ? { q } : {}) });
-    setDraftQuery(q ?? "");
-    setSearchMode("items");
     setView("grid");
     // The arriving params are read with the nonce they came with, never on their own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -326,10 +280,6 @@ export default function MarketplaceScreen() {
     [width],
   );
 
-  const submitSearch = useCallback(() => {
-    setFilters((f) => ({ ...f, q: draftQuery.trim() || undefined }));
-    Keyboard.dismiss();
-  }, [draftQuery]);
 
   // One category at a time on the chips (5 Nov 2026): tapping another one
   // switches to it, tapping the selected one again shows everything. The
@@ -423,14 +373,12 @@ export default function MarketplaceScreen() {
         const state = (e.data as { state?: { index: number; routes: { name: string }[] } }).state;
         const focused = state?.routes[state.index]?.name;
         if (!focused || focused === "marketplace" || SEARCH_DRILL_DOWNS.has(focused)) return;
-        setDraftQuery("");
         setFilters((f) => (f.q === undefined ? f : { ...f, q: undefined }));
       }),
     [navigation],
   );
 
   const clearEverything = useCallback(() => {
-    setDraftQuery("");
     setFilters({});
   }, []);
 
@@ -586,12 +534,14 @@ export default function MarketplaceScreen() {
       {/* No "Market" title or place line (30 Nov 2026): the dock already
           says where you are, and distance is a choice in the filter sheet. */}
       <View style={s.pad}>
+        {/* Round 2 (john, 30 Nov 2026): the box opens the search page, the
+            same one as the top bar's magnifier, on Listings. No dropdown. */}
         <MarketSearchRow
-          value={draftQuery}
-          onChange={changeSearchText}
-          onSubmit={submitSearch}
+          value={filters.q ?? ""}
+          onOpen={() =>
+            router.push({ pathname: "/search", params: { scope: "listings", ...(filters.q ? { q: filters.q } : {}) } })
+          }
           onClear={() => {
-            setDraftQuery("");
             setFilters((f) => (f.q === undefined ? f : { ...f, q: undefined }));
           }}
           filterActive={filterCount > 0}
@@ -601,26 +551,6 @@ export default function MarketplaceScreen() {
         />
       </View>
 
-      {showItemSuggestions ? (
-        <ItemSearchSuggestions
-          query={itemQuery}
-          items={itemSuggestions.data ?? []}
-          loading={isItemSuggestionLoading}
-          error={
-            itemSuggestions.isError
-              ? itemSuggestions.error instanceof ApiError
-                ? itemSuggestions.error.message
-                : "Could not load item suggestions."
-              : null
-          }
-          onSearch={submitSearch}
-          onOpen={(item) => {
-            Keyboard.dismiss();
-            openItem(item);
-          }}
-          onRetry={() => void itemSuggestions.refetch()}
-        />
-      ) : null}
 
       <MarketChips chips={chips} />
       {/* Shop categories, right under "Shops only" (30 Nov 2026). */}
@@ -672,17 +602,10 @@ export default function MarketplaceScreen() {
         <>
           <View style={[s.sectionRow, s.pad]}>
             <Text style={s.h2Food}>Fresh food nearby</Text>
-            {sortAvailable ? (
-              <Tappable
-                onPress={() => setSort(sort === "endingSoon" ? "newest" : "endingSoon")}
-                accessibilityRole="button"
-                accessibilityLabel={sort === "endingSoon" ? "Sorted by closing soonest. Show newest first" : "Sorted by newest. Show closing soonest"}
-                hitSlop={8}
-              >
-                <Text style={s.sortText}>{sort === "endingSoon" ? "Closing soonest ▾" : "Newest ▾"}</Text>
-              </Tappable>
-            ) : null}
           </View>
+          {/* Round 2 design F1 (john, 30 Nov 2026): a two-part switch,
+              Closing soon or Newest, in the chips' shape. */}
+          {sortAvailable ? <FoodSortSwitch sort={sort} onChange={setSort} /> : null}
           <FoodNote />
         </>
       ) : gridItems.length > 0 ? (
@@ -690,7 +613,6 @@ export default function MarketplaceScreen() {
           <Text style={s.h2} accessibilityLiveRegion="polite">
             {forYou ? "Picked for you" : filters.orgsOnly ? `From shops · ${items.length}${hasNextPage ? "+" : ""}` : countLabel}
           </Text>
-          {!forYou && sortAvailable ? <SortToggle sort={sort} onChange={setSort} /> : null}
         </View>
       ) : null}
     </View>
@@ -841,7 +763,6 @@ export default function MarketplaceScreen() {
         bottom={dockSpace}
         onSeeAll={(next) => {
           setFilters(next);
-          setDraftQuery(next.q ?? "");
           setView("grid");
         }}
       />
@@ -870,6 +791,38 @@ const keyOf = (item: Item) => item.id;
 
 const SHOP_TINTS = ["#f4efe4", "#e3ecf7", "#f6e3d6", "#f6d35a"];
 
+/**
+ * Food's sort (round 2 design F1, 30 Nov 2026): a small two-part switch under
+ * the title. The Newest / Ending soon toggle is gone from the rest of Market.
+ */
+function FoodSortSwitch({ sort, onChange }: { sort: BrowseSort; onChange: (next: BrowseSort) => void }) {
+  const opts: { key: BrowseSort; label: string }[] = [
+    { key: "endingSoon", label: "Closing soon" },
+    { key: "newest", label: "Newest" },
+  ];
+  return (
+    <View style={[s.pad, s.sortWrap]}>
+      <View style={s.sortSeg} accessibilityRole="radiogroup" accessibilityLabel="Sort food">
+        {opts.map((o) => {
+          const on = sort === o.key;
+          return (
+            <Tappable
+              key={o.key}
+              onPress={() => onChange(o.key)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: on }}
+              style={[s.sortOpt, on && s.sortOptOn]}
+            >
+              {o.key === "endingSoon" ? <RdClock size={13} color={on ? rd.white : rd.ink2} /> : null}
+              <Text style={[s.sortOptText, on && { color: rd.white }]}>{o.label}</Text>
+            </Tappable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   modeRow: {
     flexDirection: "row",
@@ -886,7 +839,11 @@ const s = StyleSheet.create({
   sectionRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 },
   h2: { fontFamily: rf.bold, fontSize: 17, color: rd.ink, flexShrink: 1 },
   h2Food: { fontFamily: rf.bold, fontSize: 18, color: rd.ink, flexShrink: 1 },
-  sortText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink2 },
+  sortWrap: { flexDirection: "row", paddingBottom: 8 },
+  sortSeg: { flexDirection: "row", backgroundColor: rd.control, borderRadius: 999, padding: 3 },
+  sortOpt: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 999 },
+  sortOptOn: { backgroundColor: rd.ink },
+  sortOptText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink2 },
   foodEnd: { alignItems: "center", gap: 6, paddingTop: 22, paddingHorizontal: 24, paddingBottom: 12 },
   foodEndDuck: { width: 72, height: 72 },
   foodEndText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink, textAlign: "center" },

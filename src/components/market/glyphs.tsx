@@ -67,6 +67,12 @@ export const RdBack = (p: P) => (
     <Path d="M15 5l-7 7 7 7" />
   </G>
 );
+/** A small forward chevron, for rows that open something. */
+export const RdChevron = (p: P) => (
+  <G w={2.2} {...p}>
+    <Path d="M9 6l6 6-6 6" />
+  </G>
+);
 /** A full back arrow, shaft and head (john, 30 Nov 2026: "a proper arrow"). */
 export const RdArrowBack = (p: P) => (
   <G w={2.3} {...p}>
