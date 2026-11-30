@@ -7,6 +7,8 @@ import type { ProfileReview } from "../../api/reviews";
 import { sizedImage } from "../../media/image-url";
 import { MASCOT } from "../../media/mascots";
 import { rd, rf } from "../../theme/redesign";
+import { OnlineDot } from "../OnlineDot";
+import { activeLabel, isOnline } from "../../lib/presence";
 import { RdBack, RdCheckBadge, RdPin, RdSearch } from "../market/glyphs";
 import { Tappable } from "../Tappable";
 import { RdCamera, RdForward, RdGear, RdLeaf, RdStars } from "./glyphs";
@@ -114,6 +116,7 @@ export function RdProfileHeader({
   inline,
   ribbon,
   since,
+  lastSeenAt,
   verifiedNote = "This account is ID verified",
 }: {
   cover: { uri?: string | null; bg?: string; chiggy?: boolean; note?: string | null; onEdit?: () => void };
@@ -133,6 +136,8 @@ export function RdProfileHeader({
   ribbon?: string | null;
   /** "Aug 2026", for "since Aug 2026" on the rating line. */
   since?: string | null;
+  /** Someone else's profile: the online dot and "Active 2h ago". Leave out for your own. */
+  lastSeenAt?: string | null;
   /** What the blue check says when tapped. */
   verifiedNote?: string;
 }) {
@@ -161,6 +166,8 @@ export function RdProfileHeader({
         </View>
         <View style={s.avatarRing}>
           <RdFace uri={avatar.uri} name={avatar.name} size={122} bg={avatar.bg} ink={avatar.ink} letters={avatar.letters} fontSize={avatar.letters === 2 ? 46 : 54} />
+          {/* Clear of the ribbon at the bottom, like the camera. */}
+          <OnlineDot lastSeenAt={lastSeenAt} size={24} inset={8} top />
           {ribbon ? (
             <View style={s.ribbon} pointerEvents="none">
               <RdLeaf size={12} color={rd.white} />
@@ -199,6 +206,9 @@ export function RdProfileHeader({
           {` · ${tradesText}`}
           {since ? ` · since ${since}` : ""}
         </Text>
+        {activeLabel(lastSeenAt) ? (
+          <Text style={[s.activeLine, isOnline(lastSeenAt) && s.activeNow]}>{activeLabel(lastSeenAt)}</Text>
+        ) : null}
         {/* Chips (the place) above the bio, so the bio sits last, right over
             the followers line (john, 1 Dec 2026). */}
         {chips.length > 0 ? (
@@ -540,6 +550,8 @@ const s = StyleSheet.create({
   nameRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "center" },
   name: { fontFamily: rf.bold, fontSize: 23, color: rd.ink, textAlign: "center" },
   rateLine: { fontFamily: rf.regular, fontSize: 13.5, color: rd.ink2, textAlign: "center" },
+  activeLine: { fontFamily: rf.medium, fontSize: 12.5, color: rd.muted, textAlign: "center", marginTop: 2 },
+  activeNow: { color: rd.green },
   rateStar: { color: "#e2b93b", fontSize: 14 },
   rateNum: { fontFamily: rf.bold, color: rd.ink },
   followLine: { fontFamily: rf.regular, fontSize: 14, color: rd.ink2, textAlign: "center", marginTop: 2 },

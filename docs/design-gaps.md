@@ -27,8 +27,9 @@ Updated each phase. Board numbers match the design canvas.
 
 ## Phase 3: Trades, offers, meetup, swap codes
 
-- **"Active now" (11, C1, C2):** no online or last-seen data. The headers say
-  "View profile" or show the person's rating instead.
+- **"Active now" (11, C1, C2):** done 1 Dec 2026 (new User.lastSeenAt,
+  owner-approved). The chat header says "Active now" or "Active 2h ago"
+  before the tier and rating; nothing past a week.
 - **Trade counts on offer cards (4b, 4c):** done 1 Dec 2026. Offers carry
   `tradeCount`, and Safe Hub cards say "N trades here".
 - **Safe hub reward number (11e):** the chip has no points number, because
@@ -47,7 +48,9 @@ Updated each phase. Board numbers match the design canvas.
 
 ## Phase 4: Chats and finishing a trade
 
-- **Online dots (5, C1, C2):** no presence data, so no green dots.
+- **Online dots (5, C1, C2):** done 1 Dec 2026. A green dot on anyone seen in
+  the last 5 minutes: the chats strip (online people first), chat rows and
+  the chat header.
 - **SHOP tag in the chat list (5):** done 1 Dec 2026. A blue SHOP tag sits
   beside a shop's name.
 - **New message button (5):** there's no "start a chat with anyone" screen. It
@@ -80,7 +83,9 @@ Updated each phase. Board numbers match the design canvas.
   column, owner-approved). Edit profile has "Add cover" / "Change cover",
   and the camera on your own cover opens it. Without one, the green cover
   with Chiggy.
-- **Online dot on avatars (7, 8):** no presence data.
+- **Online dot on avatars (7, 8):** done 1 Dec 2026, on other people's
+  profiles (with "Active now" under the rating line) and follower lists. A
+  shop counts as active when its owner is.
 - **Shop opening hours (7b cover note, A2 hours editor):** no field.
 - **DTI number (A2):** done 1 Dec 2026. The owner sees it under the DTI row.
 - **Shop name, kind of business and DTI number (A2):** editable until the

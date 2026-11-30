@@ -38,6 +38,8 @@ export interface ConversationListItem {
   partnerIsShop?: boolean;
   /** That shop's business papers were checked. */
   partnerShopVerified?: boolean;
+  /** Last used the app: the online dot. Since 1 Dec 2026. */
+  partnerLastSeenAt?: string | null;
   lastMessageId: string;
   content: string;
   lastMessageAt: string;

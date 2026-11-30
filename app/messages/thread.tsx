@@ -52,6 +52,8 @@ import { sizedImage } from "../../src/media/image-url";
 import { cacheMeasuredChatImageSize } from "../../src/components/messages/chat-image-sizing";
 import { StarText } from "../../src/components/StarText";
 import { PremiumName } from "../../src/components/PremiumName";
+import { OnlineDot } from "../../src/components/OnlineDot";
+import { activeLabel } from "../../src/lib/presence";
 
 /** Consecutive messages from one sender closer than this are one run. */
 const GROUP_GAP_MS = 5 * 60 * 1000;
@@ -142,6 +144,9 @@ export default function MessagesThreadScreen() {
     const rating = p.counts.reviews > 0 ? `★ ${p.user.rating.toFixed(1)}` : null;
     return [tier, rating].filter(Boolean).join(" · ") || null;
   })();
+  // "Active now" / "Active 2h ago" first under the name (1 Dec 2026).
+  const partnerSeen = partnerProfile.data?.user.lastSeenAt ?? null;
+  const headerLine = [activeLabel(partnerSeen), standing].filter(Boolean).join(" · ") || null;
   const updateChat = useUpdateChatSettings(partner);
   // In-chat search (Chat info > Search): matches, and which one is shown.
   // Chat info's Search comes back here with ?search=1.
@@ -643,14 +648,17 @@ export default function MessagesThreadScreen() {
           accessibilityRole="button"
           accessibilityLabel={`View ${otherName}'s profile`}
         >
-          {avatarNode(40)}
+          <View>
+            {avatarNode(40)}
+            <OnlineDot lastSeenAt={partnerSeen} size={13} ring={palette.surface} />
+          </View>
           <View style={styles.identityText}>
             <PremiumName premium={partnerProfile.data?.user.premium === true} style={[styles.title, { color: palette.ink }]}>{otherName}</PremiumName>
             {typingName ? (
               <Text style={[styles.subtitle, { color: palette.forest }]} numberOfLines={1}>typing…</Text>
-            ) : standing ? (
-              // Their standing under the name: tier and rating.
-              <StarText style={[styles.subtitle, { color: palette.inkSecondary }]} numberOfLines={1}>{standing}</StarText>
+            ) : headerLine ? (
+              // Under the name: when they were last on, then tier and rating.
+              <StarText style={[styles.subtitle, { color: palette.inkSecondary }]} numberOfLines={1}>{headerLine}</StarText>
             ) : null}
           </View>
         </Tappable>

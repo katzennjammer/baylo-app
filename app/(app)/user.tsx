@@ -207,6 +207,7 @@ export default function UserProfileScreen() {
         }}
         ribbon={org ? null : tierLabel(data.user.trustTier)}
         since={joinedLabel(data.user.createdAt)}
+        lastSeenAt={data.user.lastSeenAt ?? null}
         bio={org
           ? `Business · ${org.description?.trim() || businessCategoryLabel(org.businessCategory)}`
           : data.user.bio?.trim() || null}

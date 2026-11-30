@@ -10,6 +10,7 @@ import { showDialog } from "../dialog";
 import { Tappable } from "../Tappable";
 import { tierLabel } from "./profile-data";
 import { RdFace, RdPremiumTag } from "./RdProfile";
+import { OnlineDot } from "../OnlineDot";
 
 export type ConnectionKind = "followers" | "following";
 
@@ -130,7 +131,10 @@ export function ConnectionRow({ user, last, viewerId, ownFollowers, onPress }: {
   return (
     <View style={[s.row, !last && s.rowLine]}>
       <Pressable onPress={onPress} onLongPress={onLongPress} style={s.identity} accessibilityRole="button" accessibilityLabel={`View ${user.name}'s profile`}>
-        <RdFace uri={user.avatar} name={user.name} size={46} fontSize={17} />
+        <View>
+          <RdFace uri={user.avatar} name={user.name} size={46} fontSize={17} />
+          <OnlineDot lastSeenAt={user.lastSeenAt} size={13} />
+        </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={s.nameLine}>
             <Text style={s.name} numberOfLines={1}>{user.name}</Text>

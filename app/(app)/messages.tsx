@@ -13,6 +13,8 @@ import { useSession } from "../../src/auth/session";
 import { PencilIcon, StoreIcon } from "../../src/components/icons";
 import { RdBack, RdSearch } from "../../src/components/market/glyphs";
 import { rd, rf } from "../../src/theme/redesign";
+import { OnlineDot } from "../../src/components/OnlineDot";
+import { isOnline } from "../../src/lib/presence";
 import { useActiveTrades } from "../../src/api/trades";
 import { MascotEmptyState } from "../../src/components/MascotEmptyState";
 import { Tappable } from "../../src/components/Tappable";
@@ -261,12 +263,17 @@ export default function MessagesScreen() {
       </View>
     );
 
-  // The people strip: whoever you talked to last (Chiggy removed, john, 30 Nov 2026).
+  // The people strip: whoever you talked to last (Chiggy removed, john, 30 Nov 2026),
+  // with whoever is online now first and a green dot on them (1 Dec 2026).
+  const stripPeople = [...conversations.slice(0, 8)].sort((a, b) => Number(isOnline(b.partnerLastSeenAt)) - Number(isOnline(a.partnerLastSeenAt)));
   const strip = (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-      {conversations.slice(0, 8).map((c) => (
-        <Tappable key={c.partnerId} onPress={() => openThread(c)} accessibilityRole="button" accessibilityLabel={`Chat with ${c.partnerName}`} style={styles.stripItem}>
-          {avatar(c.partnerId, c.partnerName, c.partnerAvatar, 56)}
+      {stripPeople.map((c) => (
+        <Tappable key={c.partnerId} onPress={() => openThread(c)} accessibilityRole="button" accessibilityLabel={`Chat with ${c.partnerName}${isOnline(c.partnerLastSeenAt) ? ", online now" : ""}`} style={styles.stripItem}>
+          <View style={{ width: 56, height: 56 }}>
+            {avatar(c.partnerId, c.partnerName, c.partnerAvatar, 56)}
+            <OnlineDot lastSeenAt={c.partnerLastSeenAt} size={16} inset={1} />
+          </View>
           <Text style={styles.stripName} numberOfLines={1}>{c.partnerName?.split(" ")[0]}</Text>
         </Tappable>
       ))}
@@ -328,6 +335,7 @@ export default function MessagesScreen() {
                 {tag?.image ? (
                   <Image source={{ uri: sizedImage(tag.image, "thumb") }} style={styles.itemBadge} />
                 ) : null}
+                <OnlineDot lastSeenAt={item.partnerLastSeenAt} size={15} inset={1} top={!!tag?.image} />
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <View style={styles.nameRow}>

@@ -595,6 +595,8 @@ export interface PublicProfilePayload {
     idVerified?: boolean;
     /** A live Premium or VIP term: the PREMIUM tag. Optional; an older server omits it. */
     premium?: boolean;
+    /** Last used the app: the online dot and "Active 2h ago". Since 1 Dec 2026. */
+    lastSeenAt?: string | null;
     /**
      * Set when this profile is an organisation. Null for a person, which is
      * almost every profile.
@@ -645,6 +647,8 @@ export interface ProfileConnectionUser {
   followsYou: boolean;
   /** When this follow began (30 Nov 2026). Older servers omit it. */
   followedAt?: string | null;
+  /** For the online dot; since 1 Dec 2026. */
+  lastSeenAt?: string | null;
 }
 
 /* ───────── GET /api/v1/trades — read for TWO fields, not for the tab ────── */
