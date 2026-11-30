@@ -3,7 +3,6 @@ import { View } from "react-native";
 
 import { useTradeRealtime } from "../../src/api/trade-realtime";
 import { useActingShopUserId } from "../../src/api/home";
-import { AppHeader } from "../../src/components/AppHeader";
 import { Splash } from "../../src/components/Splash";
 import { type TabBarProps } from "../../src/components/TabBar";
 import { TopChrome } from "../../src/components/TopTabs";
@@ -73,7 +72,6 @@ import { usePushNotifications } from "../../src/notifications/push";
  * Quests and Messages are reached from the top bar and draw no tab row
  * (CHROMELESS_ROUTES), so they keep the plain app header of their own.
  */
-const plainHeader = { headerShown: true, header: () => <AppHeader /> };
 
 export default function AppLayout() {
   const { session, isLoading } = useSession();
@@ -181,7 +179,7 @@ export default function AppLayout() {
       {/* Quests is off the bar (five slots, Post centred) and reached from the
           header icon on Home, Community and Marketplace — see `questsHeader`.
           Refetches on focus; see the note in quests.tsx. */}
-      <Tabs.Screen name="quests" options={{ href: null, title: "Quests", ...plainHeader }} />
+      <Tabs.Screen name="quests" options={{ href: null, title: "Quests", headerShown: false }} />
       <Tabs.Screen name="messages" options={{ href: null, title: "Messages", headerShown: false }} />
       <Tabs.Screen name="item" options={{ href: null, title: "Item", headerShown: false }} />
       <Tabs.Screen name="user" options={{ href: null, title: "Profile", headerShown: false }} />
