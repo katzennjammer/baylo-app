@@ -148,7 +148,7 @@ Updated each phase. Board numbers match the design canvas.
 - **Post review preview (18):** uses the Home feed's own post card instead of
   the board's compact preview, so the preview matches the feed exactly
   (john's call). The description isn't on it, as in the feed.
-- **Reviews (7c):** the traded item shows as a small photo with its title.
+- **Reviews (7c):** the full list uses the "What traders say" testimonial cards (john picked option A on 30 Nov), with the traded item as a small rounded photo beside the reviewer.
   Old reviews whose item has no photo show Chiggy with the box.
 - **Ended trades:** called off, declined and finished trades no longer offer
   "Message" in the bottom bar, the result card or the ⋯ menu. The Messages

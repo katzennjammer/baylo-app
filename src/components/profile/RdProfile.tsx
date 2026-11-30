@@ -378,36 +378,45 @@ export function RdReviewStrip({ rating, total, onSeeAll, reviews, onReviewer }: 
   );
 }
 
-/** One review in the full list (board 7c). */
+/**
+ * One review in the full list: the "What traders say" testimonial card,
+ * stacked (john's pick, 30 Nov). Quote mark and stars, the words (or a quiet
+ * line when there are none), then the reviewer with what was traded and the
+ * item's photo beside them, with no grey box.
+ */
 export function RdReviewRow({ review, onReviewer, onItem }: { review: ProfileReview; onReviewer: () => void; onItem?: () => void }) {
+  const words = review.comment?.trim();
   return (
-    <View style={s.review}>
-      <Tappable onPress={onReviewer} accessibilityRole="button" style={s.reviewHead}>
-        <RdFace uri={review.reviewer.avatar} name={review.reviewer.name} size={36} fontSize={15} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.reviewName} numberOfLines={1}>{review.reviewer.name}</Text>
-          <View style={s.reviewMeta}>
-            <RdStars rating={review.rating} size={12} />
-            <Text style={s.reviewDate}>{` · ${dayOf(review.createdAt)}`}</Text>
+    <View style={s.reviewCard}>
+      <View style={s.quoteTop}>
+        <Text style={s.quoteMark}>{"\u201c"}</Text>
+        <RdStars rating={review.rating} size={14} />
+      </View>
+      {words ? (
+        <Text style={s.quoteText}>{words}</Text>
+      ) : (
+        <Text style={s.reviewNoWords}>{`Rated ${review.rating} ${review.rating === 1 ? "star" : "stars"}, no words.`}</Text>
+      )}
+      <View style={s.reviewFoot}>
+        <Tappable onPress={onReviewer} accessibilityRole="button" style={s.reviewBy}>
+          <RdFace uri={review.reviewer.avatar} name={review.reviewer.name} size={28} fontSize={12} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.quoteName} numberOfLines={1}>{review.reviewer.name}</Text>
+            <Text style={s.quoteSub} numberOfLines={2}>
+              {review.item ? `Traded ${review.item.title} · ${dayOf(review.createdAt)}` : dayOf(review.createdAt)}
+            </Text>
           </View>
-        </View>
-      </Tappable>
-      {review.comment?.trim() ? <Text style={s.reviewText}>{review.comment.trim()}</Text> : null}
-      {review.item ? (
-        <Tappable onPress={onItem} disabled={!onItem} accessibilityRole="button" accessibilityLabel={`Traded ${review.item.title}`} style={s.reviewItem}>
-          <View style={s.reviewItemThumb}>
+        </Tappable>
+        {review.item ? (
+          <Tappable onPress={onItem} disabled={!onItem} accessibilityRole="button" accessibilityLabel={`Traded ${review.item.title}`} style={s.reviewPhoto}>
             {review.item.image ? (
               <Image source={{ uri: sizedImage(review.item.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} accessibilityIgnoresInvertColors />
             ) : (
               <Image source={MASCOT.box} contentFit="contain" style={s.reviewItemMascot} accessibilityIgnoresInvertColors />
             )}
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.reviewItemLabel}>Traded</Text>
-            <Text style={s.reviewItemText} numberOfLines={1}>{review.item.title}</Text>
-          </View>
-        </Tappable>
-      ) : null}
+          </Tappable>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -517,17 +526,12 @@ const s = StyleSheet.create({
   quoteName: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
   quoteSub: { fontFamily: rf.regular, fontSize: 11.5, color: rd.muted },
 
-  review: { paddingVertical: 12, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
-  reviewHead: { flexDirection: "row", alignItems: "center", gap: 10 },
-  reviewName: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
-  reviewMeta: { flexDirection: "row", alignItems: "center" },
-  reviewDate: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
-  reviewText: { fontFamily: rf.regular, fontSize: 14.5, lineHeight: 21, color: rd.ink, marginTop: 8 },
-  reviewItem: { flexDirection: "row", alignItems: "center", gap: 10, alignSelf: "stretch", marginTop: 10, backgroundColor: rd.lineSoft, borderRadius: 10, padding: 6, paddingRight: 12 },
-  reviewItemThumb: { width: 44, height: 44, borderRadius: 8, overflow: "hidden", backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
-  reviewItemMascot: { width: 30, height: 30 },
-  reviewItemLabel: { fontFamily: rf.regular, fontSize: 11.5, color: rd.muted },
-  reviewItemText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink },
+  reviewCard: { marginHorizontal: 16, marginBottom: 10, borderWidth: 1, borderColor: rd.line, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, gap: 8, backgroundColor: rd.white },
+  reviewNoWords: { fontFamily: rf.regular, fontStyle: "italic", fontSize: 13.5, color: rd.muted },
+  reviewFoot: { flexDirection: "row", alignItems: "center", gap: 10 },
+  reviewBy: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, minWidth: 0 },
+  reviewPhoto: { width: 44, height: 44, borderRadius: 10, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  reviewItemMascot: { width: 34, height: 34 },
 
   summary: { flexDirection: "row", gap: 18, alignItems: "center", paddingVertical: 14, paddingHorizontal: 16 },
   summaryLeft: { alignItems: "center" },
