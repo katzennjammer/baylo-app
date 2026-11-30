@@ -29,7 +29,7 @@ import { useActiveTrades, useTradeHistory } from "../../src/api/trades";
 import type { ActiveTrade } from "../../src/api/types";
 import { PinnedTrade } from "../../src/components/messages/PinnedTrade";
 import { RdBack } from "../../src/components/market/glyphs";
-import { rf } from "../../src/theme/redesign";
+import { rd, rf } from "../../src/theme/redesign";
 import { QuotedReply, SwipeToReply } from "../../src/components/messages/SwipeToReply";
 import { useBlockUser } from "../../src/api/item";
 import { uploadPhoto } from "../../src/api/post";
@@ -39,7 +39,7 @@ import { useSession } from "../../src/auth/session";
 import { clearActiveConversationPartnerId, setActiveConversationPartnerId } from "../../src/notifications/active-conversation";
 import { dismissNotificationsForPartner } from "../../src/notifications/conversation-notifications";
 import { Ionicons } from "@expo/vector-icons";
-import { BlockIcon, ChevronRightIcon, PersonIcon } from "../../src/components/icons";
+import { BlockIcon, PersonIcon } from "../../src/components/icons";
 import { useKeyboardState } from "../../src/components/auth-sheet";
 import { Tappable } from "../../src/components/Tappable";
 import { SheetRow, SheetRows, SheetShell } from "../../src/components/sheet-ui";
@@ -588,7 +588,6 @@ export default function MessagesThreadScreen() {
   }, [sortedMessages, currentUserId]);
 
   const composing = draft.trim().length > 0;
-  const showTools = !composing || toolsOpen;
   const openProfile = () => {
     // /view-profile is a ROOT-stack route, so it opens on top of this chat and
     // Back returns here. `/user` is a tab and cannot. See app/view-profile.tsx.
@@ -899,51 +898,55 @@ export default function MessagesThreadScreen() {
 
           {/* Replying: what you answer sits right above the field. */}
           {replyingTo ? (
-            <View style={[styles.replyBar, { borderTopColor: palette.divider, backgroundColor: palette.surface }]}>
+            <View style={styles.replyBar}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[styles.replyBarTitle, { color: palette.forest }]} numberOfLines={1}>
-                  Replying to {replyingTo.senderId === currentUserId ? "yourself" : otherName}
+                <Text style={styles.replyBarTitle} numberOfLines={1}>
+                  Replying to {replyingTo.senderId === currentUserId ? "yourself" : otherFirst}
                 </Text>
-                <Text style={[styles.replyBarText, { color: palette.inkSecondary }]} numberOfLines={1}>
+                <Text style={styles.replyBarText} numberOfLines={1}>
                   {previewFromContent(replyingTo.content, replyingTo.senderId === currentUserId)}
                 </Text>
               </View>
-              <Tappable onPress={() => setReplyingTo(null)} accessibilityRole="button" accessibilityLabel="Cancel reply" style={styles.iconButton}>
-                <Ionicons name="close" size={20} color={palette.inkSecondary} />
+              <Tappable onPress={() => setReplyingTo(null)} accessibilityRole="button" accessibilityLabel="Cancel reply" hitSlop={10}>
+                <Ionicons name="close" size={18} color={rd.muted} />
               </Tappable>
             </View>
           ) : null}
 
-          {/* Messenger's composer: photo tools on the left, a pill field, and a
-              thumbs-up that becomes Send once something is typed. While typing,
-              the tools fold behind a chevron to give the field room. */}
-          <View style={[styles.composer, { backgroundColor: palette.surface, marginBottom: keyboardUp ? Math.max(imeHeight, 8) : 8 }]}>
-            {showTools ? (
-              <>
-                <Tappable
-                  onPress={() => void pickImage("camera")}
-                  disabled={sending || uploadingImage}
-                  style={styles.toolButton}
-                  pressedStyle={{ backgroundColor: palette.control }}
-                  accessibilityLabel="Take a photo"
-                >
-                  <Ionicons name="camera-outline" size={24} color={palette.forest} />
-                </Tappable>
-                <Tappable
-                  onPress={() => void pickImage("library")}
-                  disabled={sending || uploadingImage}
-                  style={styles.toolButton}
-                  pressedStyle={{ backgroundColor: palette.control }}
-                  accessibilityLabel="Attach a photo"
-                >
-                  {uploadingImage ? <ActivityIndicator size="small" color={palette.forest} /> : <Ionicons name="image-outline" size={24} color={palette.forest} />}
-                </Tappable>
-              </>
-            ) : (
-              <Tappable onPress={() => setToolsOpen(true)} style={styles.toolButton} pressedStyle={{ backgroundColor: palette.control }} accessibilityLabel="Show photo options">
-                <ChevronRightIcon size={24} stroke={2} color={palette.forest} />
+          {/* The message box (approved preview, Nov 2026): + for camera or
+              photos, quick replies while it's empty, and a green send button
+              that replaces the thumbs-up once there's text. */}
+          {toolsOpen ? (
+            <View style={styles.tray}>
+              <Tappable onPress={() => { setToolsOpen(false); void pickImage("camera"); }} disabled={sending || uploadingImage} accessibilityRole="button" style={styles.trayItem} pressedStyle={{ opacity: 0.8 }}>
+                <Ionicons name="camera-outline" size={20} color={rd.green} />
+                <Text style={styles.trayText}>Camera</Text>
               </Tappable>
-            )}
+              <Tappable onPress={() => { setToolsOpen(false); void pickImage("library"); }} disabled={sending || uploadingImage} accessibilityRole="button" style={styles.trayItem} pressedStyle={{ opacity: 0.8 }}>
+                <Ionicons name="image-outline" size={20} color={rd.green} />
+                <Text style={styles.trayText}>Photos</Text>
+              </Tappable>
+            </View>
+          ) : !composing && !replyingTo && !keyboardUp ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={styles.quickRow}>
+              {QUICK_REPLIES.map((q) => (
+                <Tappable key={q} onPress={() => void onSend(q)} disabled={sending} accessibilityRole="button" accessibilityLabel={`Send: ${q}`} style={styles.quick} pressedStyle={{ backgroundColor: rd.lineSoft }}>
+                  <Text style={styles.quickText}>{q}</Text>
+                </Tappable>
+              ))}
+            </ScrollView>
+          ) : null}
+          <View style={[styles.composer, { backgroundColor: palette.surface, marginBottom: keyboardUp ? Math.max(imeHeight, 8) : 8 }]}>
+            <Tappable
+              onPress={() => setToolsOpen((v) => !v)}
+              disabled={sending}
+              style={styles.plus}
+              pressedStyle={{ opacity: 0.8 }}
+              accessibilityRole="button"
+              accessibilityLabel={toolsOpen ? "Hide photo options" : "Add a photo"}
+            >
+              {uploadingImage ? <ActivityIndicator size="small" color={rd.green} /> : <Ionicons name={toolsOpen ? "close" : "add"} size={22} color={rd.green} />}
+            </Tappable>
             <TextInput
               value={draft}
               onChangeText={(value) => {
@@ -952,18 +955,18 @@ export default function MessagesThreadScreen() {
               }}
               placeholder={`Message ${otherFirst}`}
               multiline
-              style={[styles.input, { backgroundColor: palette.control, color: palette.ink }]}
-              placeholderTextColor={palette.inkSecondary}
+              style={styles.input}
+              placeholderTextColor="#8a8f85"
             />
-            <Tappable
-              onPress={() => void (composing ? onSend() : onSend("\u{1F44D}"))}
-              disabled={sending}
-              style={[styles.toolButton, sending && styles.sendButtonDisabled]}
-              pressedStyle={{ backgroundColor: palette.control }}
-              accessibilityLabel={composing ? "Send" : "Send a thumbs up"}
-            >
-              {composing ? <Ionicons name="send" size={24} color={palette.forest} /> : <Ionicons name="thumbs-up" size={24} color={palette.forest} />}
-            </Tappable>
+            {composing ? (
+              <Tappable onPress={() => void onSend()} disabled={sending} style={[styles.send, sending && styles.sendButtonDisabled]} pressedStyle={{ opacity: 0.85 }} accessibilityRole="button" accessibilityLabel="Send">
+                <Ionicons name="send" size={17} color={rd.white} />
+              </Tappable>
+            ) : (
+              <Tappable onPress={() => void onSend("\u{1F44D}")} disabled={sending} style={[styles.toolButton, sending && styles.sendButtonDisabled]} pressedStyle={{ opacity: 0.7 }} accessibilityRole="button" accessibilityLabel="Send a thumbs up">
+                <Ionicons name="thumbs-up" size={24} color={rd.green} />
+              </Tappable>
+            )}
           </View>
         </>
       )}
@@ -1136,10 +1139,21 @@ const darkColors = {
 
 const HEADER_HEIGHT = 60;
 
+/** Quick replies, shown while the message box is empty. */
+const QUICK_REPLIES = ["Is this still available?", "Where can we meet?", "Sounds good!"] as const;
+
 const styles = StyleSheet.create({
-  replyBar: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 16, paddingRight: 4, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
-  replyBarTitle: { fontFamily: font.sansBold, fontSize: 13 },
-  replyBarText: { fontFamily: font.sans, fontSize: 13 },
+  replyBar: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginHorizontal: 12, marginTop: 8, paddingVertical: 6, paddingHorizontal: 10, borderLeftWidth: 3, borderLeftColor: rd.green, borderRadius: 6, backgroundColor: "#f7f9f5" },
+  replyBarTitle: { fontFamily: rf.bold, fontSize: 12.5, color: rd.green },
+  replyBarText: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  tray: { flexDirection: "row", gap: 8, paddingHorizontal: 12, paddingTop: 10 },
+  trayItem: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: "#eef1ec" },
+  trayText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
+  quickRow: { gap: 6, paddingHorizontal: 12, paddingTop: 10 },
+  quick: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 11 },
+  quickText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink },
+  plus: { width: 38, height: 38, borderRadius: 19, backgroundColor: "#eef1ec", alignItems: "center", justifyContent: "center", marginBottom: 2 },
+  send: { width: 38, height: 38, borderRadius: 19, backgroundColor: rd.green, alignItems: "center", justifyContent: "center", marginBottom: 2 },
   infoWho: { alignItems: "center", gap: 8, paddingBottom: 12 },
   infoName: { fontFamily: font.displayBold, fontSize: 20 },
   infoShortcuts: { flexDirection: "row", gap: 28, marginTop: 4 },
@@ -1286,9 +1300,9 @@ const styles = StyleSheet.create({
   composer: {
     flexDirection: "row",
     alignItems: "flex-end",
-    gap: 2,
-    paddingHorizontal: 6,
-    paddingTop: 6,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingTop: 10,
   },
   toolButton: {
     width: 42,
@@ -1304,13 +1318,13 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
     marginBottom: 1,
     borderRadius: 20,
-    backgroundColor: color.control,
-    paddingHorizontal: 16,
+    backgroundColor: "#eef1ec",
+    paddingHorizontal: 14,
     paddingTop: 9,
     paddingBottom: 9,
-    fontFamily: font.sans,
-    fontSize: 15,
-    color: color.ink,
+    fontFamily: rf.regular,
+    fontSize: 14.5,
+    color: rd.ink,
   },
   sendButtonDisabled: {
     opacity: 0.5,
