@@ -27,7 +27,6 @@ import {
   type BrowseFilters,
 } from "../../src/api/browse";
 import {
-  BusinessCategoryRail,
   SortToggle,
   type BrowseSort,
   type BrowseView,
@@ -56,7 +55,8 @@ import { HowTradingWorks } from "../../src/components/market/HowTradingWorks";
 import { MarketChips, MarketSearchRow, type MarketChip } from "../../src/components/market/MarketControls";
 import { MarketTile } from "../../src/components/market/MarketTile";
 import { FoodNote, FoodRow } from "../../src/components/market/food";
-import { RdPin } from "../../src/components/market/glyphs";
+import { RdCheckBadge, RdPin } from "../../src/components/market/glyphs";
+import { sizedImage } from "../../src/media/image-url";
 import { useHome } from "../../src/api/home";
 import { useRecommended } from "../../src/api/recommended";
 import { MASCOT } from "../../src/media/mascots";
@@ -837,6 +837,16 @@ export default function MarketplaceScreen() {
     return m;
   }, [recommended.data]);
 
+  // Board 2h: the verified shops among the loaded listings, first seen first.
+  const shopsHere = useMemo(() => {
+    const seen = new Map<string, { org: NonNullable<Item["owner"]["org"]>; ownerId: string; i: number }>();
+    for (const it of items) {
+      const o = it.owner.org;
+      if (o && o.verified && !seen.has(o.id)) seen.set(o.id, { org: o, ownerId: it.owner.id, i: seen.size });
+    }
+    return [...seen.values()];
+  }, [items]);
+
   const selectedCategories = filters.categories ?? [];
   const chips: MarketChip[] = [
     { key: "for-you", label: "For you", selected: forYou, onPress: clearEverything },
@@ -849,7 +859,7 @@ export default function MarketplaceScreen() {
         selected: true,
         onPress: () => toggleCategory(f.category),
       })),
-    { key: "shops", label: "Shops only", selected: filters.orgsOnly ?? false, onPress: toggleOrgsOnly },
+    { key: "shops", label: "Shops only", selected: filters.orgsOnly ?? false, onPress: toggleOrgsOnly, removable: true },
     ...facets
       .filter((f) => !selectedCategories.includes(f.category))
       .map((f) => ({
@@ -914,13 +924,33 @@ export default function MarketplaceScreen() {
       ) : null}
 
       <MarketChips chips={chips} />
-      {filters.orgsOnly ? (
-        <View style={s.subRail}>
-          <BusinessCategoryRail
-            facets={businessFacets}
-            selected={filters.businessCategories ?? []}
-            onToggle={toggleBusinessCategory}
-          />
+      {/* Board 2h: the shops behind the listings, as a row of logos. */}
+      {filters.orgsOnly && shopsHere.length > 0 ? (
+        <View style={{ gap: 10, paddingTop: 14 }}>
+          <Text style={[s.pad, s.shopsH2]}>Verified shops near you</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
+            {shopsHere.map((o) => (
+              <Tappable
+                key={o.org.id}
+                onPress={() => router.push({ pathname: "/user", params: { id: o.ownerId } })}
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${o.org.name}`}
+                style={s.shop}
+              >
+                <View style={[s.shopLogo, { backgroundColor: SHOP_TINTS[o.i % SHOP_TINTS.length] }]}>
+                  {o.org.logoUrl ? (
+                    <Image source={{ uri: sizedImage(o.org.logoUrl, "thumb") }} contentFit="cover" style={[StyleSheet.absoluteFill, { borderRadius: 29 }]} />
+                  ) : (
+                    <Text style={s.shopInitials}>{o.org.name.split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("")}</Text>
+                  )}
+                  <View style={s.shopCheck}>
+                    <RdCheckBadge size={14} />
+                  </View>
+                </View>
+                <Text style={s.shopName} numberOfLines={2}>{o.org.name}</Text>
+              </Tappable>
+            ))}
+          </ScrollView>
         </View>
       ) : null}
 
@@ -953,7 +983,7 @@ export default function MarketplaceScreen() {
       ) : gridItems.length > 0 ? (
         <View style={[s.sectionRow, s.pad]}>
           <Text style={s.h2} accessibilityLiveRegion="polite">
-            {forYou ? "Picked for you" : countLabel}
+            {forYou ? "Picked for you" : filters.orgsOnly ? `From shops · ${items.length}${hasNextPage ? "+" : ""}` : countLabel}
           </Text>
           {!forYou && sortAvailable ? <SortToggle sort={sort} onChange={setSort} /> : null}
         </View>
@@ -1229,6 +1259,7 @@ export default function MarketplaceScreen() {
               reach={reach}
               viewerId={viewerId}
               reason={reasons.get(item.id) ?? null}
+              shop={!!filters.orgsOnly}
             />
           )}
           numColumns={2}
@@ -1403,6 +1434,8 @@ function NearestHubsStrip({
   );
 }
 
+const SHOP_TINTS = ["#f4efe4", "#e3ecf7", "#f6e3d6", "#f6d35a"];
+
 const s = StyleSheet.create({
   modeRow: {
     flexDirection: "row",
@@ -1561,4 +1594,10 @@ const s = StyleSheet.create({
   column: { gap: GRID_GAP, paddingHorizontal: GRID_X, marginBottom: 14 },
   footer: { paddingVertical: space.trending.y },
   footerSpacer: { height: space.trending.y },
+  shopsH2: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  shop: { width: 76, alignItems: "center", gap: 5 },
+  shopLogo: { width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center" },
+  shopInitials: { fontFamily: rf.display, fontSize: 19, color: rd.ink },
+  shopCheck: { position: "absolute", right: -2, bottom: -2, backgroundColor: rd.white, borderRadius: 999, padding: 1 },
+  shopName: { fontFamily: rf.semi, fontSize: 12, lineHeight: 14.5, color: rd.ink, textAlign: "center" },
 });

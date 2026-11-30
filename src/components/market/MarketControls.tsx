@@ -87,7 +87,7 @@ export const MarketSearchRow = forwardRef<
   );
 });
 
-export type MarketChip = { key: string; label: string; selected: boolean; onPress: () => void };
+export type MarketChip = { key: string; label: string; selected: boolean; onPress: () => void; /** Board 2h: an × on the selected chip. */ removable?: boolean };
 
 /** The chip rail: dark when on, a hairline outline when off. */
 export function MarketChips({ chips }: { chips: MarketChip[] }) {
@@ -103,6 +103,7 @@ export function MarketChips({ chips }: { chips: MarketChip[] }) {
           pressedStyle={s.pressed}
         >
           <Text style={[s.chipText, c.selected && { color: rd.white }]}>{c.label}</Text>
+          {c.selected && c.removable ? <RdClose size={13} color={rd.white} /> : null}
         </Tappable>
       ))}
     </ScrollView>
@@ -156,7 +157,7 @@ const s = StyleSheet.create({
     elevation: 1,
   },
   chips: { gap: 8, paddingHorizontal: 14 },
-  chip: { borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7, borderWidth: 1 },
+  chip: { borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 6 },
   chipOn: { backgroundColor: rd.ink, borderColor: rd.ink },
   chipOff: { borderColor: rd.chipLine },
   chipText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },

@@ -12,6 +12,7 @@ import { rd, rf } from "../../theme/redesign";
 import { CountdownPill } from "../CountdownPill";
 import { ImageIcon, LockIcon } from "../icons";
 import { ReloadPhotoButton } from "../ReloadPhotoButton";
+import { RdCheckBadge } from "./glyphs";
 import { Tappable } from "../Tappable";
 
 /**
@@ -38,6 +39,7 @@ export const MarketTile = memo(function MarketTile({
   reach,
   viewerId,
   reason,
+  shop = false,
 }: {
   item: Item;
   width: number;
@@ -45,6 +47,8 @@ export const MarketTile = memo(function MarketTile({
   reach: Bracket | null;
   viewerId: string | null;
   reason?: string | null;
+  /** Board 2h (Shops only): the bracket on the photo, then the shop's name with its check. */
+  shop?: boolean;
 }) {
   const cover = item.images[0];
   const photo = usePhotoRetry(cover);
@@ -66,7 +70,7 @@ export const MarketTile = memo(function MarketTile({
       style={[s.tile, { width }, faded && s.faded]}
       pressedStyle={s.pressed}
     >
-      <View style={s.photoBox}>
+      <View style={[s.photoBox, shop && { height: 118 }]}>
         {cover && !photo.failed ? (
           <Image
             key={photo.key}
@@ -87,18 +91,31 @@ export const MarketTile = memo(function MarketTile({
             <LockIcon size={13} stroke={2.2} color={rd.white} />
           </View>
         ) : null}
+        {shop && bracket !== null ? (
+          <View style={s.bracket} pointerEvents="none">
+            <Text style={s.bracketText}>{`B${bracket}`}</Text>
+          </View>
+        ) : null}
         {perishable ? (
           <View style={s.countdown} pointerEvents="none" importantForAccessibility="no-hide-descendants">
             <CountdownPill expiresAt={perishable.expiresAt} expired={perishable.expired} />
           </View>
         ) : null}
       </View>
-      <Text style={[s.reason, { color: faded ? rd.muted : rd.green }]} numberOfLines={1}>
-        {top}
-      </Text>
+      {shop ? null : (
+        <Text style={[s.reason, { color: faded ? rd.muted : rd.green }]} numberOfLines={1}>
+          {top}
+        </Text>
+      )}
       <Text style={s.title} numberOfLines={2}>
         {item.title}
       </Text>
+      {shop && item.owner.org ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <Text style={s.shopName} numberOfLines={1}>{item.owner.org.name}</Text>
+          {item.owner.org.verified ? <RdCheckBadge size={13} /> : null}
+        </View>
+      ) : null}
       {area ? (
         <Text style={s.place} numberOfLines={1}>
           {area}
@@ -130,4 +147,7 @@ const s = StyleSheet.create({
   reason: { fontFamily: rf.bold, fontSize: 12 },
   title: { fontFamily: rf.semi, fontSize: 14, lineHeight: 17.5, color: rd.ink },
   place: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
+  shopName: { flexShrink: 1, fontFamily: rf.semi, fontSize: 12, color: rd.ink },
+  bracket: { position: "absolute", left: 6, bottom: 6, backgroundColor: rd.scrimBadge, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
+  bracketText: { fontFamily: rf.bold, fontSize: 11, color: rd.white },
 });
