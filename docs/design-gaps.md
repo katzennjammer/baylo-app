@@ -76,8 +76,10 @@ Updated each phase. Board numbers match the design canvas.
 
 ## Phase 5: Profiles and settings
 
-- **Cover photos for people (8, A1):** no field. Profiles get the green cover
-  with Chiggy, and Edit profile has no "Change cover".
+- **Cover photos for people (8, A1):** done 1 Dec 2026 (new User.coverUrl
+  column, owner-approved). Edit profile has "Add cover" / "Change cover",
+  and the camera on your own cover opens it. Without one, the green cover
+  with Chiggy.
 - **Online dot on avatars (7, 8):** no presence data.
 - **Shop opening hours (7b cover note, A2 hours editor):** no field.
 - **DTI number (A2):** done 1 Dec 2026. The owner sees it under the DTI row.

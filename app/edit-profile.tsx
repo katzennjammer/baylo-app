@@ -4,6 +4,7 @@ import { goBack } from "../src/lib/go-back";
 import { useEffect, useRef, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -30,6 +31,9 @@ export default function EditProfileScreen() {
   const [barangay, setBarangay] = useState("");
   const [avatar, setAvatar] = useState<string | null>(null);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  // The cover photo (1 Dec 2026). Undefined until the profile arrives.
+  const [cover, setCover] = useState<string | null>(null);
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [saving, setSaving] = useState(false);
 
   // Fill the form ONCE, from the first profile that arrives. Re-seeding on
@@ -45,7 +49,47 @@ export default function EditProfileScreen() {
     setCity(place.city);
     setBarangay(place.barangay);
     setAvatar(data.user.avatar);
+    setCover(data.user.coverUrl ?? null);
   }, [data]);
+
+  async function chooseCover() {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      showDialog("Photo access needed", "Allow photo access to choose a cover photo.");
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsMultipleSelection: false,
+      // Cropped to the profile's wide band, so what you frame is what shows.
+      allowsEditing: true,
+      aspect: [2, 1],
+      quality: 0.9,
+      exif: false,
+    });
+    if (result.canceled || !result.assets[0]) return;
+    setUploadingCover(true);
+    try {
+      const uploaded = await uploadPhoto(result.assets[0].uri);
+      setCover(uploaded.url);
+    } catch {
+      showDialog("Could not upload photo", "Check your connection and try again.", [{ text: "Got it" }], { pose: "worry" });
+    } finally {
+      setUploadingCover(false);
+    }
+  }
+
+  function coverActions() {
+    if (!cover) {
+      void chooseCover();
+      return;
+    }
+    showDialog("Cover photo", undefined, [
+      { text: "Choose a new cover", onPress: () => void chooseCover() },
+      { text: "Remove cover", style: "destructive", onPress: () => setCover(null) },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  }
 
   async function chooseAvatar() {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -90,7 +134,15 @@ export default function EditProfileScreen() {
         // at all, and `null` -- what an account without a photo holds -- was a
         // 400 that made every save fail for those accounts.
         // An empty string REMOVES the photo: the server stores it as null.
-        body: JSON.stringify({ name, bio, location, ...(avatar ? { avatar } : data?.user.avatar ? { avatar: "" } : {}) }),
+        // `coverUrl` the same way: only when set, or "" to remove one. Left out
+        // when the server never sent the field (an older server).
+        body: JSON.stringify({
+          name,
+          bio,
+          location,
+          ...(avatar ? { avatar } : data?.user.avatar ? { avatar: "" } : {}),
+          ...(data?.user.coverUrl === undefined ? {} : cover ? { coverUrl: cover } : data.user.coverUrl ? { coverUrl: "" } : {}),
+        }),
       });
       if (!response.ok) await legacyFailure(response, "Could not save profile");
       await Promise.all([
@@ -115,7 +167,7 @@ export default function EditProfileScreen() {
     }
   }
 
-  const disabled = !data || saving || uploadingAvatar || !name.trim();
+  const disabled = !data || saving || uploadingAvatar || uploadingCover || !name.trim();
   const idVerified = data?.idVerification.verified ?? false;
   const steps = [!!avatar, !!bio.trim(), !!city.trim()];
   const done = steps.filter(Boolean).length;
@@ -162,7 +214,14 @@ export default function EditProfileScreen() {
     <ScrollView style={s.scroll} contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 60 }]} keyboardShouldPersistTaps="handled">
       {/* how others see you */}
       <View style={s.preview}>
-        <View style={s.previewCover} />
+        <View style={s.previewCover}>
+          {cover ? <Image source={{ uri: cover }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+          {data?.user.coverUrl !== undefined ? (
+            <Tappable onPress={coverActions} disabled={uploadingCover} accessibilityRole="button" style={s.coverPill}>
+              <Text style={s.coverPillText}>{uploadingCover ? "Uploading…" : cover ? "Change cover" : "Add cover"}</Text>
+            </Tappable>
+          ) : null}
+        </View>
         <View style={s.previewRow}>
           <View style={s.previewAvatar}>
             <RdFace uri={avatar} name={name || "?"} size={68} bg="#cfe3c8" ink={rd.green} fontSize={30} />
@@ -267,6 +326,8 @@ const s = StyleSheet.create({
   disabled: { opacity: 0.45 },
   preview: { backgroundColor: rd.white, borderRadius: 16, overflow: "hidden" },
   previewCover: { height: 74, backgroundColor: rd.green },
+  coverPill: { position: "absolute", right: 10, top: 10, backgroundColor: rd.photoButton, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
+  coverPillText: { fontFamily: rf.bold, fontSize: 12, color: rd.ink },
   previewRow: { flexDirection: "row", alignItems: "flex-end", gap: 12, paddingHorizontal: 14, paddingBottom: 12, marginTop: -30 },
   previewAvatar: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: rd.white, backgroundColor: rd.white },
   camera: { position: "absolute", right: -10, bottom: -8, width: 34, height: 34, borderRadius: 17, backgroundColor: rd.control, borderWidth: 3, borderColor: rd.white, alignItems: "center", justifyContent: "center" },

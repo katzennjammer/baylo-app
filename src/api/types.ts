@@ -520,6 +520,8 @@ export interface ProfileMePayload {
     id: string;
     name: string;
     avatar: string | null;
+    /** The profile cover photo. Optional: a server older than 1 Dec 2026 omits it. */
+    coverUrl?: string | null;
     bio: string | null;
     location: string | null;
     email: string;

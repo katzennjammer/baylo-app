@@ -178,7 +178,7 @@ export default function ProfileScreen() {
         ]}
       />
       <RdProfileHeader
-        cover={{ bg: rd.green, chiggy: true }}
+        cover={{ uri: profile?.user.coverUrl ?? null, bg: rd.green, chiggy: true, onEdit: () => router.push("/edit-profile") }}
         avatar={{ uri: profile?.user.avatar ?? user?.image ?? null, name, bg: "#cfe3c8", ink: rd.green, onEdit: () => router.push("/edit-profile") }}
         name={name}
         verified={idVerified}

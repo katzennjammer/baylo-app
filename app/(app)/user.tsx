@@ -188,7 +188,7 @@ export default function UserProfileScreen() {
         ]}
       />
       <RdProfileHeader
-        cover={org ? { uri: org.bannerUrl ?? null, bg: "#2d3a2f" } : { bg: rd.green, chiggy: true }}
+        cover={org ? { uri: org.bannerUrl ?? null, bg: "#2d3a2f" } : { uri: data?.user.coverUrl ?? null, bg: rd.green, chiggy: true }}
         avatar={org
           ? { uri: org.logoUrl, name: org.name, bg: "#f4efe4", ink: "#2d3a2f", letters: 2 }
           : { uri: data.user.avatar, name: data.user.name }}
