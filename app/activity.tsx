@@ -9,7 +9,7 @@ import { BackHeader } from "../src/components/BackHeader";
 import { MascotEmptyState } from "../src/components/MascotEmptyState";
 import { goBack } from "../src/lib/go-back";
 import { color, font } from "../src/theme/tokens";
-import { ProfileTile } from "./(app)/profile";
+import { ProfileTile } from "./(app)/me";
 
 /**
  * Your activity -- the listings you have liked (the heart), newest first.

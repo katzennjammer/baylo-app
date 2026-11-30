@@ -1,7 +1,6 @@
-import { usePathname, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "expo-router";
+import { useEffect } from "react";
 import {
-  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -10,7 +9,6 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -20,7 +18,6 @@ import { BellIcon, LeafIcon, MessageIcon, QuestIcon, SearchIcon } from "./icons"
 import { Divider } from "./Divider";
 import { OfflineBar } from "./home/OfflineBar";
 import { formatBadge, formatLeaves } from "../lib/format";
-import { openPremium } from "../lib/premium";
 import {
   border,
   breakpoint,
@@ -36,7 +33,6 @@ import { useHome } from "../api/home";
 import { useQuests } from "../api/quests";
 import { subscribeToUserChannel } from "../api/pusher";
 import { useSession } from "../auth/session";
-import { showDialog } from "./dialog";
 import { tourTarget } from "../tutorial/store";
 
 /**
@@ -92,16 +88,11 @@ export function AppHeader({
   topTabs?: boolean;
 } = {}) {
   const insets = useSafeAreaInsets();
-  const pathname = usePathname();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { viewer, acting, unread, isPending, isFetching, isError, error, dataUpdatedAt } = useHome();
   const queryClient = useQueryClient();
   const { session } = useSession();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [menuAt, setMenuAt] = useState({ top: 100, right: 16 });
-  const menuAnchor = useRef<View>(null);
-  const { width: windowWidth } = useWindowDimensions();
 
   const quests = useQuests({ enabled: showQuests });
   const questBadge = quests.data ? quests.data.quests.filter((q) => !q.completed).length : 0;
@@ -296,39 +287,8 @@ export function AppHeader({
                 color={color.ink}
               />
             </HeaderIconButton>
-            {pathname.endsWith("/profile") ? (
-              <View style={s.menuAnchor} ref={menuAnchor} collapsable={false}>
-                <HeaderIconButton
-                  label={menuOpen ? "Close account menu" : "Open account menu"}
-                  count={0}
-                  tight={tight}
-                  onPress={() => {
-                    if (menuOpen) {
-                      setMenuOpen(false);
-                      return;
-                    }
-                    // Where the button is on screen, so the menu opens under
-                    // it inside a full-screen layer.
-                    menuAnchor.current?.measureInWindow((x, y, w, h) => {
-                      setMenuAt({ top: y + h + 4, right: Math.max(8, windowWidth - (x + w)) });
-                      setMenuOpen(true);
-                    });
-                  }}
-                >
-                  <Ionicons name="menu" size={24} color={color.ink} />
-                </HeaderIconButton>
-                {/*
-                  A transparent full-screen Modal, so a tap ANYWHERE outside the
-                  menu closes it (and Android back does too). Drawn inside the
-                  header before, it only covered the header: taps on the page
-                  below went to the page and the menu stayed open.
-                */}
-                <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)} statusBarTranslucent>
-                  <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenuOpen(false)} accessibilityLabel="Close account menu" />
-                  <AccountMenu style={{ top: menuAt.top, right: menuAt.right }} onClose={() => setMenuOpen(false)} />
-                </Modal>
-              </View>
-            ) : null}
+            {/* The account dropdown that sat here on the profile went with
+                the Menu tab (board 6, phase 5): its items are on that page. */}
           </View>
         </View>
       </View>
@@ -341,85 +301,6 @@ export function AppHeader({
       */}
       {offline ? <OfflineBar lastSyncedAt={dataUpdatedAt || null} /> : null}
       <Divider />
-    </View>
-  );
-}
-
-function AccountMenu({ onClose, style }: { onClose: () => void; style?: object }) {
-  const router = useRouter();
-  const { signOut } = useSession();
-  // No Quests item. It used to open a "coming soon" dialog from here; Quests
-  // is now a header icon on Home, Community and Marketplace that opens the
-  // Quests screen, and a second entrance was redundant.
-
-  const confirmSignOut = () => {
-    showDialog(
-      "Sign out?",
-      "This device will forget your tokens, and the session is revoked on the server so it cannot be resumed.",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Sign out", style: "destructive", onPress: () => void signOut() },
-      ],
-    );
-  };
-
-  return (
-    <View style={[s.accountMenu, style]} accessibilityRole="menu">
-      <Pressable
-        onPress={() => {
-          onClose();
-          router.push("/settings");
-        }}
-        accessibilityRole="menuitem"
-        style={s.accountMenuItem}
-      >
-        <Ionicons name="settings-outline" size={19} color={color.ink} />
-        <Text style={s.accountMenuText}>Settings</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => {
-          onClose();
-          openPremium(router);
-        }}
-        accessibilityRole="menuitem"
-        style={s.accountMenuItem}
-      >
-        <Ionicons name="star-outline" size={19} color={color.ink} />
-        <Text style={s.accountMenuText}>Premium</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => {
-          onClose();
-          router.push("/activity");
-        }}
-        accessibilityRole="menuitem"
-        style={s.accountMenuItem}
-      >
-        <Ionicons name="heart-outline" size={19} color={color.ink} />
-        <Text style={s.accountMenuText}>Your activity</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => {
-          onClose();
-          router.push("/achievements");
-        }}
-        accessibilityRole="menuitem"
-        style={s.accountMenuItem}
-      >
-        <Ionicons name="trophy-outline" size={19} color={color.ink} />
-        <Text style={s.accountMenuText}>Achievements</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => {
-          onClose();
-          confirmSignOut();
-        }}
-        accessibilityRole="menuitem"
-        style={[s.accountMenuItem, s.accountMenuItemLast]}
-      >
-        <Ionicons name="log-out-outline" size={19} color={color.urgent} />
-        <Text style={[s.accountMenuText, { color: color.urgent }]}>Sign out</Text>
-      </Pressable>
     </View>
   );
 }
@@ -570,29 +451,6 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   actions: { flexShrink: 0, flexDirection: "row", alignItems: "center" },
   menuAnchor: { position: "relative" },
-  accountMenu: {
-    position: "absolute",
-    minWidth: 190,
-    backgroundColor: color.surface,
-    borderColor: color.divider,
-    borderWidth: 1,
-    borderRadius: 16,
-    shadowColor: "#000",
-    shadowOpacity: 0.16,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 7 },
-    elevation: 8,
-    zIndex: 20,
-  },
-  accountMenuItem: {
-    minHeight: 48,
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  accountMenuItemLast: { borderTopWidth: 1, borderTopColor: color.divider },
-  accountMenuText: { color: color.ink, fontSize: 14, fontWeight: "600" },
   pill: {
     flexShrink: 0,
     flexDirection: "row",

@@ -135,7 +135,7 @@ export function notificationTarget(n: NotificationItem): string | null {
         ? `/messages?partner=${encodeURIComponent(n.actor.id)}`
         : `/user?id=${encodeURIComponent(n.actor.id)}`;
     }
-    if (n.type === "NEW_REVIEW") return "/(app)/profile";
+    if (n.type === "NEW_REVIEW") return "/(app)/me";
     if (n.type === "TRADE_REQUEST") return "/trades";
   }
 
@@ -185,11 +185,11 @@ export function notificationTarget(n: NotificationItem): string | null {
      * the message says to look.
      */
     case "organization":
-      return "/(app)/profile";
+      return "/(app)/me";
     case "follow_request":
       return n.actor ? `/user?id=${encodeURIComponent(n.actor.id)}` : null;
     case "review":
-      return "/(app)/profile";
+      return "/(app)/me";
     /*
      * NOT IN THE SCHEMA'S DOCUMENTED LIST, and in the data anyway — three rows,
      * written by the ID review flow after that note was last edited. Found by

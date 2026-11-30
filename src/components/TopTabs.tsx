@@ -41,7 +41,7 @@ const TABS: Tab[] = [
 ];
 
 /** Routes that draw their own full-height bar and so take the chrome away. */
-export const CHROMELESS_ROUTES = new Set(["item", "user", "hub", "connections", "quests", "messages"]);
+export const CHROMELESS_ROUTES = new Set(["item", "user", "hub", "connections", "quests", "messages", "me"]);
 
 export function TopChrome({ state, navigation }: TabBarProps) {
   const router = useRouter();

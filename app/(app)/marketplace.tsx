@@ -259,8 +259,11 @@ export default function MarketplaceScreen() {
     [MARKETPLACE_FILTERS_PARAM]: arrivingFilters,
     openFilters: arrivingOpenFilters,
     hub: arrivingHub,
+    map: arrivingMap,
     applyAt,
   } = useLocalSearchParams<{
+    /** "1": open on the hubs map (the Menu's Safe Hubs tile). */
+    map?: string;
     /** A hub to show on the map, selected. See openHubOnMap(). */
     hub?: string;
     openFilters?: string;
@@ -271,6 +274,10 @@ export default function MarketplaceScreen() {
   }>();
   useEffect(() => {
     if (!applyAt) return;
+    if (arrivingMap === "1") {
+      setView("map");
+      return;
+    }
     // A listing's (or a hub page's) map preview: the map, on that hub. The
     // type filter and name search are cleared so they cannot hide the pin.
     if (arrivingHub) {

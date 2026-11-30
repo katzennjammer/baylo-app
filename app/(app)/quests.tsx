@@ -53,7 +53,7 @@ const QUEST_ACTION: Record<string, { route: string; label: string }> = {
   FOLLOW_TRADER: { route: "/marketplace", label: "Find traders" },
   LEAVE_REVIEW: { route: "/trades-history", label: "Review a trade" },
   LIST_ITEM: { route: "/post-item", label: "List an item" },
-  RECEIVE_OFFER: { route: "/profile", label: "View your shelf" },
+  RECEIVE_OFFER: { route: "/me", label: "View your shelf" },
   COMPLETE_TRADE: { route: "/trades", label: "View your trades" },
   COMPLETE_BRIDGE_TRADE: { route: "/trades", label: "View your trades" },
   COMPLETE_SAFEZONE_TRADE: { route: "/trades", label: "View your trades" },

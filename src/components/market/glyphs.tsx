@@ -7,7 +7,7 @@ import Svg, { Circle, Path, Rect } from "react-native-svg";
  */
 type P = { size?: number; color?: string; w?: number };
 
-function G({
+export function G({
   size = 20,
   color = "#12140f",
   w = 2.2,

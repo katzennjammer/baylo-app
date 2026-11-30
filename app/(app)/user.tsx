@@ -9,7 +9,7 @@ import { ApiError } from "../../src/api/client";
 import { useBlockUser, useReport } from "../../src/api/item";
 import { useSession } from "../../src/auth/session";
 import { useProfileReviews, type ProfileReview } from "../../src/api/reviews";
-import { Avatar, Badges, ProfileSkeleton, ProfileTabs, ProfileTile, ReviewLoadError, ReviewRow, ReviewSummary, shelfLabel, type ShelfTab } from "./profile";
+import { Avatar, Badges, ProfileSkeleton, ProfileTabs, ProfileTile, ReviewLoadError, ReviewRow, ReviewSummary, shelfLabel, type ShelfTab } from "./me";
 import { BlockIcon, ChevronLeftIcon, ChevronRightIcon, FlagIcon, KebabIcon } from "../../src/components/icons";
 import { MascotEmptyState } from "../../src/components/MascotEmptyState";
 import { OrgStorefrontHeader, ShopAbout, StorefrontEmpty, useStorefrontKeyboard } from "../../src/components/OrgStorefrontHeader";
@@ -55,7 +55,7 @@ export default function UserProfileScreen() {
   const { imeInset } = useStorefrontKeyboard();
 
   useEffect(() => {
-    if (isOwnProfile) router.replace("/(app)/profile");
+    if (isOwnProfile) router.replace("/(app)/me");
   }, [isOwnProfile, router]);
 
   const onRefresh = useCallback(() => {

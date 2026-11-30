@@ -156,7 +156,8 @@ export default function AppLayout() {
       <Tabs.Screen name="trades" options={{ title: "Trades", headerShown: false }} />
       {/* The bell: notifications inline under the tab row (Nov 2026). */}
       <Tabs.Screen name="alerts" options={{ title: "Alerts" }} />
-      <Tabs.Screen name="profile" options={{ title: "Profile" }} />
+      {/* The three-line Menu tab (board 6). Your own profile is `me`. */}
+      <Tabs.Screen name="profile" options={{ title: "Menu" }} />
 
       {/* THE OFFER FLOW IS NOT HERE ANY MORE. It lives at `app/offer.tsx`, a
           root route pushed OVER this navigator, for the same reason `post-item`
@@ -184,6 +185,8 @@ export default function AppLayout() {
       <Tabs.Screen name="messages" options={{ href: null, title: "Messages", headerShown: false }} />
       <Tabs.Screen name="item" options={{ href: null, title: "Item", headerShown: false }} />
       <Tabs.Screen name="user" options={{ href: null, title: "Profile", headerShown: false }} />
+      {/* Your profile (board 8), opened from the Menu. */}
+      <Tabs.Screen name="me" options={{ href: null, title: "Your profile", headerShown: false }} />
       <Tabs.Screen name="connections" options={{ href: null, title: "Connections", headerShown: false }} />
 
       {/* The Safe-Zone map and one hub's listings. Same flat-file, query-param
