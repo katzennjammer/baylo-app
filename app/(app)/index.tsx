@@ -254,7 +254,7 @@ export default function HomeScreen() {
 
   if (isPending && !hasCache) {
     return (
-      <View style={{ flex: 1, backgroundColor: color.surface }}>
+      <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
         <FeedSkeleton />
       </View>
     );
@@ -295,7 +295,7 @@ export default function HomeScreen() {
         ref={list}
         onScroll={onScroll}
         scrollEventThrottle={16}
-        style={{ flex: 1, backgroundColor: color.surface }}
+        style={{ flex: 1, backgroundColor: "#ffffff" }}
         data={rows}
         keyExtractor={keyOf}
         renderItem={renderItem}

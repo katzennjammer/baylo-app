@@ -5,11 +5,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Circle, Path } from "react-native-svg";
 
 import { useHome } from "../api/home";
+import { useQuests } from "../api/quests";
 import { useNeedsTodayCount } from "../api/trades";
 import { DOCK_GAP, DOCK_HEIGHT, dockShown, emitDockReselect, showDock, useDockHidden } from "../lib/dock";
 import { rd, rf } from "../theme/redesign";
 import { tourTarget } from "../tutorial/store";
-import { Glyph, HomeIcon, StoreIcon, SwapIcon } from "./icons";
+import { Glyph, HomeIcon, QuestIcon, StoreIcon, SwapIcon } from "./icons";
 import { RdFace } from "./profile/RdProfile";
 
 /**
@@ -32,16 +33,19 @@ import { RdFace } from "./profile/RdProfile";
  * group draws its own full-height page and the dock steps aside.
  */
 
-type TabKey = "home" | "market" | "trades" | "profile";
+type TabKey = "home" | "market" | "trades" | "quests" | "profile";
 const TABS: { key: TabKey; label: string; path: string; href: string }[] = [
   { key: "home", label: "Home", path: "/", href: "/(app)" },
   { key: "market", label: "Market", path: "/marketplace", href: "/(app)/marketplace" },
   { key: "trades", label: "Trades", path: "/trades", href: "/(app)/trades" },
+  // Quests moved here from the top bar (john, 30 Nov 2026, design Q1), so the
+  // top bar has room. The red count is quests not yet done this week.
+  { key: "quests", label: "Quests", path: "/quests", href: "/(app)/quests" },
   { key: "profile", label: "Profile", path: "/profile", href: "/(app)/profile" },
 ];
 
 /** Paths the dock is shown on. People and Alerts are tab routes without a tab. */
-const DOCK_PATHS = new Set(["/", "/marketplace", "/trades", "/profile", "/people", "/alerts"]);
+const DOCK_PATHS = new Set(["/", "/marketplace", "/trades", "/quests", "/profile", "/people", "/alerts"]);
 
 const POST_ACTIONS = [
   { key: "item", label: "Post an item", href: "/post-item", bg: "#e7f3e9", ink: rd.green, Glyph: BoxGlyph },
@@ -56,6 +60,10 @@ export function FloatingDock() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const needsToday = useNeedsTodayCount();
+  const quests = useQuests();
+  const questsLeft = quests.data ? quests.data.quests.filter((q) => !q.completed).length : 0;
+  // Five tabs: the open tab's name only shows where the pill has room for it.
+  const labels = width >= 380;
   const { viewer, acting } = useHome();
   const hidden = useDockHidden();
   const [menu, setMenu] = useState(false);
@@ -161,14 +169,17 @@ export function FloatingDock() {
             const on = tab.key === current;
             const ink = on ? rd.ink : rd.white;
             const badge = tab.key === "trades" && needsToday > 0 && !on;
+            const count = tab.key === "quests" && questsLeft > 0 && !on ? questsLeft : 0;
             return (
               <Pressable
                 key={tab.key}
                 onPress={() => go(tab)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: on }}
-                accessibilityLabel={badge ? `${tab.label}, ${needsToday} need you` : tab.label}
-                style={[s.tab, on && s.tabOn]}
+                accessibilityLabel={badge ? `${tab.label}, ${needsToday} need you` : count ? `${tab.label}, ${count} left` : tab.label}
+                ref={tab.key === "quests" ? tourTarget("quests") : undefined}
+                collapsable={false}
+                style={[s.tab, on && (labels ? s.tabOn : s.tabOnRound)]}
               >
                 {tab.key === "profile" ? (
                   <View style={[s.face, { borderColor: on ? rd.ink : rd.white }]}>
@@ -185,11 +196,18 @@ export function FloatingDock() {
                   <HomeIcon size={22} color={ink} stroke={2.1} />
                 ) : tab.key === "market" ? (
                   <StoreIcon size={22} color={ink} stroke={2.1} />
+                ) : tab.key === "quests" ? (
+                  <QuestIcon size={22} color={ink} stroke={2.1} />
                 ) : (
                   <SwapIcon size={22} color={ink} stroke={2.1} />
                 )}
-                {on ? <Text style={s.tabLabel}>{tab.label}</Text> : null}
+                {on && labels ? <Text style={s.tabLabel}>{tab.label}</Text> : null}
                 {badge ? <View style={s.badge} /> : null}
+                {count ? (
+                  <View style={s.count}>
+                    <Text style={s.countText}>{count > 9 ? "9+" : count}</Text>
+                  </View>
+                ) : null}
               </Pressable>
             );
           })}
@@ -254,8 +272,24 @@ const s = StyleSheet.create({
     paddingHorizontal: 6,
     ...shadow,
   },
-  tab: { height: 46, minWidth: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 },
+  tab: { height: 46, minWidth: 44, borderRadius: 23, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6 },
   tabOn: { backgroundColor: rd.yellow, paddingLeft: 10, paddingRight: 12 },
+  tabOnRound: { backgroundColor: rd.yellow, width: 46 },
+  count: {
+    position: "absolute",
+    top: 3,
+    right: 0,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: rd.red,
+    borderWidth: 2,
+    borderColor: rd.ink,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  countText: { fontFamily: rf.bold, fontSize: 10, lineHeight: 12, color: rd.white },
   tabLabel: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
   face: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   badge: { position: "absolute", top: 8, right: 8, width: 9, height: 9, borderRadius: 5, backgroundColor: rd.red, borderWidth: 2, borderColor: rd.ink },

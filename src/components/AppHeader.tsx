@@ -40,8 +40,8 @@ import { tourTarget } from "../tutorial/store";
  * the tab row gone it is the only thing at the top, and at 56 / 21 it read as
  * small on a phone (john, 30 Nov 2026).
  */
-const TOP_ROW = 64;
-const TOP_ICON = { size: 24, stroke: 1.9 } as const;
+const TOP_ROW = 60;
+const TOP_ICON = { size: 22, stroke: 1.9 } as const;
 
 /**
  * The header on every tab: wordmark, Leaves balance, notifications, messages
@@ -234,8 +234,10 @@ export function AppHeader({
             />
             </View>
 
-            {showQuests ? (
-              <View ref={topTabs ? tourTarget("quests") : undefined} collapsable={false}>
+            {/* In the tab screens' bar (topTabs) Quests is a dock tab now
+                (30 Nov 2026); the query above still runs to keep its count fresh. */}
+            {showQuests && !topTabs ? (
+              <View collapsable={false}>
               <HeaderIconButton
                 label="Quests"
                 count={questBadge}

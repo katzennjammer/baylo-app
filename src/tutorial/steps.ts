@@ -91,11 +91,11 @@ export const TOUR_STEPS: readonly TourStep[] = [
   },
   {
     id: "leaves",
-    targets: ["leaves", "quests"],
+    targets: ["leaves"],
     shape: "pill",
     pose: "up",
     title: "Earn points every day",
-    body: "This is your points balance. Tap the target for today's quests, up to 15 points a day.",
+    body: "This is your points balance. Tap Quests in the bar at the bottom for today's quests, up to 15 points a day.",
   },
   {
     id: "done",

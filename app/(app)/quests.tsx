@@ -14,6 +14,7 @@ import { CheckIcon, ChevronLeftIcon, LeafIcon } from "../../src/components/icons
 import { MASCOT } from "../../src/media/mascots";
 import { Tappable } from "../../src/components/Tappable";
 import { useRefetchOnFocus } from "../../src/lib/refetch-on-focus";
+import { useDockScroll, useDockSpace } from "../../src/lib/dock";
 
 /**
  * The Quests screen: today's five quests from GET /api/v1/quests.
@@ -59,6 +60,9 @@ const QUEST_ACTION: Record<string, { route: string; label: string }> = {
 export default function QuestsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // A dock tab since 30 Nov 2026: the list clears the dock and hides it on scroll.
+  const dockSpace = useDockSpace();
+  const onDockScroll = useDockScroll();
   const { width } = useWindowDimensions();
   const home = useHome();
   const { data, isPending, isError, isRefetching, refetch } = useQuests();
@@ -95,7 +99,9 @@ export default function QuestsScreen() {
       </View>
 
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + 32 }}
+        contentContainerStyle={{ paddingBottom: dockSpace + 32 }}
+        onScroll={onDockScroll}
+        scrollEventThrottle={16}
         refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={rd.green} />}
       >
         {isPending ? (

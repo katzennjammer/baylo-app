@@ -714,7 +714,9 @@ const s = StyleSheet.create({
   // No horizontal padding and no radius: the photo is edge-to-edge and every
   // text row carries the 16 gutter itself.
   card: {
-    backgroundColor: color.surface,
+    // Pure white, not the off-white surface: on Home it read as "white but
+    // not white" next to the white sections (john, 30 Nov 2026).
+    backgroundColor: "#ffffff",
     borderRadius: radius.card,
     paddingTop: space.card.top,
     paddingBottom: space.card.bottom,

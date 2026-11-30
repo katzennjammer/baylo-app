@@ -24,8 +24,11 @@ import { sizedImage } from "../../media/image-url";
  *   an author      green ring = something unseen, grey = all seen. Opens the
  *                  viewer at that author.
  *
- * Each author is a 96 x 160 card: their newest listing photo, their face in
- * a ring (green = something unseen, white = all seen), their name.
+ * Design S3 / V1 (john, 30 Nov 2026): round circles instead of tall cards,
+ * under a "Stories" title with "What traders are sharing today" (no place:
+ * the row is not filtered by where you are). Each circle is the author's face
+ * (or their newest listing photo, or their initial) in a ring: green =
+ * something unseen, grey = all seen. Your own circle carries a green +.
  */
 export function StoriesRow({
   viewer,
@@ -55,8 +58,10 @@ export function StoriesRow({
 
   return (
     <View style={{ backgroundColor: rd.white }}>
-      {/* The section label (30 Nov 2026), as on the approved mockup. */}
-      <Text style={s.label} accessibilityRole="header">Stories</Text>
+      <View style={s.head}>
+        <Text style={s.label} accessibilityRole="header">Stories</Text>
+        <Text style={s.labelSub}>What traders are sharing today</Text>
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.rail}>
         {me ? (
           <OwnCard
@@ -81,11 +86,7 @@ function coverOf(author: StoryAuthor | null): string | null {
   return last?.item.images[0] ?? null;
 }
 
-/**
- * Board 1's "Your story" card: your face (or initial) on a soft green top, a
- * + on the seam. With stories up, your newest listing photo instead, and the
- * + becomes its own target to add another.
- */
+/** Your circle: your face, a green + to add a story, "Your story" under it. */
 function OwnCard({
   me,
   own,
@@ -98,62 +99,55 @@ function OwnCard({
   onAdd: () => void;
 }) {
   const count = own?.stories.length ?? 0;
-  const cover = coverOf(own);
-  if (count > 0 && cover) {
-    return (
-      <View>
-        <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Your story, ${count} shared. Open`} style={s.card}>
-          <Image source={{ uri: sizedImage(cover, "card") }} contentFit="cover" style={StyleSheet.absoluteFill} />
-          <View style={s.shade} />
-          <Text style={s.cardName} numberOfLines={1}>Your story</Text>
-        </Pressable>
-        <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel="Share a listing to your story" hitSlop={8} style={s.addBadge}>
-          <Text style={s.plusText}>+</Text>
-        </Pressable>
-      </View>
-    );
-  }
+  const pic = me.avatar ?? coverOf(own);
   return (
-    <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel="Create a story: share a listing" style={[s.card, s.ownCard]}>
-      <View style={s.ownTop}>
-        {me.avatar ? (
-          <Image source={{ uri: sizedImage(me.avatar, "card") }} contentFit="cover" style={StyleSheet.absoluteFill} />
-        ) : (
-          <Text style={s.ownInitial}>{me.name.trim().charAt(0).toUpperCase() || "?"}</Text>
-        )}
+    <View style={s.item}>
+      <Pressable
+        onPress={onOpen}
+        accessibilityRole="button"
+        accessibilityLabel={count > 0 ? `Your story, ${count} shared. Open` : "Create a story: share a listing"}
+        style={[s.ring, { borderColor: count > 0 ? GREEN : rd.chipLine }]}
+      >
+        <Face uri={pic} name={me.name} />
+      </Pressable>
+      <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel="Share a listing to your story" hitSlop={8} style={s.addBadge}>
+        <Text style={s.plusText}>+</Text>
+      </Pressable>
+      <Text style={s.name} numberOfLines={1}>Your story</Text>
+    </View>
+  );
+}
+
+/** An author's circle: their face in a ring (green = something new), their first name. */
+function AuthorCard({ author, onPress }: { author: StoryAuthor; onPress: () => void }) {
+  const seen = author.allSeen;
+  const pic = storyAvatar(author) ?? coverOf(author);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${author.user.name}'s story${seen ? "" : ", new"}. Open`}
+      style={s.item}
+    >
+      <View style={[s.ring, { borderColor: seen ? rd.chipLine : GREEN }]}>
+        <Face uri={pic} name={author.user.name} />
       </View>
-      <View style={s.ownBottom}>
-        <View style={s.plus}>
-          <Text style={s.plusText}>+</Text>
-        </View>
-        <Text style={s.ownLabel}>Your story</Text>
-      </View>
+      <Text style={s.name} numberOfLines={1}>{author.user.org ? author.user.name : author.user.name.trim().split(/\s+/)[0]}</Text>
     </Pressable>
   );
 }
 
-/** Board 1: the author's newest listing photo, their face in a ring, their name. */
-function AuthorCard({ author, onPress }: { author: StoryAuthor; onPress: () => void }) {
-  const seen = author.allSeen;
-  const cover = coverOf(author);
-  const avatar = storyAvatar(author);
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${author.user.name}'s story${seen ? "" : ", new"}. Open`} style={s.card}>
-      {cover ? <Image source={{ uri: sizedImage(cover, "card") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : <View style={[StyleSheet.absoluteFill, { backgroundColor: rd.ink2 }]} />}
-      <View style={s.shade} />
-      <View style={[s.ring, { borderColor: seen ? "rgba(255,255,255,0.75)" : "#2f8a1f" }]}>
-        {avatar ? (
-          <Image source={{ uri: sizedImage(avatar, "thumb") }} contentFit="cover" style={s.face} />
-        ) : (
-          <View style={[s.face, s.faceFallback]}>
-            <Text style={s.faceInitial}>{author.user.name.trim().charAt(0).toUpperCase() || "?"}</Text>
-          </View>
-        )}
-      </View>
-      <Text style={s.cardName} numberOfLines={2}>{author.user.name}</Text>
-    </Pressable>
+function Face({ uri, name }: { uri: string | null; name: string }) {
+  return uri ? (
+    <Image source={{ uri: sizedImage(uri, "thumb") }} contentFit="cover" style={s.face} />
+  ) : (
+    <View style={[s.face, s.faceFallback]}>
+      <Text style={s.faceInitial}>{name.trim().charAt(0).toUpperCase() || "?"}</Text>
+    </View>
   );
 }
+
+const GREEN = "#2f8a1f";
 
 /** A shop author shows its logo; a person their photo. */
 export function storyAvatar(author: StoryAuthor): string | null {
@@ -161,21 +155,16 @@ export function storyAvatar(author: StoryAuthor): string | null {
 }
 
 const s = StyleSheet.create({
-  label: { fontFamily: rf.bold, fontSize: 16, color: rd.ink, paddingHorizontal: 14, paddingTop: 4 },
-  rail: { paddingTop: 10, paddingBottom: 12, paddingHorizontal: 12, gap: 8 },
-  card: { width: 96, height: 160, borderRadius: 12, overflow: "hidden", backgroundColor: rd.control, justifyContent: "flex-end", padding: 8 },
-  shade: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.16)" },
-  cardName: { fontFamily: rf.semi, fontSize: 12, color: rd.white, textShadowColor: "rgba(0,0,0,0.7)", textShadowRadius: 3, textShadowOffset: { width: 0, height: 1 } },
-  ring: { position: "absolute", top: 8, left: 8, width: 32, height: 32, borderRadius: 16, borderWidth: 3, overflow: "hidden" },
-  face: { width: "100%", height: "100%", backgroundColor: rd.control },
-  faceFallback: { alignItems: "center", justifyContent: "center", backgroundColor: rd.yellow },
-  faceInitial: { fontFamily: rf.bold, fontSize: 12, color: rd.ink },
-  ownCard: { padding: 0, borderWidth: 1, borderColor: rd.line, backgroundColor: rd.white, justifyContent: "flex-start" },
-  ownTop: { flex: 1, backgroundColor: "#cfe3c8", alignItems: "center", justifyContent: "flex-end", overflow: "hidden" },
-  ownInitial: { fontFamily: rf.display, fontSize: 34, color: rd.green },
-  ownBottom: { height: 54, alignItems: "center", justifyContent: "flex-end", paddingBottom: 8 },
-  ownLabel: { fontFamily: rf.semi, fontSize: 12, color: rd.ink },
-  plus: { position: "absolute", top: -16, alignSelf: "center", width: 32, height: 32, borderRadius: 16, backgroundColor: "#2f8a1f", borderWidth: 3, borderColor: rd.white, alignItems: "center", justifyContent: "center" },
-  plusText: { fontFamily: rf.bold, fontSize: 18, lineHeight: 20, color: rd.white },
-  addBadge: { position: "absolute", top: 6, left: 6, width: 28, height: 28, borderRadius: 14, backgroundColor: "#2f8a1f", borderWidth: 2, borderColor: rd.white, alignItems: "center", justifyContent: "center" },
+  head: { paddingHorizontal: 14, paddingTop: 12 },
+  label: { fontFamily: rf.display, fontSize: 21, lineHeight: 25, color: rd.ink },
+  labelSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 1 },
+  rail: { paddingTop: 12, paddingBottom: 14, paddingHorizontal: 12, gap: 12 },
+  item: { width: 68, alignItems: "center", gap: 5 },
+  ring: { width: 66, height: 66, borderRadius: 33, borderWidth: 2.5, padding: 3 },
+  face: { width: "100%", height: "100%", borderRadius: 30, backgroundColor: rd.control },
+  faceFallback: { alignItems: "center", justifyContent: "center", backgroundColor: "#cfe3c8" },
+  faceInitial: { fontFamily: rf.display, fontSize: 22, color: rd.green },
+  name: { fontFamily: rf.regular, fontSize: 12, color: rd.ink, maxWidth: 68 },
+  plusText: { fontFamily: rf.bold, fontSize: 16, lineHeight: 18, color: rd.white },
+  addBadge: { position: "absolute", top: 46, right: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: GREEN, borderWidth: 2, borderColor: rd.white, alignItems: "center", justifyContent: "center" },
 });

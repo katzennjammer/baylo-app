@@ -353,3 +353,13 @@ Built from the live mockup john approved ("Baylo dock and Home").
   chips (the pinned deal bar does that); Need help keeps the whole chat
   (up to 12 questions, with a New chat button) instead of replacing the last
   answer; the support and "add this place" email is bayloplatform@gmail.com.
+- **10 PM: Quests in the dock (Q1), Home S3 / V1, white posts.** Quests is the
+  dock's 5th tab (between Trades and Profile) with a red count of quests left;
+  the Quests page itself is unchanged, now clearing the dock. The top bar drops
+  its Quests icon and its icons are 22 (row 60). On phones under 380 wide the
+  open tab is a yellow circle without its name, so five tabs still fit.
+  Home: Stories are round circles (green ring = new) under "Stories / What
+  traders are sharing today"; food is "Going fast / Fresh food that closes
+  soon" with the soonest as one big card and the next three as rows. Feed
+  posts and the Home list are pure white (#fff), not the #FAFAF7 surface.
+  Tour: the points step now says Quests is in the bar at the bottom.
