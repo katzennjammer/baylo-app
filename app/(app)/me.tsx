@@ -194,7 +194,7 @@ export default function ProfileScreen() {
         ribbon={tierLabel(profile?.reputation.tier ?? null)}
         since={profile?.user.createdAt ? joinedLabel(profile.user.createdAt) : null}
         bio={profile?.user.bio?.trim() || null}
-        chips={personChips({ idVerified, tier: profile?.reputation.tier ?? null, location: null, points: profile?.user.leaves ?? null })}
+        chips={personChips({ idVerified, tier: profile?.reputation.tier ?? null, location: null })}
         actions={{
           left: { label: "Post an item", filled: true, onPress: () => router.push("/post-item") },
           right: { label: "Edit profile", onPress: () => router.push("/edit-profile") },

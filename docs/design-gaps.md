@@ -65,9 +65,10 @@ Updated each phase. Board numbers match the design canvas.
 - **Sent red dot (4):** shows when any sent offer is no longer pending. There's
   no "seen" state, so it stays until the offer drops off the list.
 - **Verified shops row (2h):** done 1 Dec 2026. Comes from the server's
-  nearby list (within 10 km of the Near me point or the phone's last known
-  position, with the distance under each name). With no position, it falls
-  back to the shops in the listings already loaded.
+  list of every verified shop, nearest first from the Near me point or the phone's last known
+  position, with the distance under each name). With no position, it lists
+  every verified shop by name. A picked shop type narrows it, and shop types
+  are one at a time like categories.
 - **Shop-type chips (2h):** the old chips under Shops only were removed, since
   the board replaces them with the shops row.
 - **Called-off reasons (4g):** "Paul didn't show up". The app only knows

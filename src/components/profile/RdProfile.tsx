@@ -199,6 +199,18 @@ export function RdProfileHeader({
           {` · ${tradesText}`}
           {since ? ` · since ${since}` : ""}
         </Text>
+        {/* Chips (the place) above the bio, so the bio sits last, right over
+            the followers line (john, 1 Dec 2026). */}
+        {chips.length > 0 ? (
+          <View style={s.chips}>
+            {chips.map((c) => (
+              <View key={c.key} style={[s.chip, c.gold && s.chipGold]}>
+                {c.icon === "check" ? <RdCheckBadge size={13} /> : c.icon === "pin" ? <RdPin size={13} color={rd.ink} w={2.4} /> : null}
+                <Text style={s.chipText} numberOfLines={1}>{c.label}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
         {bio ? <Text style={s.bio}>{bio}</Text> : null}
         <Text style={s.followLine}>
           <Text onPress={stats.onFollowers} accessibilityRole={stats.onFollowers ? "link" : undefined}>
@@ -215,16 +227,6 @@ export function RdProfileHeader({
             </>
           ) : null}
         </Text>
-        {chips.length > 0 ? (
-          <View style={s.chips}>
-            {chips.map((c) => (
-              <View key={c.key} style={[s.chip, c.gold && s.chipGold]}>
-                {c.icon === "check" ? <RdCheckBadge size={13} /> : c.icon === "pin" ? <RdPin size={13} color={rd.ink} w={2.4} /> : null}
-                <Text style={s.chipText} numberOfLines={1}>{c.label}</Text>
-              </View>
-            ))}
-          </View>
-        ) : null}
       </View>
 
       {inline}
@@ -531,7 +533,8 @@ const s = StyleSheet.create({
   coverNote: { alignSelf: "flex-end", marginRight: 14, marginBottom: 10, color: "#e6ebe3", fontFamily: rf.semi, fontSize: 12 },
   coverEdit: { position: "absolute", left: 12, bottom: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: rd.photoButton, alignItems: "center", justifyContent: "center" },
   avatarRing: { position: "absolute", top: 58, alignSelf: "center", width: 132, height: 132, borderRadius: 66, borderWidth: 5, borderColor: rd.white, backgroundColor: rd.white },
-  avatarEdit: { position: "absolute", right: -3, bottom: 1, width: 34, height: 34, borderRadius: 17, backgroundColor: rd.control, borderWidth: 3, borderColor: rd.white, alignItems: "center", justifyContent: "center" },
+  // Above the ribbon, so it never covers the tier text (john, 1 Dec 2026).
+  avatarEdit: { position: "absolute", right: -6, bottom: 22, width: 34, height: 34, borderRadius: 17, backgroundColor: rd.control, borderWidth: 3, borderColor: rd.white, alignItems: "center", justifyContent: "center" },
 
   who: { paddingTop: 16, paddingHorizontal: 16, alignItems: "center", gap: 4 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "center" },

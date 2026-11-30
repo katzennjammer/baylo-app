@@ -316,14 +316,16 @@ export default function MarketplaceScreen() {
     );
   }, []);
 
-  /** A shop-type chip under "Shops only". Multi-select, no cap. */
+  /**
+   * A shop-type chip under "Shops only". One at a time (john, 1 Dec 2026),
+   * like the category chips: another one switches to it, the picked one again
+   * shows every shop.
+   */
   const toggleBusinessCategory = useCallback((businessCategory: string) => {
     setFilters((f) => {
       const current = f.businessCategories ?? [];
-      const next = current.includes(businessCategory)
-        ? current.filter((c) => c !== businessCategory)
-        : [...current, businessCategory];
-      return { ...f, businessCategories: next.length > 0 ? next : undefined };
+      if (current.length === 1 && current[0] === businessCategory) return { ...f, businessCategories: undefined };
+      return { ...f, businessCategories: [businessCategory] };
     });
   }, []);
 
@@ -500,17 +502,18 @@ export default function MarketplaceScreen() {
     return m;
   }, [recommended.data]);
 
-  // Board 2h: verified shops near you, from the server (1 Dec 2026) when the
-  // phone's position is known: the "Near me" point, else the last known fix
-  // (never a prompt). Without one, the verified shops among the loaded
-  // listings, first seen first.
+  // Board 2h: EVERY verified shop, from the server (1 Dec 2026), nearest
+  // first when the phone's position is known (the "Near me" point, else the
+  // last known fix; never a prompt), and only the picked shop type. An older
+  // server without the list falls back to the shops in the loaded listings.
   const lastHere = useHere();
   const shopPoint = filters.near ? { latitude: filters.near.lat, longitude: filters.near.lng } : lastHere;
-  const nearbyShops = useNearbyShops(shopPoint, 10, !!filters.orgsOnly);
+  const pickedShopType = filters.businessCategories?.length === 1 ? filters.businessCategories[0] : undefined;
+  const nearbyShops = useNearbyShops(shopPoint, pickedShopType, !!filters.orgsOnly);
   const shopsHere = useMemo(() => {
     const near = nearbyShops.data ?? [];
     if (near.length > 0) {
-      return near.map((o, i) => ({ org: { id: o.id, name: o.name, logoUrl: o.logoUrl }, ownerId: o.orgUserId, i, km: o.distanceKm as number | null }));
+      return near.map((o, i) => ({ org: { id: o.id, name: o.name, logoUrl: o.logoUrl }, ownerId: o.orgUserId, i, km: o.distanceKm }));
     }
     const seen = new Map<string, { org: { id: string; name: string; logoUrl: string | null }; ownerId: string; i: number; km: number | null }>();
     for (const it of items) {
@@ -593,7 +596,7 @@ export default function MarketplaceScreen() {
       {/* Board 2h: the shops behind the listings, as a row of logos. */}
       {filters.orgsOnly && shopsHere.length > 0 ? (
         <View style={{ gap: 10, paddingTop: 14 }}>
-          <Text style={[s.pad, s.shopsH2]}>Verified shops near you</Text>
+          <Text style={[s.pad, s.shopsH2]}>{shopPoint ? "Verified shops near you" : "Verified shops"}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16 }}>
             {shopsHere.map((o) => (
               <Tappable
