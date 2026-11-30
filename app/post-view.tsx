@@ -1,26 +1,23 @@
 import { useState } from "react";
-import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ActivityIndicator, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { getApiBase } from "../src/api/config";
 import { useItem } from "../src/api/item";
 import { useListingOffers } from "../src/api/trades";
 import { useAddComment, useComments, useLike } from "../src/api/social";
 import type { Item, ItemComment } from "../src/api/types";
 import { useSession } from "../src/auth/session";
 import { useKeyboardState } from "../src/components/auth-sheet";
+import { FeedCard } from "../src/components/home/FeedCard";
+import { ShareListingSheet } from "../src/components/messages/ShareListingSheet";
 import { EditListingSheet } from "../src/components/home/EditListingSheet";
 import { ListingMenu } from "../src/components/home/ListingMenu";
 import { MascotEmptyState } from "../src/components/MascotEmptyState";
-import { RdComment, RdForward, RdHeart } from "../src/components/profile/glyphs";
-import { RdFace, RdPremiumTag } from "../src/components/profile/RdProfile";
+import { RdFace } from "../src/components/profile/RdProfile";
 import { RdScreenHead } from "../src/components/trades/RdScreenHead";
 import { Tappable } from "../src/components/Tappable";
-import { bracketOf } from "../src/lib/brackets";
 import { goBack } from "../src/lib/go-back";
-import { sizedImage } from "../src/media/image-url";
 import { rd, rf } from "../src/theme/redesign";
 
 /** "3d", "5h", "12m", "now": Facebook's short post time. */
@@ -64,6 +61,7 @@ export default function PostViewScreen() {
   const [writing, setWriting] = useState(false);
   const [menuItem, setMenuItem] = useState<Item | null>(null);
   const [editing, setEditing] = useState<Item | null>(null);
+  const [sharing, setSharing] = useState(false);
 
   if (isPending) {
     return <View style={s.screen}><RdScreenHead title="Post" onBack={() => goBack(router)} /><ActivityIndicator color={rd.green} style={{ marginTop: 40 }} /></View>;
@@ -82,12 +80,8 @@ export default function PostViewScreen() {
   const ownerName = owner.org?.name ?? owner.name;
   const first = ownerName.split(/\s+/)[0] ?? ownerName;
   const offerCount = own ? (offers.data ?? []).filter((o) => o.status === "PENDING").length : 0;
-  const hubs = item.safeZones?.length ?? 0;
-  const bracket = item.valueLeaves === null ? item.categoryLabel : `Bracket ${bracketOf(item.valueLeaves)}`;
-  const strip = [bracket, hubs > 0 ? `${hubs} Safe ${hubs === 1 ? "Hub" : "Hubs"}` : null].filter(Boolean).join(" · ");
   const openItem = () => router.push({ pathname: "/item", params: { id: item.id } });
   const seeOffers = () => router.push(`/listing-offers?id=${encodeURIComponent(item.id)}`);
-  const share = () => void Share.share({ message: `${item.title} on Baylo\n${getApiBase().replace(/\/+$/, "")}/item/${encodeURIComponent(item.id)}`, title: "Share listing" });
   const showComposer = !own || writing || !!replyTo;
 
   const send = () => {
@@ -102,66 +96,23 @@ export default function PostViewScreen() {
     });
   };
 
-  const strippedLabel = own
-    ? { label: offerCount > 0 ? `${offerCount} ${offerCount === 1 ? "offer" : "offers"}` : "Offers", onPress: seeOffers }
-    : data.viewer.canOffer
-      ? { label: "Send offer", onPress: () => router.push({ pathname: "/offer", params: { itemId: item.id, title: item.title } }) }
-      : { label: "View", onPress: openItem };
-
   return (
     <View style={s.screen}>
       <RdScreenHead title={own ? "Your post" : `${first}'s post`} onBack={() => goBack(router)} />
       <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 12 }}>
-        <View>
-          <View style={s.postHead}>
-            <Tappable onPress={() => router.push({ pathname: "/user", params: { id: owner.id } })} accessibilityRole="button" style={s.postWho}>
-              <RdFace uri={owner.org?.logoUrl ?? owner.avatar} name={ownerName} size={40} fontSize={16} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <View style={s.nameRow}>
-                  <Text style={s.postName} numberOfLines={1}>{ownerName}</Text>
-                  {owner.premium ? <RdPremiumTag small /> : null}
-                </View>
-                <Text style={s.postSub} numberOfLines={1}>{[shortTime(item.createdAt), owner.location].filter(Boolean).join(" · ")}</Text>
-              </View>
-            </Tappable>
-            <Tappable onPress={() => setMenuItem(item)} accessibilityRole="button" accessibilityLabel="More options" style={s.postMore}>
-              <Text style={s.postDots}>···</Text>
-            </Tappable>
-          </View>
-          {item.description?.trim() ? <Text style={s.postText}>{item.description.trim()}</Text> : null}
-          <Tappable onPress={openItem} accessibilityRole="imagebutton" accessibilityLabel={item.title}>
-            {item.images[0]
-              ? <Image source={{ uri: sizedImage(item.images[0], "full") }} contentFit="cover" style={s.photo} />
-              : <View style={[s.photo, { backgroundColor: rd.control }]} />}
-          </Tappable>
-          <Tappable onPress={own ? seeOffers : openItem} accessibilityRole="button" style={s.strip}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={s.stripTitle} numberOfLines={1}>{item.title}</Text>
-              <Text style={s.stripSub} numberOfLines={1}>{strip}</Text>
-            </View>
-            <Tappable onPress={strippedLabel.onPress} accessibilityRole="button" style={s.stripButton}>
-              <Text style={s.stripButtonText}>{strippedLabel.label}</Text>
-            </Tappable>
-          </Tappable>
-          <View style={s.counts}>
-            <Text style={s.countText}>{`♥ ${item.stats.likes}`}</Text>
-            <Text style={s.countText}>{`${item.stats.comments} ${item.stats.comments === 1 ? "comment" : "comments"}`}</Text>
-          </View>
-          <View style={s.actions}>
-            <Tappable onPress={() => like.mutate({ itemId: item.id, next: !item.stats.liked })} accessibilityRole="button" accessibilityState={{ selected: item.stats.liked }} style={s.action}>
-              <RdHeart size={19} color={item.stats.liked ? rd.red : rd.ink2} filled={item.stats.liked} />
-              <Text style={[s.actionText, item.stats.liked && { color: rd.red }]}>Like</Text>
-            </Tappable>
-            <Tappable onPress={() => setWriting(true)} accessibilityRole="button" style={s.action}>
-              <RdComment size={19} color={rd.ink2} />
-              <Text style={s.actionText}>Comment</Text>
-            </Tappable>
-            <Tappable onPress={share} accessibilityRole="button" style={s.action}>
-              <RdForward size={19} color={rd.ink2} w={2} />
-              <Text style={s.actionText}>Share</Text>
-            </Tappable>
-          </View>
-        </View>
+        {/* The same post card as the Home feed (phone test, 30 Nov). */}
+        <FeedCard
+          item={item}
+          viewerId={session?.user.id ?? null}
+          onOpen={openItem}
+          onOffer={openItem}
+          onLike={(it, next) => like.mutate({ itemId: it.id, next })}
+          onComment={() => setWriting(true)}
+          onShare={() => setSharing(true)}
+          onMenu={() => setMenuItem(item)}
+          onOwnerPress={() => router.push({ pathname: "/user", params: { id: owner.id } })}
+        />
+        <View style={s.rule} />
 
         <View style={{ paddingTop: 8 }}>
           {comments.comments.map((c) => (
@@ -233,6 +184,7 @@ export default function PostViewScreen() {
         onEdit={(it) => { setMenuItem(null); setEditing(it); }}
         onEditHubs={(it) => { setMenuItem(null); router.push({ pathname: "/edit-hubs", params: { itemId: it.id } }); }}
       />
+      {sharing ? <ShareListingSheet item={item} onClose={() => setSharing(false)} /> : null}
       <EditListingSheet
         item={editing}
         onClose={() => setEditing(null)}
@@ -269,6 +221,7 @@ function CommentRow({ comment, onReply, onUser }: { comment: ItemComment; onRepl
 }
 
 const s = StyleSheet.create({
+  rule: { height: 1, backgroundColor: rd.lineSoft },
   screen: { flex: 1, backgroundColor: rd.white },
   postHead: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 10, paddingHorizontal: 14, paddingBottom: 4 },
   postWho: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
