@@ -12,7 +12,6 @@ import { subscribeToUserChannel } from "../../src/api/pusher";
 import { useSession } from "../../src/auth/session";
 import { PencilIcon, StoreIcon } from "../../src/components/icons";
 import { RdBack, RdSearch } from "../../src/components/market/glyphs";
-import { MASCOT } from "../../src/media/mascots";
 import { rd, rf } from "../../src/theme/redesign";
 import { useActiveTrades } from "../../src/api/trades";
 import { MascotEmptyState } from "../../src/components/MascotEmptyState";
@@ -262,15 +261,9 @@ export default function MessagesScreen() {
       </View>
     );
 
-  // The people strip: Chiggy, then whoever you talked to last.
+  // The people strip: whoever you talked to last (Chiggy removed, john, 30 Nov 2026).
   const strip = (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
-      <Tappable onPress={() => router.push("/(app)/quests")} accessibilityRole="button" accessibilityLabel="Chiggy: today's quests" style={styles.stripItem}>
-        <View style={[styles.initial, { width: 56, height: 56, borderRadius: 28, backgroundColor: rd.field, overflow: "hidden" }]}>
-          <Image source={MASCOT.box} style={{ width: 50, height: 50 }} resizeMode="contain" />
-        </View>
-        <Text style={styles.stripName} numberOfLines={1}>Chiggy</Text>
-      </Tappable>
       {conversations.slice(0, 8).map((c) => (
         <Tappable key={c.partnerId} onPress={() => openThread(c)} accessibilityRole="button" accessibilityLabel={`Chat with ${c.partnerName}`} style={styles.stripItem}>
           {avatar(c.partnerId, c.partnerName, c.partnerAvatar, 56)}

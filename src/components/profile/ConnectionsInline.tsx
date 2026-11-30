@@ -130,7 +130,7 @@ export function ConnectionRow({ user, last, viewerId, ownFollowers, onPress }: {
   return (
     <View style={[s.row, !last && s.rowLine]}>
       <Pressable onPress={onPress} onLongPress={onLongPress} style={s.identity} accessibilityRole="button" accessibilityLabel={`View ${user.name}'s profile`}>
-        <RdFace uri={user.avatar} name={user.name} size={40} fontSize={15} />
+        <RdFace uri={user.avatar} name={user.name} size={46} fontSize={17} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={s.nameLine}>
             <Text style={s.name} numberOfLines={1}>{user.name}</Text>
@@ -159,13 +159,14 @@ const s = StyleSheet.create({
   none: { fontFamily: rf.regular, fontSize: 14, color: rd.muted, textAlign: "center", paddingVertical: 16 },
   seeAll: { alignItems: "center", paddingVertical: 12, borderTopWidth: 1, borderTopColor: rd.lineSoft },
   seeAllText: { fontFamily: rf.bold, fontSize: 14, color: rd.green },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
-  rowLine: { borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
+  // Plain rows, no lines (followers page design 2/3, 30 Nov 2026).
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 9, paddingHorizontal: 2 },
+  rowLine: {},
   identity: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 },
   nameLine: { flexDirection: "row", alignItems: "center", gap: 6 },
   name: { flexShrink: 1, fontFamily: rf.semi, fontSize: 15, color: rd.ink },
   sub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 1 },
-  btn: { borderRadius: 8, paddingVertical: 6, paddingHorizontal: 12 },
+  btn: { borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14 },
   btnGreen: { backgroundColor: rd.green },
   btnGrey: { backgroundColor: rd.control },
   btnText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },

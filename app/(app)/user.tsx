@@ -21,9 +21,8 @@ import { businessCategoryLabel } from "../../src/lib/business-category";
 import { rd, rf } from "../../src/theme/redesign";
 import { RdClose, RdSearch } from "../../src/components/market/glyphs";
 import { Tappable } from "../../src/components/Tappable";
-import { useInlineConnections } from "../../src/components/profile/ConnectionsInline";
 import { joinedLabel, RdPersonAbout, RdProfileBar, RdProfileHeader, RdReviewRow, RdReviewStrip, RdReviewSummary, RdShelf, type RdTile } from "../../src/components/profile/RdProfile";
-import { bracketTag, personChips, shopChips, starCounts } from "../../src/components/profile/profile-data";
+import { bracketTag, personChips, shopChips, starCounts, tierLabel } from "../../src/components/profile/profile-data";
 import { color, dark as darkTokens, font, icon, space } from "../../src/theme/tokens";
 
 
@@ -37,7 +36,6 @@ export default function UserProfileScreen() {
   const unfollow = useUnfollow();
   const block = useBlockUser();
   const report = useReport();
-  const conn = useInlineConnections();
   const dark = useColorScheme() === "dark";
   const palette = dark ? darkColors : lightColors;
   const insets = useSafeAreaInsets();
@@ -196,16 +194,19 @@ export default function UserProfileScreen() {
           : { uri: data.user.avatar, name: data.user.name }}
         name={org?.name ?? data.user.name}
         verified={org ? org.verified : data.user.idVerified === true}
+        verifiedNote={org ? "This shop is verified" : undefined}
         premium={data.user.premium === true}
         stats={{
           trades: org ? org.completedTrades ?? data.counts.completedTrades : data.counts.completedTrades,
           rating: data.user.rating,
           followers: data.counts.followers,
-          onFollowers: conn.onFollowers,
+          // Their own page (john, 30 Nov 2026, design 2 and 3), not a list in here.
+          onFollowers: () => router.push({ pathname: "/connections", params: { userId: data.user.id, kind: "followers" } }),
           following: data.counts.following,
-          onFollowing: conn.onFollowing,
+          onFollowing: () => router.push({ pathname: "/connections", params: { userId: data.user.id, kind: "following" } }),
         }}
-        inline={conn.panel(data.user.id, { followers: data.counts.followers, following: data.counts.following })}
+        ribbon={org ? null : tierLabel(data.user.trustTier)}
+        since={joinedLabel(data.user.createdAt)}
         bio={org
           ? `Business · ${org.description?.trim() || businessCategoryLabel(org.businessCategory)}`
           : data.user.bio?.trim() || null}

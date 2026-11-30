@@ -21,13 +21,14 @@ export function bracketTag(valueLeaves: number | null): string | null {
   return valueLeaves === null ? null : `B${bracketOf(valueLeaves)}`;
 }
 
-/** Chips under someone's name (board 7): ID verified, their tier, where. */
+/**
+ * Chips under someone's name (board 7). Since 30 Nov 2026 (design C2 + R2)
+ * ID verified is the blue check's note and the tier is the ribbon on the
+ * photo, so only points (your own) and the place are chips.
+ */
 export function personChips(p: { idVerified: boolean; tier: string | null; location: string | null; points?: number | null }): RdChipSpec[] {
   const chips: RdChipSpec[] = [];
   if (p.points !== undefined && p.points !== null) chips.push({ key: "points", label: `${p.points.toLocaleString()} points`, gold: true });
-  if (p.idVerified) chips.push({ key: "id", label: "ID verified", icon: "check" });
-  const tier = tierLabel(p.tier);
-  if (tier) chips.push({ key: "tier", label: tier, icon: p.idVerified ? "check" : "none" });
   const place = p.points === undefined ? shortPlace(p.location) : null;
   if (place) chips.push({ key: "place", label: place, icon: "pin" });
   return chips;

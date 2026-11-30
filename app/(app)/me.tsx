@@ -29,9 +29,8 @@ import { useActiveTrades } from "../../src/api/trades";
 import { businessCategoryLabel } from "../../src/lib/business-category";
 import { rd } from "../../src/theme/redesign";
 import { SheetRow, SheetRows, SheetShell } from "../../src/components/sheet-ui";
-import { useInlineConnections } from "../../src/components/profile/ConnectionsInline";
-import { RdProfileBar, RdProfileHeader, RdReviewRow, RdReviewStrip, RdReviewSummary, RdShelf, type RdTile } from "../../src/components/profile/RdProfile";
-import { bracketTag, offersPerItem, ownTileLabel, personChips, shopChips, starCounts } from "../../src/components/profile/profile-data";
+import { joinedLabel, RdProfileBar, RdProfileHeader, RdReviewRow, RdReviewStrip, RdReviewSummary, RdShelf, type RdTile } from "../../src/components/profile/RdProfile";
+import { bracketTag, offersPerItem, ownTileLabel, personChips, shopChips, starCounts, tierLabel } from "../../src/components/profile/profile-data";
 
 /**
  * YOUR PROFILE (board 8, phase 5). Opened from the Menu tab's top card.
@@ -54,7 +53,6 @@ export default function ProfileScreen() {
   const [tab, setTab] = useState<MeTab>("listings");
   const [moreOpen, setMoreOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const conn = useInlineConnections();
 
   // The shelf and the counts are written by other screens; refetch on focus.
   useRefetchOnFocus(refetch);
@@ -189,11 +187,12 @@ export default function ProfileScreen() {
           trades: profile?.counts.completedTrades ?? 0,
           rating: profile?.user.rating ?? null,
           followers: profile?.counts.followers ?? 0,
-          onFollowers: conn.onFollowers,
+          onFollowers: () => user?.id && router.push({ pathname: "/connections", params: { userId: user.id, kind: "followers" } }),
           following: profile?.counts.following ?? 0,
-          onFollowing: conn.onFollowing,
+          onFollowing: () => user?.id && router.push({ pathname: "/connections", params: { userId: user.id, kind: "following" } }),
         }}
-        inline={conn.panel(user?.id, { followers: profile?.counts.followers ?? 0, following: profile?.counts.following ?? 0 })}
+        ribbon={tierLabel(profile?.reputation.tier ?? null)}
+        since={profile?.user.createdAt ? joinedLabel(profile.user.createdAt) : null}
         bio={profile?.user.bio?.trim() || null}
         chips={personChips({ idVerified, tier: profile?.reputation.tier ?? null, location: null, points: profile?.user.leaves ?? null })}
         actions={{
@@ -278,7 +277,7 @@ export default function ProfileScreen() {
           <SheetRows>
             <SheetRow label="Share your profile" onPress={() => { setMoreOpen(false); void shareProfile(); }} />
             <SheetRow label="Your activity" onPress={() => { setMoreOpen(false); router.push("/activity"); }} />
-            <SheetRow label="Followers and following" onPress={() => { setMoreOpen(false); if (conn.open !== "followers") conn.onFollowers(); }} />
+            <SheetRow label="Followers and following" onPress={() => { setMoreOpen(false); if (user?.id) router.push({ pathname: "/connections", params: { userId: user.id, kind: "followers" } }); }} />
           </SheetRows>
         </SheetShell>
       ) : null}
@@ -429,7 +428,6 @@ function ShopView({ orgUserId, onBack, onSwitchShop }: { orgUserId: string; onBa
   const [tab, setTab] = useState<"listings" | "reviews" | "about">("listings");
   const [showAll, setShowAll] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const shopConn = useInlineConnections();
   const { data, isPending, isError, refetch, isRefetching } = usePublicProfile(orgUserId);
   const reviewQuery = useProfileReviews(orgUserId, true);
   const trades = useActiveTrades();
@@ -483,11 +481,12 @@ function ShopView({ orgUserId, onBack, onSwitchShop }: { orgUserId: string; onBa
           trades: org.completedTrades ?? data.counts.completedTrades,
           rating: data.user.rating,
           followers: data.counts.followers,
-          onFollowers: shopConn.onFollowers,
+          onFollowers: () => router.push({ pathname: "/connections", params: { userId: data.user.id, kind: "followers" } }),
           following: data.counts.following,
-          onFollowing: shopConn.onFollowing,
+          onFollowing: () => router.push({ pathname: "/connections", params: { userId: data.user.id, kind: "following" } }),
         }}
-        inline={shopConn.panel(data.user.id, { followers: data.counts.followers, following: data.counts.following })}
+        since={joinedLabel(data.user.createdAt)}
+        verifiedNote="This shop is verified"
         bio={`Business · ${description || businessCategoryLabel(org.businessCategory)}`}
         chips={shopChips(org, data.user.location)}
         actions={{

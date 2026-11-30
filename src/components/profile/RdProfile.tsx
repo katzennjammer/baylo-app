@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Image } from "expo-image";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ProfileReview } from "../../api/reviews";
@@ -9,7 +9,7 @@ import { MASCOT } from "../../media/mascots";
 import { rd, rf } from "../../theme/redesign";
 import { RdBack, RdCheckBadge, RdPin, RdSearch } from "../market/glyphs";
 import { Tappable } from "../Tappable";
-import { RdCamera, RdForward, RdGear, RdStars } from "./glyphs";
+import { RdCamera, RdForward, RdGear, RdLeaf, RdStars } from "./glyphs";
 
 /**
  * THE REDESIGNED PROFILE (boards 7, 7b and 8, phase 5).
@@ -112,6 +112,9 @@ export function RdProfileHeader({
   badges,
   tabs,
   inline,
+  ribbon,
+  since,
+  verifiedNote = "This account is ID verified",
 }: {
   cover: { uri?: string | null; bg?: string; chiggy?: boolean; note?: string | null; onEdit?: () => void };
   avatar: { uri: string | null; name: string; bg?: string; ink?: string; letters?: number; onEdit?: () => void };
@@ -126,8 +129,22 @@ export function RdProfileHeader({
   actions: { left: RdButtonSpec; right: RdButtonSpec; moreLabel: string; onMore: () => void };
   badges?: { title: string; titleMeta?: string; action: string; list: RdBadgeSpec[]; onPress?: () => void } | null;
   tabs: { items: { key: string; label: string }[]; active: string; onChange: (key: string) => void };
+  /** The trader level ("Rising trader") on a ribbon across the bottom of the photo (design R2). */
+  ribbon?: string | null;
+  /** "Aug 2026", for "since Aug 2026" on the rating line. */
+  since?: string | null;
+  /** What the blue check says when tapped. */
+  verifiedNote?: string;
 }) {
-  const ratingText = stats.rating !== null && stats.rating > 0 ? `${stats.rating.toFixed(1)} rating` : "No rating yet";
+  // Design C2 + R2 (john, 30 Nov 2026): one rating line (★ 4.2 from traders ·
+  // 5 trades · since Aug 2026), then the bio, then "4 followers · 5 following"
+  // in green. No ID verified chip: the blue check says so when tapped.
+  const rated = stats.rating !== null && stats.rating > 0;
+  const tradesText = `${stats.trades} ${stats.trades === 1 ? "trade" : "trades"}`;
+  const checkRef = useRef<View>(null);
+  const [tip, setTip] = useState<{ x: number; y: number } | null>(null);
+  const openTip = () =>
+    checkRef.current?.measureInWindow((x, y, w) => setTip({ x: x + w / 2, y }));
   return (
     <View>
       {/* cover + avatar */}
@@ -144,6 +161,12 @@ export function RdProfileHeader({
         </View>
         <View style={s.avatarRing}>
           <RdFace uri={avatar.uri} name={avatar.name} size={122} bg={avatar.bg} ink={avatar.ink} letters={avatar.letters} fontSize={avatar.letters === 2 ? 46 : 54} />
+          {ribbon ? (
+            <View style={s.ribbon} pointerEvents="none">
+              <RdLeaf size={12} color={rd.white} />
+              <Text style={s.ribbonText} numberOfLines={1}>{ribbon}</Text>
+            </View>
+          ) : null}
           {avatar.onEdit ? (
             <Tappable onPress={avatar.onEdit} accessibilityRole="button" accessibilityLabel="Edit profile photo" style={s.avatarEdit}>
               <RdCamera size={16} color={rd.ink} />
@@ -156,24 +179,42 @@ export function RdProfileHeader({
       <View style={s.who}>
         <View style={s.nameRow}>
           <Text style={s.name} accessibilityRole="header" numberOfLines={2}>{name}</Text>
-          {verified ? <View style={{ marginLeft: -4 }}><RdCheckBadge size={20} /></View> : null}
+          {verified ? (
+            <Pressable ref={checkRef} onPress={openTip} hitSlop={10} accessibilityRole="button" accessibilityLabel={verifiedNote} style={{ marginLeft: -4 }}>
+              <RdCheckBadge size={20} />
+            </Pressable>
+          ) : null}
           {premium ? <RdPremiumTag /> : null}
         </View>
-        <Text style={s.stats}>
-          {`${stats.trades} ${stats.trades === 1 ? "trade" : "trades"} · ${ratingText} · `}
+        <Text style={s.rateLine}>
+          <Text style={s.rateStar}>★ </Text>
+          {rated ? (
+            <>
+              <Text style={s.rateNum}>{stats.rating!.toFixed(1)}</Text>
+              {" from traders"}
+            </>
+          ) : (
+            "No rating yet"
+          )}
+          {` · ${tradesText}`}
+          {since ? ` · since ${since}` : ""}
+        </Text>
+        {bio ? <Text style={s.bio}>{bio}</Text> : null}
+        <Text style={s.followLine}>
           <Text onPress={stats.onFollowers} accessibilityRole={stats.onFollowers ? "link" : undefined}>
-            {`${stats.followers} ${stats.followers === 1 ? "follower" : "followers"}`}
+            <Text style={s.followNum}>{stats.followers}</Text>
+            {stats.followers === 1 ? " follower" : " followers"}
           </Text>
           {stats.following !== undefined ? (
             <>
-              {" · "}
+              <Text style={s.followDot}>{"  ·  "}</Text>
               <Text onPress={stats.onFollowing} accessibilityRole={stats.onFollowing ? "link" : undefined}>
-                {`${stats.following} following`}
+                <Text style={s.followNum}>{stats.following}</Text>
+                {" following"}
               </Text>
             </>
           ) : null}
         </Text>
-        {bio ? <Text style={s.bio}>{bio}</Text> : null}
         {chips.length > 0 ? (
           <View style={s.chips}>
             {chips.map((c) => (
@@ -187,6 +228,20 @@ export function RdProfileHeader({
       </View>
 
       {inline}
+
+      {/* The blue check's note: closes on any tap. */}
+      <Modal visible={tip !== null} transparent animationType="fade" onRequestClose={() => setTip(null)} statusBarTranslucent>
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => setTip(null)} accessibilityLabel="Close">
+          {tip ? (
+            <View style={[s.tipWrap, { top: tip.y - 44, left: tip.x - 110 }]} pointerEvents="none">
+              <View style={s.tip}>
+                <Text style={s.tipText} numberOfLines={1}>{verifiedNote}</Text>
+              </View>
+              <View style={s.tipArrow} />
+            </View>
+          ) : null}
+        </Pressable>
+      </Modal>
 
       {/* buttons */}
       <View style={s.actions}>
@@ -478,10 +533,21 @@ const s = StyleSheet.create({
   avatarRing: { position: "absolute", top: 58, alignSelf: "center", width: 132, height: 132, borderRadius: 66, borderWidth: 5, borderColor: rd.white, backgroundColor: rd.white },
   avatarEdit: { position: "absolute", right: -3, bottom: 1, width: 34, height: 34, borderRadius: 17, backgroundColor: rd.control, borderWidth: 3, borderColor: rd.white, alignItems: "center", justifyContent: "center" },
 
-  who: { paddingTop: 10, paddingHorizontal: 16, alignItems: "center", gap: 4 },
+  who: { paddingTop: 16, paddingHorizontal: 16, alignItems: "center", gap: 4 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "center" },
   name: { fontFamily: rf.bold, fontSize: 23, color: rd.ink, textAlign: "center" },
-  stats: { fontFamily: rf.semi, fontSize: 14, color: rd.ink, textAlign: "center" },
+  rateLine: { fontFamily: rf.regular, fontSize: 13.5, color: rd.ink2, textAlign: "center" },
+  rateStar: { color: "#e2b93b", fontSize: 14 },
+  rateNum: { fontFamily: rf.bold, color: rd.ink },
+  followLine: { fontFamily: rf.regular, fontSize: 14, color: rd.ink2, textAlign: "center", marginTop: 2 },
+  followNum: { fontFamily: rf.bold, color: rd.green },
+  followDot: { color: rd.muted },
+  ribbon: { position: "absolute", bottom: -10, alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: rd.green, borderRadius: 999, borderWidth: 2.5, borderColor: rd.white, paddingHorizontal: 10, paddingVertical: 3 },
+  ribbonText: { fontFamily: rf.bold, fontSize: 12, color: rd.white },
+  tipWrap: { position: "absolute", width: 220, alignItems: "center" },
+  tip: { backgroundColor: rd.ink, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  tipText: { fontFamily: rf.bold, fontSize: 12.5, color: rd.white },
+  tipArrow: { width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 6, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: rd.ink },
   bio: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2, textAlign: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6, marginTop: 2 },
   chip: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: rd.lineSoft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },

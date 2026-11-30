@@ -380,3 +380,11 @@ Built from the live mockup john approved ("Baylo dock and Home").
 - Market's search box opens the search page (`/search?scope=listings`): "Search Market", Recent searches, Top categories with round coloured icons, results open on Listings. The dropdown suggestions under Market's box are gone.
 - The Newest / Ending soon toggle is gone from Market's grid. Food has a two-part switch (Closing soon / Newest), design F1.
 - Gap: the Home "stories in header" leaves a small empty gap when there are no stories at all.
+
+## Profile and followers (30 Nov 2026, 11:16 PM)
+
+- Profile header (person, shop and your own): the stats line is now "★ 4.2 from traders · 5 trades · since Aug 2026", then the bio, then "4 followers · 5 following" with green numbers. The ID verified and tier chips are gone. The tier ("Rising trader") is a green ribbon across the bottom of the photo (design R2). Tapping the blue check shows "This account is ID verified" ("This shop is verified" for shops) until you tap anywhere.
+- Followers / following open their own page (design 2/3): dark-pill switch with counts, grey search, plain rows with pill buttons. The list inside the profile is gone.
+- People tab (design Y2): the same switch, search and rows for you. No "No follow requests" box: following is immediate on the server already (POST /api/follows writes ACCEPTED). Only an older pending request shows above the list.
+- Chats: Chiggy is no longer first in the people strip.
+- Gap: no red dot on the You tab for new followers yet (proposed in the profile mockup, not built).
