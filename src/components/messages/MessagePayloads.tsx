@@ -88,7 +88,10 @@ export function previewFromContent(content: string, fromMe: boolean): string {
       return fromMe ? "You sent a trade offer" : "Sent a trade offer";
     case "offer_update":
       return String(parsed.status ?? "updated").toUpperCase() === "ACCEPTED" ? "Offer accepted"
-        : String(parsed.status ?? "updated").toUpperCase() === "DECLINED" ? "Offer declined" : "Offer updated";
+        : String(parsed.status ?? "updated").toUpperCase() === "DECLINED" ? (parsed.countered === true ? "Counter-offer sent" : "Offer declined")
+        : String(parsed.status ?? "updated").toUpperCase() === "WITHDRAWN" ? "Offer withdrawn" : "Offer updated";
+    case "meetup_update":
+      return typeof parsed.hubName === "string" && parsed.hubName ? `Meetup suggested: ${parsed.hubName}` : "Meetup suggested";
     case "trade_completed":
       return "Trade completed";
     case "shared_post":
@@ -116,6 +119,7 @@ export function renderMessageBody({
   offerDetails,
   tradeDetails,
   partnerName = "them",
+  partnerId = null,
   offerTradeId = null,
   offerTrade = null,
   onOpenTrade,
@@ -134,6 +138,12 @@ export function renderMessageBody({
   tradeDetails?: ActiveTrade;
   /** The other person in the thread — the offer card's "from" when it is theirs. */
   partnerName?: string;
+  /**
+   * The other person's id: an offer_update was done by THEM when its actor is
+   * this id. (The check used the trade row, which this screen never passed, so
+   * every decline read "You declined the offer" -- even theirs.)
+   */
+  partnerId?: string | null;
   /** For an offer: the trade it became, from the thread's offer_update rows. */
   offerTradeId?: string | null;
   /** For an offer: that trade's current row, when the thread holds it (`chatTradeFor()`). */
@@ -184,12 +194,17 @@ export function renderMessageBody({
           : tradeDetails?.counterparty.name ?? "They";
       const proposerName = typeof parsed.proposerName === "string" ? parsed.proposerName : "your partner";
       const completed = status === "ACCEPTED" && tradeDetails?.status === "COMPLETED";
+      const byThem = !!actorId && actorId === (partnerId ?? tradeDetails?.counterparty.id);
       const label = completed
         ? "Trade completed"
         : status === "ACCEPTED"
-          ? actorId === tradeDetails?.counterparty.id ? `${actorName} accepted your offer` : `You accepted ${proposerName}'s offer`
+          ? byThem ? `${actorName} accepted your offer` : `You accepted ${proposerName}'s offer`
+          : status === "DECLINED" && parsed.countered === true
+            ? byThem ? `${actorName} countered your offer` : "You sent a counter-offer"
           : status === "DECLINED"
-            ? actorId === tradeDetails?.counterparty.id ? `${actorName} declined your offer` : "You declined the offer"
+            ? byThem ? `${actorName} declined your offer` : "You declined the offer"
+          : status === "WITHDRAWN"
+            ? byThem ? `${actorName} withdrew their offer` : "You withdrew your offer"
             : `${actorName} updated your offer`;
       // An event, not a message: a plain centred line (redesign, Nov 2026).
       return (
@@ -198,6 +213,29 @@ export function renderMessageBody({
           {status === "ACCEPTED" && tradeId && !completed && onOfferPress ? (
             <Tappable onPress={() => onOfferPress(tradeId)} accessibilityRole="link" accessibilityLabel="Open trade" hitSlop={8}>
               <Text style={styles.statusLink}>Open trade</Text>
+            </Tappable>
+          ) : null}
+        </View>
+      );
+    }
+    case "meetup_update": {
+      // A new meetup suggestion (1 Dec 2026): who suggested where and when,
+      // with a link to the trade where it is agreed or answered.
+      const tradeId = typeof parsed.tradeId === "string" ? parsed.tradeId : null;
+      const actorId = typeof parsed.actorId === "string" ? parsed.actorId : null;
+      const byThem = !!actorId && actorId === partnerId;
+      const name = typeof parsed.actorName === "string" && parsed.actorName.trim()
+        ? parsed.actorName.trim().split(/\s+/)[0]
+        : partnerName;
+      const hub = typeof parsed.hubName === "string" && parsed.hubName ? parsed.hubName : "a hub";
+      const when = typeof parsed.at === "string" ? meetupWhen(parsed.at) : null;
+      const label = `${byThem ? `${name} suggested` : "You suggested"} meeting at ${hub}${when ? `, ${when}` : ""}`;
+      return (
+        <View style={styles.eventLine}>
+          <Text style={styles.statusText}>{label}</Text>
+          {tradeId && onOpenTrade ? (
+            <Tappable onPress={() => onOpenTrade(tradeId)} accessibilityRole="link" accessibilityLabel={byThem ? "Check the meetup" : "Open trade"} hitSlop={8}>
+              <Text style={styles.statusLink}>{byThem ? "Check it" : "Open trade"}</Text>
             </Tappable>
           ) : null}
         </View>
@@ -609,3 +647,19 @@ const styles = StyleSheet.create({
     ...type.gridMeta,
   },
 });
+
+/** "Today, 13:00" / "Tomorrow, 13:00" / "Wed 3 Dec, 13:00" for a meetup line. */
+function meetupWhen(iso: string): string | null {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return null;
+  const time = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+  const day = new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const diff = Math.round((day - today) / 86_400_000);
+  if (diff === 0) return `today, ${time}`;
+  if (diff === 1) return `tomorrow, ${time}`;
+  const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${names[at.getDay()]} ${at.getDate()} ${months[at.getMonth()]}, ${time}`;
+}

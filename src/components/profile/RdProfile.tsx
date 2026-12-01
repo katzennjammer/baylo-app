@@ -1,3 +1,4 @@
+import { PremiumTag } from "../PremiumTag";
 import { useRef, useState, type ReactNode } from "react";
 import { Image } from "expo-image";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -58,13 +59,12 @@ export function RdFace({ uri, name, size, bg, ink = rd.ink, letters = 1, fontSiz
   );
 }
 
-/** The flat gold PREMIUM tag the boards use beside a name. */
+/**
+ * The PREMIUM tag on profiles: the same gold gradient tag posts show (john,
+ * 1 Dec 2026), so a premium member looks the same everywhere.
+ */
 export function RdPremiumTag({ small = false }: { small?: boolean }) {
-  return (
-    <View style={[s.premium, small && s.premiumSmall]} accessible accessibilityLabel="Premium member">
-      <Text style={s.premiumText}>PREMIUM</Text>
-    </View>
-  );
+  return <PremiumTag size={small ? "small" : "large"} />;
 }
 
 /* ───────────────────────────── the bar ───────────────────────────── */
@@ -209,8 +209,8 @@ export function RdProfileHeader({
         {activeLabel(lastSeenAt) ? (
           <Text style={[s.activeLine, isOnline(lastSeenAt) && s.activeNow]}>{activeLabel(lastSeenAt)}</Text>
         ) : null}
-        {/* Chips (the place) above the bio, so the bio sits last, right over
-            the followers line (john, 1 Dec 2026). */}
+        {/* Chips, then the followers line, then the bio last of all (john,
+            1 Dec 2026). */}
         {chips.length > 0 ? (
           <View style={s.chips}>
             {chips.map((c) => (
@@ -221,7 +221,6 @@ export function RdProfileHeader({
             ))}
           </View>
         ) : null}
-        {bio ? <Text style={s.bio}>{bio}</Text> : null}
         <Text style={s.followLine}>
           <Text onPress={stats.onFollowers} accessibilityRole={stats.onFollowers ? "link" : undefined}>
             <Text style={s.followNum}>{stats.followers}</Text>
@@ -237,6 +236,7 @@ export function RdProfileHeader({
             </>
           ) : null}
         </Text>
+        {bio ? <Text style={s.bio}>{bio}</Text> : null}
       </View>
 
       {inline}
@@ -564,9 +564,6 @@ export function RdReviewSummary({ average, total, counts, tags }: { average: num
 
 const s = StyleSheet.create({
   faceFallback: { alignItems: "center", justifyContent: "center" },
-  premium: { backgroundColor: rd.yellow, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 3 },
-  premiumSmall: { paddingHorizontal: 5, paddingVertical: 2 },
-  premiumText: { fontFamily: rf.bold, fontSize: 10, letterSpacing: 0.4, color: rd.ink },
 
   bar: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingBottom: 8, backgroundColor: rd.white },
   barButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },

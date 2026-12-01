@@ -316,7 +316,7 @@ export default function MessagesScreen() {
         renderItem={({ item }) => {
           // A system event is written as a pair of rows, so the newest one is
           // often "from" the viewer. It is nobody's message: no "You: " on it.
-          const system = item.system ?? /"type":"(trade_completed|offer_update)"/.test(item.content);
+          const system = item.system ?? /"type":"(trade_completed|offer_update|meetup_update)"/.test(item.content);
           const preview = previewFromContent(item.content, item.fromMe && !system);
           const label = item.fromMe && !system ? `You: ${preview}` : preview;
           const tag = tradeTags.get(item.partnerId);

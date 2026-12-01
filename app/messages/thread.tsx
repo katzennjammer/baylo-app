@@ -107,7 +107,7 @@ export default function MessagesThreadScreen() {
   const dark = useColorScheme() === "dark";
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
+  const [pulling, setPulling] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [typingName, setTypingName] = useState<string | null>(null);
@@ -276,10 +276,11 @@ export default function MessagesThreadScreen() {
     const statuses = new Map<string, { status: string; tradeId: string | null }>();
     for (const message of sortedMessages) {
       try {
-        const payload = JSON.parse(message.content) as { type?: string; offerId?: unknown; status?: unknown; tradeId?: unknown };
+        const payload = JSON.parse(message.content) as { type?: string; offerId?: unknown; status?: unknown; tradeId?: unknown; countered?: unknown };
         if (payload.type === "offer_update" && typeof payload.offerId === "string" && typeof payload.status === "string") {
           statuses.set(payload.offerId, {
-            status: payload.status,
+            // Declined by a counter-offer: the card's chip reads "Countered".
+            status: payload.countered === true ? "COUNTERED" : payload.status,
             tradeId: typeof payload.tradeId === "string" ? payload.tradeId : null,
           });
         }
@@ -485,27 +486,56 @@ export default function MessagesThreadScreen() {
     }
   };
 
-  /** Sends the draft, or `quick` (the thumbs-up) without touching the draft. */
+  // The texts on their way to the server. A second tap on Send before the first
+  // answered used to send the same words again ("Suggest" eleven times): the
+  // draft only cleared once the server replied. Same text in flight = ignored.
+  const inFlight = useRef(new Set<string>());
+
+  /**
+   * Sends the draft, or `quick` (the thumbs-up) without touching the draft.
+   *
+   * OPTIMISTIC (1 Dec 2026): the bubble shows and the box clears at once, and
+   * the server's answer replaces the bubble when it lands. On a failure the
+   * bubble goes and the words come back to the box.
+   */
   const onSend = async (quick?: string) => {
     const content = quick ?? draft.trim();
-    if (!partner || !content) return;
-    setSending(true);
+    if (!partner || !content || inFlight.current.has(content)) return;
+    inFlight.current.add(content);
     setSendError(null);
+    const replyToId = replyingTo?.id ?? null;
+    const optimisticId = `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    queryClient.setQueryData<LegacyThreadResponse>(threadQueryKey(partner), (current) =>
+      current
+        ? {
+            ...current,
+            messages: [
+              ...current.messages,
+              { id: optimisticId, senderId: currentUserId, receiverId: partner, content, read: false, createdAt: new Date().toISOString() },
+            ],
+          }
+        : current,
+    );
+    setReplyingTo(null);
+    if (!quick) {
+      setDraft("");
+      setToolsOpen(false);
+    }
+    requestBottomScroll("animated");
 
     try {
-      requestBottomScroll("animated");
-      await sendMessage.mutateAsync({ partnerId: partner, content, replyToId: replyingTo?.id ?? null });
-      setReplyingTo(null);
-      if (!quick) {
-        setDraft("");
-        setToolsOpen(false);
-        Keyboard.dismiss();
-      }
+      // The mutation refreshes the thread on success; that fetch replaces the
+      // cached list, so the local bubble gives way to the saved message.
+      await sendMessage.mutateAsync({ partnerId: partner, content, replyToId });
     } catch (error) {
+      queryClient.setQueryData<LegacyThreadResponse>(threadQueryKey(partner), (current) =>
+        current ? { ...current, messages: current.messages.filter((m) => m.id !== optimisticId) } : current,
+      );
+      if (!quick) setDraft((now) => (now.trim() ? now : content));
       const message = error instanceof Error ? error.message : "Your message could not be sent.";
       setSendError(message);
     } finally {
-      setSending(false);
+      inFlight.current.delete(content);
     }
   };
 
@@ -583,7 +613,7 @@ export default function MessagesThreadScreen() {
   // carries the face), and "Seen"/"Sent" under your newest message.
   const layout = useMemo(() => {
     const types = sortedMessages.map((message) => payloadTypeOf(message.content));
-    const isSystemAt = (index: number) => types[index] === "offer_update" || types[index] === "trade_completed";
+    const isSystemAt = (index: number) => types[index] === "offer_update" || types[index] === "trade_completed" || types[index] === "meetup_update";
     const separatorAt = (index: number) =>
       index === 0 ||
       new Date(sortedMessages[index].createdAt).getTime() - new Date(sortedMessages[index - 1].createdAt).getTime() >= SEPARATOR_GAP_MS;
@@ -776,8 +806,14 @@ export default function MessagesThreadScreen() {
               contentContainerStyle={styles.listContent}
               refreshControl={
                 <RefreshControl
-                  refreshing={thread.isRefetching}
-                  onRefresh={() => thread.refetch({ cancelRefetch: false })}
+                  // Only a pull shows the spinner. It used to follow every
+                  // background refetch (each send, each realtime nudge), so a
+                  // spinner kept popping over the chat while it synced.
+                  refreshing={pulling}
+                  onRefresh={() => {
+                    setPulling(true);
+                    void thread.refetch({ cancelRefetch: false }).finally(() => setPulling(false));
+                  }}
                   tintColor={palette.forest}
                 />
               }
@@ -822,7 +858,7 @@ export default function MessagesThreadScreen() {
               // centred pills belonging to neither side.
               const payloadType = payloadTypeOf(displayContent);
               const isOfferUpdate = payloadType === "offer_update";
-              const isSystem = isOfferUpdate || payloadType === "trade_completed";
+              const isSystem = isOfferUpdate || payloadType === "trade_completed" || payloadType === "meetup_update";
               const { separator, position, footer } = layout[index];
               const quoted = message.replyTo ?? null;
               return (
@@ -872,6 +908,7 @@ export default function MessagesThreadScreen() {
                       offerTradeId,
                       offerTrade,
                       partnerName: otherName,
+                      partnerId: partner ?? null,
                       onRatePress: (tradeId) => router.push(`/rate-trade?id=${encodeURIComponent(tradeId)}`),
                       onSharedPostPress: (itemId) => router.push({ pathname: "/item", params: { id: itemId } }),
                       offerDetails: (() => {
@@ -945,11 +982,11 @@ export default function MessagesThreadScreen() {
               that replaces the thumbs-up once there's text. */}
           {toolsOpen ? (
             <View style={styles.tray}>
-              <Tappable onPress={() => { setToolsOpen(false); void pickImage("camera"); }} disabled={sending || uploadingImage} accessibilityRole="button" style={styles.trayItem} pressedStyle={{ opacity: 0.8 }}>
+              <Tappable onPress={() => { setToolsOpen(false); void pickImage("camera"); }} disabled={uploadingImage} accessibilityRole="button" style={styles.trayItem} pressedStyle={{ opacity: 0.8 }}>
                 <Ionicons name="camera-outline" size={20} color={rd.green} />
                 <Text style={styles.trayText}>Camera</Text>
               </Tappable>
-              <Tappable onPress={() => { setToolsOpen(false); void pickImage("library"); }} disabled={sending || uploadingImage} accessibilityRole="button" style={styles.trayItem} pressedStyle={{ opacity: 0.8 }}>
+              <Tappable onPress={() => { setToolsOpen(false); void pickImage("library"); }} disabled={uploadingImage} accessibilityRole="button" style={styles.trayItem} pressedStyle={{ opacity: 0.8 }}>
                 <Ionicons name="image-outline" size={20} color={rd.green} />
                 <Text style={styles.trayText}>Photos</Text>
               </Tappable>
@@ -966,7 +1003,6 @@ export default function MessagesThreadScreen() {
           <View style={[styles.composer, { backgroundColor: palette.surface, marginBottom: keyboardUp ? Math.max(imeHeight, 8) : 8 }]}>
             <Tappable
               onPress={() => setToolsOpen((v) => !v)}
-              disabled={sending}
               style={styles.plus}
               pressedStyle={{ opacity: 0.8 }}
               accessibilityRole="button"
@@ -986,11 +1022,11 @@ export default function MessagesThreadScreen() {
               placeholderTextColor="#8a8f85"
             />
             {composing ? (
-              <Tappable onPress={() => void onSend()} disabled={sending} style={[styles.send, sending && styles.sendButtonDisabled]} pressedStyle={{ opacity: 0.85 }} accessibilityRole="button" accessibilityLabel="Send">
+              <Tappable onPress={() => void onSend()} style={styles.send} pressedStyle={{ opacity: 0.85 }} accessibilityRole="button" accessibilityLabel="Send">
                 <Ionicons name="send" size={17} color={rd.white} />
               </Tappable>
             ) : (
-              <Tappable onPress={() => void onSend("\u{1F44D}")} disabled={sending} style={[styles.toolButton, sending && styles.sendButtonDisabled]} pressedStyle={{ opacity: 0.7 }} accessibilityRole="button" accessibilityLabel="Send a thumbs up">
+              <Tappable onPress={() => void onSend("\u{1F44D}")} style={styles.toolButton} pressedStyle={{ opacity: 0.7 }} accessibilityRole="button" accessibilityLabel="Send a thumbs up">
                 <Ionicons name="thumbs-up" size={24} color={rd.green} />
               </Tappable>
             )}
@@ -1351,9 +1387,6 @@ const styles = StyleSheet.create({
     fontFamily: rf.regular,
     fontSize: 14.5,
     color: rd.ink,
-  },
-  sendButtonDisabled: {
-    opacity: 0.5,
   },
   sendError: {
     marginHorizontal: 12,

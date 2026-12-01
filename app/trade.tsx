@@ -22,7 +22,6 @@ import {
   CheckIcon,
   CloseIcon,
   MessageIcon,
-  PencilIcon,
   PersonIcon,
   SwapIcon,
   WarningIcon,
@@ -401,8 +400,6 @@ export default function TradeScreen() {
       pathname: "/messages/thread",
       params: { partner: counterparty.id, partnerName: counterparty.name, partnerAvatar: counterparty.avatar ?? "" },
     });
-  /** Boards 11c and 11d fill the chat area themselves, with no message bar. */
-  const atHubPanel = !!trade && agreedNow && !handoff && !!trade.meetup && (!!trade.arrival?.me || !!trade.arrival?.partner);
 
   /** Your own sent offer, before any trade: design O2 draws the whole page. */
   const sentOfferOnly = !!offer && !trade && offer.direction === "sent";
@@ -514,26 +511,9 @@ export default function TradeScreen() {
     fn();
   };
   const menuRows: React.ReactNode[] = [];
-  if (trade?.status === "ACCEPTED" && !handoff) {
-    menuRows.push(
-      <SheetRow
-        key="codes"
-        glyph={rowIcon(SwapIcon)}
-        label={copy.tradeScreen.getCodesNow}
-        onPress={close(() => setForceHandoff(true))}
-      />,
-    );
-  }
-  if (trade?.status === "ACCEPTED" && trade.meetup) {
-    menuRows.push(
-      <SheetRow
-        key="change"
-        glyph={rowIcon(PencilIcon)}
-        label={copy.tradeScreen.changePlace}
-        onPress={close(() => router.push(`/trade-meetup?id=${encodeURIComponent(trade.id)}`))}
-      />,
-    );
-  }
+  // No "Meet now and get codes" and no "Change place or time" here (john,
+  // 1 Dec 2026): codes start only once you have both tapped "I'm here", and
+  // the screen already shows "Suggest another" / "Change suggestion".
   if (live) {
     menuRows.push(
       <SheetRow
@@ -682,22 +662,6 @@ export default function TradeScreen() {
 
 
       </ScrollView>
-
-      {/* The chat is its own screen; this bar opens it. */}
-      {keyboardUp || atHubPanel || handoff || sentOfferOnly || (trade && ENDED.has(trade.status)) ? null : (
-        <View style={s.composer}>
-          <Tappable
-            onPress={openChat}
-            accessibilityRole="button"
-            accessibilityLabel={`Message ${counterparty.name}`}
-            style={s.composerField}
-            pressedStyle={{ opacity: 0.8 }}
-          >
-            <Text style={s.composerText}>{`Message ${partner}`}</Text>
-            <MessageIcon size={20} stroke={1.9} color={rd.green} />
-          </Tappable>
-        </View>
-      )}
 
       {menuOpen ? (
         <SheetShell title={copy.tradeScreen.title(partner)} onClose={() => setMenuOpen(false)}>
@@ -982,17 +946,6 @@ const s = StyleSheet.create({
   meetNote: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
   meetBtn: { flex: 1, borderRadius: 10, paddingVertical: 10, alignItems: "center", justifyContent: "center" },
   meetBtnText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
-  composer: { paddingTop: 8, paddingHorizontal: 12, paddingBottom: 14, borderTopWidth: 1, borderTopColor: rd.line, backgroundColor: rd.white },
-  composerField: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: "#eef1ec",
-    borderRadius: 999,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-  },
-  composerText: { fontFamily: rf.regular, fontSize: 15, color: rd.muted },
   profileRow: {
     marginTop: space.home.sectionTop,
     minHeight: size.control.social,

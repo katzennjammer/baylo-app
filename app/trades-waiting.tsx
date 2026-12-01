@@ -152,7 +152,7 @@ function YourMoveRow({ item, open, message }: { item: NeedsItem; open: Open; mes
     } else if (state === "agreed" && plan) {
       title = `Meetup is ${when(plan.at)}`;
       sub = `${deal} · with ${p}`;
-      primary = { label: "Meet now and get codes", onPress: () => open(`${href}&here=1`) };
+      primary = { label: "I'm here", onPress: () => open(`${href}&here=1`) };
     } else {
       title = `Plan where to meet ${p}`;
       primary = { label: "Plan meetup", onPress: () => open(`/trade-meetup?id=${encodeURIComponent(t.id)}`) };

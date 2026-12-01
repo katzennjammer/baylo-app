@@ -126,6 +126,10 @@ export default function EditProfileScreen() {
     // and city would be written over the real ones.
     if (!data || !name.trim() || saving) return;
     setSaving(true);
+    // "Pusok, Lapu-Lapu City", the shape splitPlace reads back. Without this the
+    // body sent the browser-style global `location` object, which the server
+    // rejected ("expected string") so no profile save went through.
+    const location = [barangay.trim(), city.trim()].filter(Boolean).join(", ");
     try {
       const response = await request("/api/user", {
         method: "PATCH",

@@ -468,8 +468,6 @@ export const tradeScreen = {
   changeSuggestion: "Change suggestion",
   withdraw: "Withdraw",
   /* The menu. */
-  getCodesNow: "Meet now and get codes",
-  changePlace: "Change place or time",
   viewProfile: (partner: string) => `View ${partner}'s profile`,
   message: (partner: string) => `Message ${partner}`,
   /* Done / ended. */

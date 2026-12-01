@@ -415,3 +415,12 @@ API branch `feat/profile-counts` (off integration/defense):
 - Hubs (`/api/v1/hubs`) send `listingCount`. Map pins show a small green count after the name.
 - Browse radius also matches listings by their Safe Hubs, not only a pickup point. Market has a "Near me" chip (5 km, asks for location only when tapped).
 - Trade complete shows "Your balance now" from the live balance (app only).
+
+## Phone test fixes (1 Dec 2026, noon)
+
+- Edit profile: saving sent the browser `location` global instead of "Barangay, City", so every save was a 400 ("expected string"), cover photo included. Fixed.
+- Profile header: the bio now sits last, under "followers · following". The PREMIUM tag on profiles is the same gold gradient tag posts use.
+- Shop types: Non-profit is no longer offered or accepted for a new or edited shop (server list). Old rows still label.
+- Chat: a decline that was part of a counter-offer reads "You sent a counter-offer" / "X countered your offer" (card chip "Countered"). Withdrawing an offer posts "You withdrew your offer" / "X withdrew their offer". "X declined your offer" now shows for the partner (it always said "You declined").
+- Chat speed: sending is optimistic (bubble and cleared box at once, words come back on failure), the same text cannot be sent twice while in flight, and the pull spinner only shows on a pull. Server POST /api/messages runs the notification rows and the realtime event side by side.
+- Meetups: a new or counter suggestion posts a chat line to both sides ("John suggested meeting at Mactan Newtown, tomorrow, 13:00 · Check it"). The trade screen has no "Message" bar any more. The ⋯ menu dropped "Meet now and get codes" and "Change place or time"; codes start only after both tap "I'm here". Trades tab "Meet now and get codes" now reads "I'm here".

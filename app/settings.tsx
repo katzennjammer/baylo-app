@@ -204,7 +204,7 @@ export default function SettingsScreen() {
                 glyph={<RdShop size={18} color="#8a6a10" />}
                 gold
                 label="Register your shop"
-                sub="For MSMEs: trade as a shop, co-op or non-profit"
+                sub="For MSMEs: trade as a shop or co-op"
                 onPress={() => router.push("/register-shop")}
               />
             ) : null}
