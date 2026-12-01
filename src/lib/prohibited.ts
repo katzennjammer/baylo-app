@@ -54,3 +54,22 @@ export function medicineWord(...texts: (string | null | undefined)[]): string | 
 
 export const MEDICINE_BLOCKED_MESSAGE =
   "Medicines aren't allowed on Baylo. Getting flagged 3 times will get your account reported or suspended."
+
+/**
+ * Asks the server, which counts the flag (the third files a report) and
+ * returns the pop-up's words. Called only after the local check hits, so a
+ * normal listing costs no request. Offline, the local words stand.
+ */
+export async function reportMedicine(title: string, description: string): Promise<string> {
+  try {
+    const { apiV1 } = await import("../api/client");
+    const { data } = await apiV1<{ blocked: boolean; message?: string }>("/api/v1/items/medicine-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, description }),
+    });
+    return data.blocked && data.message ? data.message : MEDICINE_BLOCKED_MESSAGE;
+  } catch {
+    return MEDICINE_BLOCKED_MESSAGE;
+  }
+}

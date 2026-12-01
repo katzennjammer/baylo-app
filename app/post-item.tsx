@@ -18,7 +18,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "../src/api/client";
 import { showDialog } from "../src/components/dialog";
-import { MEDICINE_BLOCKED_MESSAGE, medicineWord } from "../src/lib/prohibited";
+import { medicineWord, reportMedicine } from "../src/lib/prohibited";
 import {
   fetchIdVerification,
   formatSubmittedAt,
@@ -576,7 +576,9 @@ function Wizard({ actingShop, ownedShop, onSwitch }: { actingShop?: ActingOrg; o
     // Medicines are not allowed (1 Dec 2026): stop on Details, before Value.
     // The server refuses them too, and counts the flag.
     if (step === 1 && medicineWord(state.title, state.description)) {
-      showDialog("Medicines aren't allowed", MEDICINE_BLOCKED_MESSAGE, [{ text: "Got it" }], { pose: "worry" });
+      void reportMedicine(state.title, state.description).then((message) =>
+        showDialog("Medicines aren't allowed", message, [{ text: "Got it" }], { pose: "worry" }),
+      );
       return;
     }
     dispatch({ type: "next" });
