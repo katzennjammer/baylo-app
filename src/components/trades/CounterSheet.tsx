@@ -93,7 +93,7 @@ export function CounterSheet({ offer, open, onClose, onSent }: { offer: LiveOffe
                   {it.images[0] ? <Image source={{ uri: sizedImage(it.images[0], "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={s.rowTitle} numberOfLines={1}>{it.title}</Text>
+                  <Text style={s.rowTitle} numberOfLines={2}>{it.title}</Text>
                   <Text style={s.rowSub} numberOfLines={1}>{it.valueLeaves != null ? bracketLabel(bracketOf(it.valueLeaves)) : "Value being checked"}</Text>
                 </View>
                 {sending === it.id ? <ActivityIndicator color={rd.green} /> : <Text style={s.ask}>Ask</Text>}

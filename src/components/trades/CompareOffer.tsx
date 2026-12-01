@@ -178,12 +178,17 @@ export function CompareOffer({
       <ScrollView contentContainerStyle={s.body}>
         {/* A counter to an offer you sent (1 Dec 2026). */}
         {offer.counterOf ? (
-          <View style={s.counterNote}>
-            <Text style={s.counterNoteText}>
-              {offer.counterOf.offeredItem
-                ? `${partner} countered your offer of ${offer.counterOf.offeredItem.title}. They'd rather have your ${mine.title}.`
-                : `${partner} countered your offer. They'd rather have your ${mine.title}.`}
-            </Text>
+          <View style={s.counterNote} accessibilityRole="text">
+            {offer.counterOf.offeredItem ? (
+              <View style={s.counterRow}>
+                <Text style={s.counterKey}>You offered</Text>
+                <Text style={s.counterWas} numberOfLines={2}>{offer.counterOf.offeredItem.title}</Text>
+              </View>
+            ) : null}
+            <View style={[s.counterRow, offer.counterOf.offeredItem ? s.counterRowNext : null]}>
+              <Text style={s.counterKey}>{`${partner} asked for`}</Text>
+              <Text style={s.counterNow} numberOfLines={2}>{mine.title}</Text>
+            </View>
           </View>
         ) : null}
         {/* The trade, as two equal tickets: what you give, what you get. */}
@@ -402,8 +407,14 @@ const s = StyleSheet.create({
   },
   decline: { backgroundColor: rd.control, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 18, alignItems: "center", justifyContent: "center" },
   declineText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
-  counterNote: { backgroundColor: "#fdf3cf", borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
-  counterNoteText: { fontFamily: rf.semi, fontSize: 13.5, lineHeight: 19, color: rd.ink },
+  // A counter, said plainly (1 Dec 2026): what was offered, struck, and what
+  // they asked for instead. A rule on the left, no tinted box.
+  counterNote: { borderLeftWidth: 3, borderLeftColor: rd.ink, paddingLeft: 12, paddingVertical: 2 },
+  counterRow: { flexDirection: "row", alignItems: "baseline", gap: 10, paddingVertical: 5 },
+  counterRowNext: { borderTopWidth: 1, borderTopColor: rd.line },
+  counterKey: { width: 104, fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  counterWas: { flex: 1, fontFamily: rf.medium, fontSize: 14, color: "#8a8f84", textDecorationLine: "line-through" },
+  counterNow: { flex: 1, fontFamily: rf.bold, fontSize: 14, color: rd.ink },
   accept: { flex: 1, backgroundColor: rd.green, borderRadius: 10, paddingVertical: 13, alignItems: "center", justifyContent: "center" },
   acceptText: { fontFamily: rf.bold, fontSize: 15, color: rd.white },
 });
