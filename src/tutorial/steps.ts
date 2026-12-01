@@ -19,7 +19,15 @@ export type TourTargetId =
   | "post"
   | "trades"
   | "leaves"
-  | "quests";
+  | "quests"
+  /** The Search button in the top bar (top chrome, 29 Nov 2026). */
+  | "headerSearch"
+  /** The floating dock's dark pill of four tabs (30 Nov 2026). */
+  | "dock"
+  /** The top bar's bell. */
+  | "bell"
+  /** Home's "What are you trading today?" composer. */
+  | "composer";
 
 /**
  * `up` and `down` are the two pointing poses: one finger straight up, for a
@@ -42,34 +50,36 @@ export interface TourStep {
   body: string;
 }
 
+/**
+ * THE TOUR FOR THE FLOATING DOCK (30 Nov 2026): Search is in the top bar,
+ * the four tabs are in the dark dock at the bottom, Post is the yellow circle
+ * beside it, and the points pill is back at the top. The dock steps point
+ * down, the others up.
+ */
 export const TOUR_STEPS: readonly TourStep[] = [
   {
     id: "welcome",
     targets: [],
     shape: "rect",
     pose: "wave",
-    title: "Welcome to Baylo!",
-    body: "Baylo is where you trade things you have for things you need. Want a quick look around?",
+    title: "Hi, I'm Chiggy!",
+    body: "Baylo is where you trade things you have for things you need. Want a one-minute look around?",
   },
   {
     id: "browse",
-    targets: ["search"],
-    shape: "pill",
+    targets: ["headerSearch"],
+    shape: "circle",
     pose: "up",
-    title: "Find what you need",
-    body: "Looking for something specific? Search for an item here, or type @ to find a trader.",
+    title: "Find anything",
+    body: "Search for an item, a shop, a Safe Hub, or type @ to find a trader.",
   },
   {
-    // The way into the Marketplace: there is no tab for it, so the tour shows
-    // the row that opens it. Heading + first tile, spotlit as one hole, is the
-    // heading and the first row of tiles — the second row can sit behind the
-    // tab bar on a short phone and is left out on purpose.
-    id: "categories",
-    targets: ["categories", "categoryTile"],
-    shape: "rect",
+    id: "tabs",
+    targets: ["dock"],
+    shape: "pill",
     pose: "down",
-    title: "Browse by category",
-    body: "Not sure what you want yet? Tap a category to see everything on offer in it, or See all for the full marketplace.",
+    title: "Your four places",
+    body: "Home, Market, Trades and your profile live down here. The bar hides while you scroll and comes back when you scroll up.",
   },
   {
     id: "post",
@@ -77,30 +87,22 @@ export const TOUR_STEPS: readonly TourStep[] = [
     shape: "circle",
     pose: "down",
     title: "Post something to trade",
-    body: "Have something you no longer need? Tap the green button, add a few photos, and say what you’d like in return.",
-  },
-  {
-    id: "trades",
-    targets: ["trades"],
-    shape: "rect",
-    pose: "down",
-    title: "Keep track of your trades",
-    body: "Offers you send and receive show up here. A number on this tab means a trade is waiting for you.",
+    body: "Tap the yellow plus to post an item, post food, or share to your story. Baylo suggests a fair value for you.",
   },
   {
     id: "leaves",
-    targets: ["leaves", "quests"],
+    targets: ["leaves"],
     shape: "pill",
     pose: "up",
-    title: "Earn points with daily quests",
-    body: "This is your points balance. Tap the target beside it to see today’s quests and earn more.",
+    title: "Earn points every day",
+    body: "This is your points balance. Tap Quests in the bar at the bottom for today's quests, up to 15 points a day.",
   },
   {
     id: "done",
     targets: [],
     shape: "rect",
     pose: "cheer",
-    title: "You’re all set!",
-    body: "Post something you no longer need, or see what others are offering.",
+    title: "You're all set!",
+    body: "Pick a first step. You can replay this tour from your profile anytime.",
   },
 ];

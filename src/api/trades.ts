@@ -164,7 +164,7 @@ export function useSubmitTradeReview() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: { tradeId: string; stars: number; comment?: string }) => {
+    mutationFn: async (input: { tradeId: string; stars: number; comment?: string; tags?: string[] }) => {
       const res = await request("/api/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -172,6 +172,8 @@ export function useSubmitTradeReview() {
           tradeId: input.tradeId,
           stars: input.stars,
           ...(input.comment?.trim() ? { comment: input.comment.trim() } : {}),
+          // Tag codes (1 Dec 2026), their own field now instead of the comment.
+          ...(input.tags && input.tags.length > 0 ? { tags: input.tags } : {}),
         }),
       });
       if (!res.ok) return legacyFailure(res, "Could not submit your review.");
@@ -574,11 +576,14 @@ export function useCancelTrade() {
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: async (tradeId: string) => {
+    // A bare id still works; `{ tradeId, reason }` sends why (1 Dec 2026).
+    mutationFn: async (input: string | { tradeId: string; reason?: string | null }) => {
+      const tradeId = typeof input === "string" ? input : input.tradeId;
+      const reason = typeof input === "string" ? null : input.reason ?? null;
       const res = await request(`/api/trades/${encodeURIComponent(tradeId)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "cancel" }),
+        body: JSON.stringify({ action: "cancel", ...(reason ? { reason } : {}) }),
       });
       if (!res.ok) return legacyFailure(res, "We could not call that trade off just now.");
       return (await res.json()) as unknown;
@@ -1189,5 +1194,33 @@ function patchArrival(
         trades: box.data.trades.map((t) => (t.id === tradeId ? { ...t, arrival: next(t.arrival) } : t)),
       },
     };
+  });
+}
+
+/**
+ * POST /api/v1/offers/[id]/counter (1 Dec 2026): answer an offer by asking for
+ * a different listing of theirs. The server sends it as a normal offer the
+ * other way (your listing for the one you picked) and declines the original,
+ * so fees and consent are the usual ones: a CONSENT_REQUIRED refusal means the
+ * counter carries a fee you pay, and is sent again with `consent`.
+ */
+export function useCounterOffer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { offerId: string; itemId: string; message?: string; consent?: Consent | null }) =>
+      apiV1<{ offerId: string; counterOf: string }>(`/api/v1/offers/${encodeURIComponent(input.offerId)}/counter`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          itemId: input.itemId,
+          ...(input.message?.trim() ? { message: input.message.trim() } : {}),
+          ...(input.consent ? { consent: input.consent } : {}),
+        }),
+      }),
+    onSettled: () => {
+      invalidateTrades(qc);
+      void qc.invalidateQueries({ queryKey: LIVE_OFFERS_KEY });
+      void qc.invalidateQueries({ queryKey: ["home"] });
+    },
   });
 }

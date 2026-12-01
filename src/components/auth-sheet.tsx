@@ -254,6 +254,11 @@ export interface AuthScreenProps {
   pinned?: React.ReactNode;
   /** Sheet padding-top. 24 at rest, 26 on sign in and with the IME up. */
   padTop?: number;
+  /**
+   * "board" (Phase 9, 30 Nov 2026): the redesign boards' sheet -- 18px over
+   * the band, 20px corners, 16px sides. The band and its video are unchanged.
+   */
+  look?: "board";
 }
 
 /**
@@ -279,6 +284,7 @@ export function AuthScreen({
   children,
   pinned,
   padTop = keyboardRule.sheetPadTopRest,
+  look,
 }: AuthScreenProps) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -302,7 +308,7 @@ export function AuthScreen({
   const keyboardInset = Math.max(0, grossOverlap - givenBack);
 
   const board = authBoard(width);
-  const restTop = Math.max(0, band - authSize.overlap);
+  const restTop = Math.max(0, band - (look === "board" ? 18 : authSize.overlap));
 
   // 0 at rest, 1 with the IME up. One value drives the sheet's top, the sheet's
   // corners and the band content's opacity, so the three cannot disagree.
@@ -341,7 +347,7 @@ export function AuthScreen({
   // viewport becomes shorter and scrolls the focused field into view; moving
   // the entire sheet to y=0 makes the form jump and makes the band disappear.
   const sheetTop = keyboardUp ? 0 : restTop;
-  const sheetRadius = authRadius.sheet;
+  const sheetRadius = look === "board" ? 20 : authRadius.sheet;
 
   return (
     <LoginBackground
@@ -401,7 +407,7 @@ export function AuthScreen({
                 style={{ flex: 1 }}
                 contentContainerStyle={{
                   flexGrow: 1,
-                  paddingHorizontal: board.sheetX,
+                  paddingHorizontal: look === "board" ? 16 : board.sheetX,
                   paddingTop: padTop,
                   paddingBottom: pinned ? 0 : value.safeBottom + (keyboardUp ? 32 : 0),
                   // The spec's canvas ends the footer flush with 844 because a
@@ -421,7 +427,7 @@ export function AuthScreen({
               {pinned ? (
                 <View
                   style={{
-                    paddingHorizontal: board.sheetX,
+                    paddingHorizontal: look === "board" ? 16 : board.sheetX,
                     paddingTop: keyboardRule.pinnedButtonY,
                     paddingBottom: keyboardRule.pinnedButtonY + value.safeBottom,
                   }}
@@ -1726,12 +1732,18 @@ export function DateOfBirthField({
   error,
   disabled,
   label = "Date of birth",
+  trigger,
 }: {
   value: DateParts | null;
   onChange: (next: DateParts) => void;
   error?: string | null;
   disabled?: boolean;
   label?: string;
+  /**
+   * Draw the row yourself (Phase 9's card of fields). Gets the same opener the
+   * built-in row uses, so the system picker and the fallback sheet still work.
+   */
+  trigger?: (open: () => void) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   /** Which column's list the sheet is showing, or null for the three fields. */
@@ -1752,7 +1764,8 @@ export function DateOfBirthField({
 
   return (
     <>
-      <PickerField
+      {trigger ? trigger(() => native.tryOpen(openColumnSheet)) : null}
+      {trigger ? null : <PickerField
         label={label}
         value={value ? formatLongDate(value) : null}
         placeholder="Select your date of birth"
@@ -1763,7 +1776,7 @@ export function DateOfBirthField({
         // one. Both write through `onChange`, so nothing downstream of this
         // control can tell which of them ran.
         onPress={() => native.tryOpen(openColumnSheet)}
-      />
+      />}
 
       {native.sheet}
 

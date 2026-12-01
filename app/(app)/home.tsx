@@ -28,6 +28,7 @@ import { Tappable } from "../../src/components/Tappable";
 import { MascotEmptyState } from "../../src/components/MascotEmptyState";
 import { marketplaceWithFilters } from "../../src/lib/marketplace-link";
 import { useTabReselect } from "../../src/lib/tab-reselect";
+import { useUnderTopChrome } from "../../src/lib/top-chrome";
 import { CategoryCircles } from "../../src/components/home-redesign/CategoryCircles";
 import { ExclusiveCard } from "../../src/components/home-redesign/ExclusiveCard";
 import { SectionHeader } from "../../src/components/home-redesign/SectionHeader";
@@ -221,7 +222,11 @@ export default function HomeScreen() {
   // The first-time tour starts here, once per account, after the first load
   // has settled either way — content, empty or error — so the hole is cut
   // over a screen that has stopped moving. See src/tutorial/store.
-  useTutorialAutoStart(viewerId, !isInitialBrowseLoad);
+  // Since the top chrome (29 Nov 2026) the tour starts on the Home FEED
+  // (index), where the composer it points at lives. Kept here only for the
+  // old layout.
+  const underChrome = useUnderTopChrome();
+  useTutorialAutoStart(viewerId, !isInitialBrowseLoad && !underChrome);
   // A replay from Settings can find this screen scrolled down, with the search
   // bar the tour points at out of view. Back to the top as it starts.
   const tourActive = useTourState().active;
@@ -350,7 +355,7 @@ export default function HomeScreen() {
 
   return (
     <View style={s.screen}>
-      <StatusBar style="light" />
+      <StatusBar style={underChrome ? "dark" : "light"} />
       <LinearGradient
         colors={[color.homeTop, color.homeMiddle, color.homeBottom]}
         locations={[0, 0.58, 1]}
@@ -359,7 +364,9 @@ export default function HomeScreen() {
         style={s.homeGradient}
         pointerEvents="none"
       />
-      <HomePinnedHeader scrollY={scrollY} />
+      {/* Under the top chrome (this is the Market tab now) the app header
+          above already carries the wordmark, points and quests. */}
+      {underChrome ? null : <HomePinnedHeader scrollY={scrollY} />}
       <Animated.ScrollView
         ref={scroller}
         onScroll={handleScroll}

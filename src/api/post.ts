@@ -688,6 +688,8 @@ export interface CreateItemInput {
    * just as likely to name what it wants back.
    */
   lookingForCategories: Category[];
+  /** "Comes with": what the owner will bring ("Charger", "Box"). */
+  included?: string[];
   /**
    * The perishable block, or omitted entirely for a standard listing.
    *

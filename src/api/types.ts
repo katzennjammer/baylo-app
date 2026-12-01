@@ -119,6 +119,10 @@ export interface SafeZoneHub {
   longitude: number;
   city: string;
   /** The "where exactly" note — the field that actually gets two people to one spot. */
+  /** Live listings offered at this hub; on GET /api/v1/hubs since 30 Nov 2026. */
+  listingCount?: number;
+  /** Completed trades whose parties say they met here; since 1 Dec 2026. */
+  tradeCount?: number;
   landmark: string;
   /**
    * FALSE MEANS "still listed here, but this place is no longer a Safe Zone".
@@ -183,6 +187,8 @@ export interface Item {
    * older servers.
    */
   similarPhotoPct?: number | null;
+  /** "Comes with" (1 Dec 2026): what the owner will bring. Absent on older servers. */
+  included?: string[];
   status: string;
   /**
    * TRUE when a moderator has taken the listing down. Only ever true on your
@@ -516,6 +522,8 @@ export interface ProfileMePayload {
     id: string;
     name: string;
     avatar: string | null;
+    /** The profile cover photo. Optional: a server older than 1 Dec 2026 omits it. */
+    coverUrl?: string | null;
     bio: string | null;
     location: string | null;
     email: string;
@@ -547,6 +555,12 @@ export interface ProfileMePayload {
     valueRejected: number;
     completedTrades: number;
     reviews: number;
+    /** Reviews per star over all of them (30 Nov 2026). Older servers omit it. */
+    stars?: Record<"1" | "2" | "3" | "4" | "5", number>;
+    /** Badges earned in all, shown or not (30 Nov 2026). Older servers omit it. */
+    achievements?: number;
+    /** Review tags given to this person, most-given first (1 Dec 2026). */
+    reviewTags?: { tag: string; label: string; count: number }[];
     followers: number;
     following: number;
   };
@@ -585,6 +599,8 @@ export interface PublicProfilePayload {
     idVerified?: boolean;
     /** A live Premium or VIP term: the PREMIUM tag. Optional; an older server omits it. */
     premium?: boolean;
+    /** Last used the app: the online dot and "Active 2h ago". Since 1 Dec 2026. */
+    lastSeenAt?: string | null;
     /**
      * Set when this profile is an organisation. Null for a person, which is
      * almost every profile.
@@ -613,7 +629,7 @@ export interface PublicProfilePayload {
       viewerRole?: "OWNER" | null;
     }) | null;
   };
-  counts: Pick<ProfileMePayload["counts"], "listed" | "completedTrades" | "reviews" | "followers" | "following">;
+  counts: Pick<ProfileMePayload["counts"], "listed" | "completedTrades" | "reviews" | "followers" | "following" | "stars" | "achievements" | "reviewTags">;
   follow: {
     status: "NONE" | "PENDING" | "ACCEPTED";
     followsYou: boolean;
@@ -633,6 +649,10 @@ export interface ProfileConnectionUser {
   trustTier: string | null;
   follow: { status: FollowStatus };
   followsYou: boolean;
+  /** When this follow began (30 Nov 2026). Older servers omit it. */
+  followedAt?: string | null;
+  /** For the online dot; since 1 Dec 2026. */
+  lastSeenAt?: string | null;
 }
 
 /* ───────── GET /api/v1/trades — read for TWO fields, not for the tab ────── */
@@ -665,6 +685,11 @@ export interface LiveOffer {
   offeredLeaves: number | null;
   message: string | null;
   /**
+   * Set when this offer is a COUNTER (1 Dec 2026): the offer it answers, and
+   * the item you had first put up there. Older servers omit it.
+   */
+  counterOf?: { id: string; offeredItem: { id: string; title: string } | null } | null;
+  /**
    * `rating` and `trustTier` arrived in Nov 2026 for the offer inbox; an older
    * server omits them, so both are optional and the card simply leaves the
    * badge off.
@@ -676,6 +701,8 @@ export interface LiveOffer {
     rating?: number;
     /** Reviews behind `rating`. Optional: a server older than 6 Nov 2026 omits it. */
     reviewCount?: number;
+    /** Completed trades. Optional: a server older than 1 Dec 2026 omits it. */
+    tradeCount?: number;
     trustTier?: TrustTier | null;
     /** Government ID approved. Optional, and absent reads as not verified. */
     idVerified?: boolean;
@@ -773,6 +800,9 @@ export interface ActiveTrade {
   safeZoneMeetup: boolean;
   /** Which hub, when one was claimed. NULL for every trade that named none. */
   safeZoneHub: SafeZoneHub | null;
+  /** Why it was called off (a code) and whether you did it. Since 1 Dec 2026; null otherwise. */
+  cancelReason?: string | null;
+  cancelledByMe?: boolean | null;
   /**
    * Where and when the two of them have ARRANGED to meet.
    *
@@ -858,6 +888,12 @@ export interface TradeItemBrief {
    * same call the offer flow's picker already makes for an unvalued item.
    */
   valueLeaves: number | null;
+  /** What the listing says comes with it: the swap-code checklist. Absent on older servers. */
+  included?: string[];
+  /** A perishable's amount, for the "12 pieces, as listed" check. Absent on older servers. */
+  isPerishable?: boolean;
+  quantity?: number | null;
+  quantityUnit?: string | null;
 }
 
 export interface TradesPayload {

@@ -59,3 +59,6 @@ export function businessCategoryLabel(value: string): string {
 export function isKnownBusinessCategory(value: string): boolean {
   return Object.prototype.hasOwnProperty.call(LABELS, value);
 }
+
+/** Every shop type this build knows, in the order the server lists them. */
+export const KNOWN_BUSINESS_CATEGORIES: readonly string[] = Object.keys(LABELS);

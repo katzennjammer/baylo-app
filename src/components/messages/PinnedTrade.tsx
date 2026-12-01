@@ -4,8 +4,10 @@ import { StyleSheet, Text, View } from "react-native";
 
 import type { ActiveTrade, LiveOffer } from "../../api/types";
 import { sizedImage } from "../../media/image-url";
-import { color } from "../../theme/tokens";
-import { offerHref, tradeHref } from "../trades/present";
+import { rd, rf } from "../../theme/redesign";
+import { bracketOf } from "../../lib/brackets";
+import { SwapIcon } from "../icons";
+import { offerHref, tradeHref, tradeProgress } from "../trades/present";
 import { Tappable } from "../Tappable";
 
 /**
@@ -36,56 +38,64 @@ export function PinnedTrade({
   const status = trade
     ? trade.status === "PENDING"
       ? trade.direction === "sent"
-        ? `Your request · waiting for ${first}`
-        : `${first} asked to trade`
-      : "Trade on · arrange the meetup"
+        ? `request waiting on ${first}`
+        : "request waiting on you"
+      : "accepted"
     : offer!.direction === "sent"
-      ? `Your offer · waiting for ${first}`
-      : `Offer from ${first} · your call`;
-  const title = give && get ? `${give.title} for ${get.title}` : (get ?? give)?.title ?? "";
+      ? `offer waiting on ${first}`
+      : "offer waiting on you";
+  const short = (t: string) => t.split(/[,(]/)[0]!.trim();
+  const title = give && get ? `${short(give.title)} for ${short(get.title)}` : short((get ?? give)?.title ?? "");
   const href = trade ? tradeHref(trade.id) : offerHref(offer!.id);
+  const bracket = (x: object | null | undefined) => {
+    const v = x && "valueLeaves" in x ? (x as { valueLeaves?: number | null }).valueLeaves : null;
+    return typeof v === "number" ? bracketOf(v) : null;
+  };
+  const bg = bracket(give);
+  const bt = bracket(get);
+  const sub = [bg && bt ? `Bracket ${bg} for ${bt}` : null, bg && bt && bg === bt ? "no fee" : null, status].filter(Boolean).join(" · ");
+  // The four steps: an offer is step 1; a trade starts at Accepted.
+  const progress = trade ? tradeProgress(trade) : null;
+  const steps = trade ? ["Accepted", "Meetup set", "At the hub", "Swapped"] : ["Offer", "Accepted", "Meetup set", "Swapped"];
+  const current = progress ? progress.current : 0;
+  const done = progress ? progress.done : [false, false, false, false];
 
   return (
-    <Tappable onPress={() => router.push(href as never)} accessibilityRole="button" accessibilityLabel={`${status}. ${title}. View`} style={s.bar}>
-      <View style={s.stack}>
-        <View style={[s.thumb, { left: 0 }]}>
+    <Tappable onPress={() => router.push(href as never)} accessibilityRole="button" accessibilityLabel={`${title}. ${sub}. Open`} style={s.bar} pressedStyle={{ opacity: 0.85 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <View style={s.thumb}>
           {give?.image ? <Image source={{ uri: sizedImage(give.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
         </View>
-        <View style={[s.thumb, s.thumbFront]}>
+        <SwapIcon size={16} stroke={2} color={rd.muted} />
+        <View style={s.thumb}>
           {get?.image ? <Image source={{ uri: sizedImage(get.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
         </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={s.title} numberOfLines={1}>{title}</Text>
+          <Text style={s.sub} numberOfLines={1}>{sub}</Text>
+        </View>
       </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={s.status} numberOfLines={1}>{status}</Text>
-        <Text style={s.title} numberOfLines={1}>{title}</Text>
-      </View>
-      <View style={s.view}>
-        <Text style={s.viewText}>View</Text>
+      <View style={{ flexDirection: "row", gap: 6 }}>
+        {steps.map((label, i) => {
+          const on = done[i];
+          const now = i === current && !on;
+          return (
+            <View key={label} style={{ flex: 1, gap: 4 }}>
+              <View style={[s.bar4, { backgroundColor: on ? rd.green : now ? "#9fc796" : "#dfe4da" }]} />
+              <Text style={[s.step, { color: on ? rd.ink : now ? rd.green : rd.muted }]} numberOfLines={1}>{label}</Text>
+            </View>
+          );
+        })}
       </View>
     </Tappable>
   );
 }
 
 const s = StyleSheet.create({
-  bar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginHorizontal: 12,
-    marginBottom: 8,
-    paddingLeft: 8,
-    paddingRight: 10,
-    paddingVertical: 8,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: color.controlLine,
-    backgroundColor: color.searchSurface,
-  },
-  stack: { width: 62, height: 40 },
-  thumb: { position: "absolute", width: 40, height: 40, borderRadius: 10, overflow: "hidden", backgroundColor: color.control },
-  thumbFront: { left: 22, borderWidth: 2, borderColor: color.searchSurface },
-  status: { fontSize: 13, fontWeight: "700", color: color.ink },
-  title: { fontSize: 12, color: color.inkSecondary },
-  view: { height: 32, paddingHorizontal: 12, borderRadius: 16, backgroundColor: color.control, justifyContent: "center" },
-  viewText: { fontSize: 13, fontWeight: "600", color: color.ink },
+  bar: { paddingVertical: 10, paddingHorizontal: 12, backgroundColor: "#f7f9f5", borderBottomWidth: 1, borderBottomColor: rd.line, gap: 10 },
+  thumb: { width: 46, height: 46, borderRadius: 8, overflow: "hidden", backgroundColor: rd.field },
+  title: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  sub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  bar4: { height: 4, borderRadius: 2 },
+  step: { fontFamily: rf.semi, fontSize: 11.5, textAlign: "center" },
 });

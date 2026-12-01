@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ApiError } from "../api/client";
+import { showDialog } from "../components/dialog";
 import { detectionFailed, identifyPhoto } from "../api/post";
 import { leadPhoto } from "./photos";
 import { usePost } from "./state";
@@ -102,6 +103,17 @@ export function useDetection() {
       .catch((e) => {
         if (settled) return;
         settled = true;
+        // Medicines are not allowed (1 Dec 2026): the photo comes out, so the
+        // listing can't go on with it, and the server's words say how many
+        // flags this account has.
+        if (e instanceof ApiError && e.code === "MEDICINE_NOT_ALLOWED") {
+          const photo = state.photos.find((p) => p.url === url);
+          if (photo) dispatch({ type: "photo/remove", id: photo.id });
+          dispatch({ type: "detect/reset" });
+          ranFor.current = null;
+          showDialog("Medicines aren't allowed", e.message, [{ text: "Got it" }], { pose: "worry" });
+          return;
+        }
         if (e instanceof ApiError && e.status === 429) {
           // A rate limit is not "we could not read your photo". The step shows
           // the countdown and the failed layout underneath it, so the form is

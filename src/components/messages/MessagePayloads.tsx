@@ -10,6 +10,9 @@ import { ChatOfferCard } from "./ChatOfferCard";
 
 import { color, font, radius, textStyle, type } from "../../theme/tokens";
 import { sizedImage } from "../../media/image-url";
+import { MASCOT } from "../../media/mascots";
+import { bracketOf } from "../../lib/brackets";
+import { rd, rf } from "../../theme/redesign";
 import {
   cacheMeasuredChatImageSize,
   chatImageFrame,
@@ -85,11 +88,18 @@ export function previewFromContent(content: string, fromMe: boolean): string {
       return fromMe ? "You sent a trade offer" : "Sent a trade offer";
     case "offer_update":
       return String(parsed.status ?? "updated").toUpperCase() === "ACCEPTED" ? "Offer accepted"
-        : String(parsed.status ?? "updated").toUpperCase() === "DECLINED" ? "Offer declined" : "Offer updated";
+        : String(parsed.status ?? "updated").toUpperCase() === "DECLINED" ? (parsed.countered === true ? "Counter-offer sent" : "Offer declined")
+        : String(parsed.status ?? "updated").toUpperCase() === "WITHDRAWN" ? "Offer withdrawn" : "Offer updated";
+    case "meetup_update":
+      return typeof parsed.hubName === "string" && parsed.hubName ? `Meetup suggested: ${parsed.hubName}` : "Meetup suggested";
     case "trade_completed":
       return "Trade completed";
     case "shared_post":
       return `Shared: ${parsed.postItem ?? "a post"}`;
+    case "story_reply":
+      return typeof parsed.reaction === "string"
+        ? `${parsed.reaction} ${fromMe ? "You reacted to their story" : "Reacted to your story"}`
+        : `${fromMe ? "You replied to their story" : "Replied to your story"}: ${flatPreview(String(parsed.text ?? ""))}`;
     case "image":
       return "Sent an image";
     case "voice":
@@ -109,6 +119,7 @@ export function renderMessageBody({
   offerDetails,
   tradeDetails,
   partnerName = "them",
+  partnerId = null,
   offerTradeId = null,
   offerTrade = null,
   onOpenTrade,
@@ -127,6 +138,12 @@ export function renderMessageBody({
   tradeDetails?: ActiveTrade;
   /** The other person in the thread — the offer card's "from" when it is theirs. */
   partnerName?: string;
+  /**
+   * The other person's id: an offer_update was done by THEM when its actor is
+   * this id. (The check used the trade row, which this screen never passed, so
+   * every decline read "You declined the offer" -- even theirs.)
+   */
+  partnerId?: string | null;
   /** For an offer: the trade it became, from the thread's offer_update rows. */
   offerTradeId?: string | null;
   /** For an offer: that trade's current row, when the thread holds it (`chatTradeFor()`). */
@@ -177,24 +194,52 @@ export function renderMessageBody({
           : tradeDetails?.counterparty.name ?? "They";
       const proposerName = typeof parsed.proposerName === "string" ? parsed.proposerName : "your partner";
       const completed = status === "ACCEPTED" && tradeDetails?.status === "COMPLETED";
+      const byThem = !!actorId && actorId === (partnerId ?? tradeDetails?.counterparty.id);
       const label = completed
         ? "Trade completed"
         : status === "ACCEPTED"
-          ? actorId === tradeDetails?.counterparty.id ? `${actorName} accepted your offer` : `You accepted ${proposerName}'s offer`
+          ? byThem ? `${actorName} accepted your offer` : `You accepted ${proposerName}'s offer`
+          : status === "DECLINED" && parsed.countered === true
+            ? byThem ? `${actorName} countered your offer` : "You sent a counter-offer"
           : status === "DECLINED"
-            ? actorId === tradeDetails?.counterparty.id ? `${actorName} declined your offer` : "You declined the offer"
+            ? byThem ? `${actorName} declined your offer` : "You declined the offer"
+          : status === "WITHDRAWN"
+            ? byThem ? `${actorName} withdrew their offer` : "You withdrew your offer"
             : `${actorName} updated your offer`;
-      const pill = (
-        <View style={styles.statusPill}>
+      // An event, not a message: a plain centred line (redesign, Nov 2026).
+      return (
+        <View style={styles.eventLine}>
           <Text style={styles.statusText}>{label}</Text>
           {status === "ACCEPTED" && tradeId && !completed && onOfferPress ? (
-            <Tappable onPress={() => onOfferPress(tradeId)} accessibilityRole="link" accessibilityLabel="Open trade">
+            <Tappable onPress={() => onOfferPress(tradeId)} accessibilityRole="link" accessibilityLabel="Open trade" hitSlop={8}>
               <Text style={styles.statusLink}>Open trade</Text>
             </Tappable>
           ) : null}
         </View>
       );
-      return pill;
+    }
+    case "meetup_update": {
+      // A new meetup suggestion (1 Dec 2026): who suggested where and when,
+      // with a link to the trade where it is agreed or answered.
+      const tradeId = typeof parsed.tradeId === "string" ? parsed.tradeId : null;
+      const actorId = typeof parsed.actorId === "string" ? parsed.actorId : null;
+      const byThem = !!actorId && actorId === partnerId;
+      const name = typeof parsed.actorName === "string" && parsed.actorName.trim()
+        ? parsed.actorName.trim().split(/\s+/)[0]
+        : partnerName;
+      const hub = typeof parsed.hubName === "string" && parsed.hubName ? parsed.hubName : "a hub";
+      const when = typeof parsed.at === "string" ? meetupWhen(parsed.at) : null;
+      const label = `${byThem ? `${name} suggested` : "You suggested"} meeting at ${hub}${when ? `, ${when}` : ""}`;
+      return (
+        <View style={styles.eventLine}>
+          <Text style={styles.statusText}>{label}</Text>
+          {tradeId && onOpenTrade ? (
+            <Tappable onPress={() => onOpenTrade(tradeId)} accessibilityRole="link" accessibilityLabel={byThem ? "Check the meetup" : "Open trade"} hitSlop={8}>
+              <Text style={styles.statusLink}>{byThem ? "Check it" : "Open trade"}</Text>
+            </Tappable>
+          ) : null}
+        </View>
+      );
     }
     case "trade_completed": {
       const tradeId = typeof parsed.tradeId === "string" ? parsed.tradeId : null;
@@ -202,13 +247,60 @@ export function renderMessageBody({
         ? parsed.partnerName.trim()
         : "your partner";
       const rated = !!tradeId && tradeDetails?.myReview != null;
+      const first = partnerName.split(/\s+/)[0] || partnerName;
+      // A small card with Chiggy, so the rating is one tap from the chat.
       return (
-        <View style={styles.statusPill}>
-          <Text style={styles.statusText}>{rated ? `You rated ${partnerName}` : "Trade completed"}</Text>
-          {!rated && tradeId && onRatePress ? (
-            <Tappable onPress={() => onRatePress(tradeId)} accessibilityRole="link" accessibilityLabel={`Rate ${partnerName}`}>
-              <Text style={styles.statusLink}>Rate {partnerName}</Text>
-            </Tappable>
+        <Tappable
+          onPress={!rated && tradeId && onRatePress ? () => onRatePress(tradeId) : undefined}
+          disabled={rated || !tradeId || !onRatePress}
+          accessibilityRole={rated ? undefined : "button"}
+          accessibilityLabel={rated ? `Trade completed. You rated ${first}` : `Trade completed with ${first}. Rate ${first}`}
+          style={styles.doneCard}
+          pressedStyle={{ opacity: 0.85 }}
+        >
+          <Image source={MASCOT.celebrateTrimmed} contentFit="contain" style={{ width: 44, height: 44 }} accessible={false} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.doneTitle} numberOfLines={1}>{`Trade completed with ${first}`}</Text>
+            <Text style={rated ? styles.doneSubMuted : styles.doneSub}>{rated ? `You rated ${first}` : `Rate ${first} ›`}</Text>
+          </View>
+        </Tappable>
+      );
+    }
+    case "story_reply": {
+      // A reply or reaction from the story viewer (H1): which story it
+      // answers, as a small photo that opens the listing, then the words or
+      // the emoji. Drawn bare (the thread passes kind "media").
+      const imageUrl = typeof parsed.imageUrl === "string" ? parsed.imageUrl : null;
+      const title = typeof parsed.title === "string" ? parsed.title : "a story";
+      const itemId = typeof parsed.itemId === "string" ? parsed.itemId : null;
+      const reaction = typeof parsed.reaction === "string" ? parsed.reaction : null;
+      const text = typeof parsed.text === "string" ? parsed.text : "";
+      const label = reaction
+        ? mine ? "You reacted to their story" : "Reacted to your story"
+        : mine ? "You replied to their story" : "Replied to your story";
+      return (
+        <View style={[styles.storyReply, { alignItems: mine ? "flex-end" : "flex-start" }]}>
+          <Text style={styles.storyLabel}>{label}</Text>
+          <Pressable
+            onPress={itemId && onSharedPostPress ? () => onSharedPostPress(itemId) : undefined}
+            disabled={!itemId || !onSharedPostPress}
+            accessibilityRole={itemId ? "link" : undefined}
+            accessibilityLabel={`Story: ${title}`}
+            style={styles.storyThumb}
+          >
+            {imageUrl ? (
+              <Image source={{ uri: sizedImage(imageUrl, "card") }} contentFit="cover" style={StyleSheet.absoluteFill} />
+            ) : null}
+            <View style={styles.storyThumbShade}>
+              <Text style={styles.storyThumbTitle} numberOfLines={2}>{title}</Text>
+            </View>
+          </Pressable>
+          {reaction ? (
+            <Text style={styles.storyReaction}>{reaction}</Text>
+          ) : text ? (
+            <View style={[styles.storyBubble, mine ? styles.storyBubbleMine : styles.storyBubbleTheir]}>
+              <Text style={[styles.text, mine ? { color: rd.white } : { color: rd.ink }]}>{text}</Text>
+            </View>
           ) : null}
         </View>
       );
@@ -220,6 +312,8 @@ export function renderMessageBody({
       // A definite width, so the photo is sized in px from it, never as a % of a content-sized card.
       const sharedWidth = Math.min(MEDIA.shared, contentMax);
       const postId = typeof parsed.postId === "string" ? parsed.postId : null;
+      // Phase "phone test" (30 Nov): a clean card, no green bubble round it.
+      const bracket = typeof parsed.valueLeaves === "number" ? bracketOf(parsed.valueLeaves) : null;
 
       return (
         <Pressable
@@ -227,21 +321,32 @@ export function renderMessageBody({
           disabled={!postId || !onSharedPostPress}
           accessibilityRole={postId ? "link" : undefined}
           accessibilityLabel={postId ? `Open listing: ${postItem}` : undefined}
-          style={[styles.sharedCard, { width: sharedWidth }, mine ? styles.mineCard : styles.theirCard]}
+          style={[styles.sharedCard, { width: sharedWidth }]}
         >
           {imageUrl ? (
-            <Image
-              source={{ uri: sizedImage(imageUrl, "card") }}
-              style={[styles.sharedImage, { width: sharedWidth - 2 * MEDIA_BORDER }]}
-              resizeMode="cover"
-            />
+            <View>
+              <Image
+                source={{ uri: sizedImage(imageUrl, "card") }}
+                style={[styles.sharedImage, { width: sharedWidth - 2 * MEDIA_BORDER }]}
+                resizeMode="cover"
+              />
+              {bracket !== null ? (
+                <View style={styles.sharedTag}>
+                  <Text style={styles.sharedTagText}>{`B${bracket}`}</Text>
+                </View>
+              ) : null}
+            </View>
           ) : null}
           <View style={styles.sharedBody}>
-            <Text style={[styles.sharedTitle, mine ? styles.mineText : styles.theirText]}>{postItem}</Text>
-            <Text style={[styles.sharedMeta, mine ? styles.mineMeta : styles.theirMeta]}>
-              by {postUser}
-            </Text>
+            <Text style={styles.sharedKicker}>LISTING</Text>
+            <Text style={styles.sharedTitle} numberOfLines={2}>{postItem}</Text>
+            <Text style={styles.sharedMeta} numberOfLines={1}>{postUser}</Text>
           </View>
+          {postId ? (
+            <View style={styles.sharedAction}>
+              <Text style={styles.sharedActionText}>View listing</Text>
+            </View>
+          ) : null}
         </Pressable>
       );
     }
@@ -378,8 +483,8 @@ function formatDuration(seconds: number) {
 const styles = StyleSheet.create({
   text: {
     fontFamily: font.sans,
-    fontSize: 15,
-    lineHeight: 21,
+    fontSize: 14.5,
+    lineHeight: 20,
   },
   mineText: {
     color: color.surface,
@@ -395,42 +500,109 @@ const styles = StyleSheet.create({
     backgroundColor: color.control,
     borderColor: color.divider,
   },
-  statusPill: {
+  eventLine: {
     alignSelf: "center",
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    backgroundColor: color.greenWash,
+    alignItems: "center",
+    gap: 2,
+    paddingVertical: 4,
   },
   statusText: {
-    fontFamily: font.sansSemi,
-    fontSize: 12,
-    color: color.ink,
+    fontFamily: rf.regular,
+    fontSize: 12.5,
+    color: rd.muted,
+    textAlign: "center",
   },
   statusLink: {
-    fontFamily: font.sansSemi,
-    fontSize: 12,
-    color: color.forest,
+    fontFamily: rf.bold,
+    fontSize: 12.5,
+    color: rd.green,
   },
+  doneCard: {
+    width: 262,
+    maxWidth: "100%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    padding: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: rd.line,
+    backgroundColor: rd.white,
+  },
+  doneTitle: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  doneSub: { fontFamily: rf.bold, fontSize: 12.5, color: rd.green, marginTop: 2 },
+  doneSubMuted: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 2 },
+  storyReply: { gap: 4 },
+  storyLabel: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
+  storyThumb: { width: 96, height: 150, borderRadius: 12, overflow: "hidden", backgroundColor: rd.lineSoft, justifyContent: "flex-end" },
+  storyThumbShade: { backgroundColor: "rgba(18,20,15,0.45)", paddingHorizontal: 6, paddingVertical: 5 },
+  storyThumbTitle: { fontFamily: rf.semi, fontSize: 11, lineHeight: 13, color: rd.white },
+  storyReaction: { fontSize: 34, lineHeight: 40 },
+  storyBubble: { borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8 },
+  storyBubbleMine: { backgroundColor: rd.green },
+  storyBubbleTheir: { backgroundColor: rd.control },
   sharedCard: {
-    borderRadius: radius.card,
+    borderRadius: 18,
     overflow: "hidden",
     borderWidth: MEDIA_BORDER,
+    borderColor: rd.line,
+    backgroundColor: rd.white,
+    shadowColor: rd.ink,
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
   sharedImage: {
-    height: 120,
+    height: 150,
+  },
+  sharedTag: {
+    position: "absolute",
+    left: 8,
+    top: 8,
+    backgroundColor: rd.scrimBadge,
+    borderRadius: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  sharedTagText: {
+    fontFamily: rf.bold,
+    fontSize: 11,
+    color: rd.white,
   },
   sharedBody: {
-    padding: 10,
-    gap: 4,
+    paddingTop: 10,
+    paddingBottom: 10,
+    paddingHorizontal: 12,
+    gap: 2,
+  },
+  sharedKicker: {
+    fontFamily: rf.bold,
+    fontSize: 10.5,
+    letterSpacing: 0.8,
+    color: rd.green,
   },
   sharedTitle: {
-    fontFamily: font.sansSemi,
-    fontSize: 14,
+    fontFamily: rf.bold,
+    fontSize: 14.5,
+    lineHeight: 19,
+    color: rd.ink,
   },
   sharedMeta: {
-    fontFamily: font.sans,
-    fontSize: 11,
+    fontFamily: rf.regular,
+    fontSize: 12.5,
+    color: rd.muted,
+  },
+  sharedAction: {
+    borderTopWidth: 1,
+    borderTopColor: rd.lineSoft,
+    paddingVertical: 10,
+    alignItems: "center",
+  },
+  sharedActionText: {
+    fontFamily: rf.bold,
+    fontSize: 13.5,
+    color: rd.green,
   },
   mineMeta: {
     color: color.surface,
@@ -475,3 +647,19 @@ const styles = StyleSheet.create({
     ...type.gridMeta,
   },
 });
+
+/** "Today, 13:00" / "Tomorrow, 13:00" / "Wed 3 Dec, 13:00" for a meetup line. */
+function meetupWhen(iso: string): string | null {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return null;
+  const time = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+  const day = new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const diff = Math.round((day - today) / 86_400_000);
+  if (diff === 0) return `today, ${time}`;
+  if (diff === 1) return `tomorrow, ${time}`;
+  const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${names[at.getDay()]} ${at.getDate()} ${months[at.getMonth()]}, ${time}`;
+}

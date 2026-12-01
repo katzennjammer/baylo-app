@@ -1,292 +1,136 @@
+import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useMemo } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { useCallback } from "react";
+import { ActivityIndicator, FlatList, Share, StyleSheet, Text, View } from "react-native";
+import { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "../../src/api/client";
-import { useSession } from "../../src/auth/session";
-import { Splash } from "../../src/components/Splash";
 import { useHubItems } from "../../src/api/hubs";
-import { useReach } from "../../src/api/offer";
+import { tileOutOfReach, useReach } from "../../src/api/offer";
 import type { Item, SafeZoneHub } from "../../src/api/types";
-import { ArrowUpRightIcon, CheckIcon, ChevronLeftIcon, ExpandIcon, WarningIcon } from "../../src/components/icons";
+import { useSession } from "../../src/auth/session";
 import { openDirections } from "../../src/components/map/directions";
 import { HubMap } from "../../src/components/map/HubMap";
 import { MapErrorBoundary } from "../../src/components/map/MapErrorBoundary";
-import { HubTypeGlyph } from "../../src/components/map/MapLegend";
+import { G } from "../../src/components/market/glyphs";
 import { MascotEmptyState } from "../../src/components/MascotEmptyState";
-import {
-  BrowseError,
-  BrowseSkeleton,
-} from "../../src/components/marketplace/BrowseStates";
-import { GridTile } from "../../src/components/marketplace/GridTile";
+import { BrowseError } from "../../src/components/marketplace/BrowseStates";
+import { Splash } from "../../src/components/Splash";
 import { Tappable } from "../../src/components/Tappable";
+import { RdScreenHead } from "../../src/components/trades/RdScreenHead";
+import { bracketOf } from "../../src/lib/brackets";
+import { goBack } from "../../src/lib/go-back";
+import { distanceKm, formatDistanceKm, useLastKnownLocation } from "../../src/lib/hub-distance";
 import { openHubOnMap } from "../../src/lib/open-hub-map";
-import {
-  border,
-  color,
-  icon,
-  radius,
-  size,
-  space,
-  textStyle,
-  type,
-} from "../../src/theme/tokens";
+import { sizedImage } from "../../src/media/image-url";
+import { rd, rf } from "../../src/theme/redesign";
+
+const DirectionsGlyph = () => <G size={17} w={2.2} color={rd.ink}><Path d="M3 11l18-8-8 18-2-8z" /></G>;
+const ShareGlyph = () => <G size={17} w={2.2} color={rd.ink}><Path d="M14 4l7 7-7 7M21 11H10a7 7 0 0 0-7 7" /></G>;
 
 /**
- * One safe hub, and everything offered there.
- *
- * GET /api/v1/hubs/[id]/items in a grid, reached from a pin's card on the map
- * or "View listings" in the nearby strip.
- *
- * ── LAYOUT (Oct 2026) ───────────────────────────────────────────────────────
- *
- * A map strip across the top with this hub's pin ringed -- tapping it, or
- * the expand button in its top-right corner, opens the in-app safe hubs map
- * focused here -- the "© OpenStreetMap contributors" credit on it, and a round
- * back button below the status bar. Then "Barangay hall · Safe hub" with the
- * type glyph, the name, the area ("Basak, Lapu-Lapu City"), the meeting point,
- * one outlined pill (Directions, to the phone's maps app), a hairline, and
- * "Meets here" over the grid. No tinted boxes, no glyph-in-a-circle. The app header is off
- * for this route (see (app)/_layout), so the strip can run to the top edge.
- *
- * ── IT RENDERS INSTANTLY, COMING FROM THE MAP ───────────────────────────────
- *
- * The map's card and strip load page 1 of this exact query, and `useHubItems`
- * keys on the hub id alone — so arriving here is a cache hit and the grid is
- * populated on the first frame.
- *
- * ── A DEACTIVATED HUB IS SERVED, NOT 404'd ──────────────────────────────────
- *
- * GET /api/v1/hubs drops inactive hubs so nothing new can be pinned to a closed
- * place, but this endpoint keeps serving one, because the listings already
- * pointing at it still exist. So the notice below is not an error state: the
- * listings are real and still tradeable; what has changed is that this is no
- * longer somewhere we are willing to tell two strangers to meet.
+ * Board H3, a Safe Hub page: the hub on a small map (tap for the full map),
+ * its kind, name and area with how far it is, Directions and Share, then the
+ * listings that meet here.
  */
 export default function HubScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  /** Own tiles show the exact value, everyone else's a bracket — see GridTile. */
   const viewerId = useSession().session?.user.id ?? null;
   const { gridReach } = useReach();
-  const { width } = useWindowDimensions();
+  const here = useLastKnownLocation();
   const { id } = useLocalSearchParams<{ id?: string }>();
-
-  const {
-    hub,
-    items,
-    isPending,
-    isError,
-    error,
-    refetch,
-    hasNextPage,
-    isFetchingNextPage,
-    fetchNextPage,
-  } = useHubItems(id);
-
-  /** Same arithmetic as the marketplace grid — see the note there. */
-  const tileWidth = useMemo(
-    () => Math.floor((width - space.browse.gridX * 2 - space.browse.gridGap) / 2),
-    [width],
-  );
+  const { hub, items, isPending, isError, error, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useHubItems(id);
 
   const onEndReached = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const apiError = error instanceof ApiError ? error : null;
-  if (isError && apiError?.code === "UNAUTHENTICATED") {
-    return <Splash waitingOn="Signing you back in" />;
-  }
+  if (isError && apiError?.code === "UNAUTHENTICATED") return <Splash waitingOn="Signing you back in" />;
+
+  const head = <RdScreenHead title="Safe hub" onBack={() => goBack(router)} />;
 
   if (!id) {
     return (
-      <View style={[s.screen, { paddingTop: insets.top }]}>
-        <BackButton onPress={() => router.back()} style={s.backPlain} />
-        <BrowseError
-          headline="Could not open this safe hub"
-          message="No safe hub was named in that link."
-          onRetry={() => router.back()}
-        />
+      <View style={s.screen}>
+        {head}
+        <BrowseError headline="Couldn't open this Safe Hub" message="No Safe Hub was named in that link." onRetry={() => goBack(router)} />
       </View>
     );
   }
 
-  const openMap = (h: SafeZoneHub) => openHubOnMap(router, h.id);
+  const share = (h: SafeZoneHub) => {
+    void Share.share({ message: `${displayName(h)}, a Baylo Safe Hub. ${h.landmark ? `${h.landmark}. ` : ""}${h.address}` }).catch(() => {});
+  };
 
   const header = hub ? (
     <View>
-      {/* ── the map strip ── Full bleed (the list pads its sides by gridX),
-          under the status bar, with the back button below the inset. */}
-      <View style={[s.strip, { height: insets.top + STRIP_HEIGHT }]}>
-        <Tappable
-          onPress={() => openMap(hub)}
-          accessibilityRole="button"
-          accessibilityLabel={`Open ${hub.name} on the map`}
-          style={StyleSheet.absoluteFill}
-        >
+      <Tappable onPress={() => openHubOnMap(router, hub.id)} accessibilityRole="button" accessibilityLabel={`Open ${hub.name} on the map`} style={s.map}>
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
           <MapErrorBoundary hubs={[hub]} listHubs={false}>
-            <HubMap
-              hubs={[hub]}
-              interactive={false}
-              highlightHubId={hub.id}
-              zoomOut={1}
-              style={s.stripMap}
-            />
+            <HubMap hubs={[hub]} interactive={false} highlightHubId={hub.id} zoomOut={1} style={StyleSheet.absoluteFill} />
           </MapErrorBoundary>
-        </Tappable>
-        <BackButton
-          onPress={() => router.back()}
-          style={[s.backOverMap, { top: insets.top + 8 }]}
-        />
-        {/* Says the strip is tappable; does the same as tapping it. */}
-        <Tappable
-          onPress={() => openMap(hub)}
-          accessibilityRole="button"
-          accessibilityLabel="See nearby hubs on the map"
-          style={[s.roundButton, s.expandOverMap, { top: insets.top + 8 }]}
-          pressedStyle={s.pressed}
-        >
-          <ExpandIcon size={icon.check.size + 2} stroke={icon.back.stroke} color={color.ink} />
-        </Tappable>
-      </View>
-
-      <View style={s.head}>
-        {/* Two tags: what kind of place, and that it is a Safe hub. */}
-        <View style={s.tags}>
-          <View style={s.tag}>
-            <HubTypeGlyph hubType={hub.type} size={13} tint={hub.isActive ? color.ink : color.inkStale} />
-            <Text style={s.tagText}>{hub.typeLabel}</Text>
-          </View>
-          {hub.isActive ? (
-            <View style={[s.tag, s.tagSafe]}>
-              <CheckIcon size={12} stroke={2.6} color={color.forest} />
-              <Text style={[s.tagText, { color: color.forest }]}>Safe hub</Text>
-            </View>
-          ) : null}
         </View>
+      </Tappable>
 
-        <Text style={[textStyle(type.detailTitle), s.name]}>{displayName(hub)}</Text>
-        <Text style={[textStyle(type.hubLandmark), s.area]}>{areaLine(hub)}</Text>
-
-        {!hub.isActive ? (
-          <View style={s.notice} accessibilityRole="text">
-            <WarningIcon
-              size={icon.offlineWarning.size}
-              stroke={icon.offlineWarning.stroke}
-              color={color.urgent}
-            />
-            <Text style={[textStyle(type.offlineText), s.noticeText]}>
-              This is no longer a safe hub. These listings are still active — agree
-              somewhere else to meet.
-            </Text>
-          </View>
-        ) : null}
-
-        {/* The landmark, in full and never truncated. It is the sentence that
-            gets two people to the same spot inside a building with six doors. */}
-        {/* Where to meet, as its own card, with directions beside it. */}
-        <View style={s.meetCard}>
-          <View style={{ flex: 1 }}>
-            <Text style={s.meetLabel}>WHERE TO MEET</Text>
-            <Text style={[textStyle(type.detailBody), s.landmark]}>{hub.landmark}</Text>
-          </View>
-          <Tappable
-            onPress={() => {
-              void openDirections({ latitude: hub.latitude, longitude: hub.longitude, name: hub.name });
-            }}
-            accessibilityRole="link"
-            accessibilityLabel={`Directions to ${hub.name}`}
-            style={s.directions}
-            pressedStyle={s.pressed}
-          >
-            <ArrowUpRightIcon size={20} stroke={2.2} color={color.surface} />
+      <View style={s.info}>
+        <Text style={s.kind}>{hub.typeLabel}</Text>
+        <Text style={[s.name, !hub.isActive && { textDecorationLine: "line-through" }]}>{displayName(hub)}</Text>
+        <Text style={s.area}>{[areaLine(hub), here ? `${formatDistanceKm(distanceKm(here.latitude, here.longitude, hub))} away` : null].filter(Boolean).join(" · ")}</Text>
+        {hub.landmark ? <Text style={s.landmark}>{`Where to meet: ${hub.landmark}`}</Text> : null}
+        {!hub.isActive ? <Text style={s.inactive}>This is no longer a Safe Hub. These listings are still up, so agree somewhere else to meet.</Text> : null}
+        <View style={s.actions}>
+          <Tappable onPress={() => void openDirections({ latitude: hub.latitude, longitude: hub.longitude, name: hub.name })} accessibilityRole="link" style={s.action}>
+            <DirectionsGlyph />
+            <Text style={s.actionText}>Directions</Text>
+          </Tappable>
+          <Tappable onPress={() => share(hub)} accessibilityRole="button" style={s.action}>
+            <ShareGlyph />
+            <Text style={s.actionText}>Share</Text>
           </Tappable>
         </View>
+      </View>
 
-        <View style={s.sectionHead}>
-          <Text style={[textStyle(type.detailSection), s.sectionTitle]} accessibilityRole="header">
-            Listings that meet here
-          </Text>
-          {items.length > 0 ? (
-            <Text style={[textStyle(type.metadata), s.count]}>
-              {`${items.length}${hasNextPage ? "+" : ""} ${items.length === 1 && !hasNextPage ? "listing" : "listings"}`}
-            </Text>
-          ) : null}
-        </View>
+      <View style={s.sectionHead}>
+        <Text style={s.section} accessibilityRole="header">Listings that meet here</Text>
+        {items.length > 0 ? <Text style={s.count}>{`${items.length}${hasNextPage ? "+" : ""}`}</Text> : null}
       </View>
     </View>
-  ) : (
-    // Loading or failed before the hub itself arrived: no strip to hold the
-    // back button, so it sits on its own below the status bar.
-    <View style={{ paddingTop: insets.top }}>
-      <BackButton onPress={() => router.back()} style={s.backPlain} />
-    </View>
-  );
+  ) : null;
 
   return (
     <View style={s.screen}>
+      {head}
       <FlatList
         data={items}
         keyExtractor={(it) => it.id}
-        renderItem={({ item }: { item: Item }) => (
-          <GridTile
-            item={item}
-            width={tileWidth}
-            onPress={(it) => router.push({ pathname: "/item", params: { id: it.id } })}
-            viewerId={viewerId}
-            reach={gridReach}
-            // Every listing here meets at this hub; the place would repeat.
-            showPlace={false}
-          />
-        )}
         numColumns={2}
         columnWrapperStyle={s.column}
-        contentContainerStyle={s.content}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         ListHeaderComponent={header}
+        renderItem={({ item }: { item: Item }) => (
+          <HubTile
+            item={item}
+            reachable={item.owner.id !== viewerId && !tileOutOfReach(item, gridReach)}
+            onPress={() => router.push({ pathname: "/item", params: { id: item.id } })}
+          />
+        )}
         ListEmptyComponent={
           isPending ? (
-            <BrowseSkeleton tileWidth={tileWidth} />
+            <ActivityIndicator color={rd.green} style={{ marginTop: 40 }} />
           ) : isError ? (
             <BrowseError
-              headline={
-                apiError?.code === "NOT_FOUND"
-                  ? "Safe hub unavailable"
-                  : "Could not load this safe hub"
-              }
-              message={
-                apiError?.code === "NOT_FOUND"
-                  ? "That safe hub no longer exists."
-                  : (apiError?.message ??
-                    "Check your mobile data or Wi-Fi and try again.")
-              }
+              headline={apiError?.code === "NOT_FOUND" ? "Safe Hub unavailable" : "Couldn't load this Safe Hub"}
+              message={apiError?.code === "NOT_FOUND" ? "That Safe Hub no longer exists." : (apiError?.message ?? "Check your mobile data or Wi-Fi and try again.")}
               onRetry={refetch}
             />
           ) : (
-            <MascotEmptyState
-              pose="search"
-              title="Nothing is being offered here yet."
-              message="Listings appear when their owners choose this safe hub."
-            />
+            <MascotEmptyState pose="search" title="Nothing meets here yet" message="Listings show up here when their owners pick this Safe Hub." />
           )
         }
-        ListFooterComponent={
-          isFetchingNextPage ? (
-            <View style={s.footer}>
-              <ActivityIndicator color={color.green} />
-            </View>
-          ) : (
-            <View style={s.footerSpacer} />
-          )
-        }
+        ListFooterComponent={isFetchingNextPage ? <ActivityIndicator color={rd.green} style={{ marginVertical: 18 }} /> : null}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.6}
       />
@@ -294,189 +138,60 @@ export default function HubScreen() {
   );
 }
 
-/** The map strip's height below the status bar. */
-const STRIP_HEIGHT = 120;
+function HubTile({ item, reachable, onPress }: { item: Item; reachable: boolean; onPress: () => void }) {
+  const b = item.valueLeaves !== null ? bracketOf(item.valueLeaves) : null;
+  return (
+    <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={item.title} style={s.tile}>
+      <View>
+        {item.images[0] ? <Image source={{ uri: sizedImage(item.images[0], "card") }} contentFit="cover" style={s.photo} /> : <View style={[s.photo, { backgroundColor: rd.control }]} />}
+        {b ? <View style={s.badge}><Text style={s.badgeText}>{`B${b}`}</Text></View> : null}
+      </View>
+      <Text style={s.tileMeta} numberOfLines={1}>{[b ? `Bracket ${b}` : null, reachable ? "Within reach" : "Meets here"].filter(Boolean).join(" · ")}</Text>
+      <Text style={s.tileTitle} numberOfLines={2}>{item.title}</Text>
+      <Text style={s.tileOwner} numberOfLines={1}>{item.owner.org?.name ?? item.owner.name}</Text>
+    </Tappable>
+  );
+}
 
-/**
- * The hub's name for THIS page's title. "Barangay Basak Hall (Lapu-Lapu)"
- * carries its city in brackets so a list can tell it from Mandaue's Basak;
- * here the area line right under it already names the city, so a trailing
- * "(City)" that matches the hub's own city is dropped. Display only — the
- * name is unchanged everywhere else, and a bracket naming anything else stays.
- */
+/** "Barangay Basak Hall (Lapu-Lapu)" without the city in brackets, when the area line names it. */
 function displayName(hub: SafeZoneHub): string {
   const m = hub.name.match(/^(.*\S)\s*\(([^()]+)\)\s*$/);
   if (!m) return hub.name;
   return shortCity(m[2]) === shortCity(hub.city) ? m[1] : hub.name;
 }
 
-/**
- * "Basak, Lapu-Lapu City": the address segment just before the city, then
- * the city. Addresses are "…, <barangay>, <City>, Cebu", so that segment is
- * the barangay for most hubs (a street for a few). No city in the address:
- * the city alone.
- */
+/** "Basak, Lapu-Lapu City": the address part before the city, then the city. */
 function areaLine(hub: SafeZoneHub): string {
   const parts = hub.address.split(",").map((p) => p.trim()).filter(Boolean);
   const at = parts.findIndex((p) => shortCity(p) === shortCity(hub.city));
   return at > 0 ? `${parts[at - 1]}, ${hub.city}` : hub.city;
 }
 
-/** "Lapu-Lapu City" and "Lapu-Lapu" compare equal. */
 function shortCity(raw: string): string {
   return raw.trim().replace(/\s+city$/i, "").trim().toLowerCase();
 }
 
-function BackButton({ onPress, style }: { onPress: () => void; style?: object }) {
-  return (
-    <Tappable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel="Go back"
-      style={[s.back, style]}
-      pressedStyle={s.pressed}
-    >
-      <ChevronLeftIcon size={icon.back.size} stroke={icon.back.stroke} color={color.ink} />
-    </Tappable>
-  );
-}
-
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.surface },
-  pressed: { opacity: 0.7 },
-
-  /* The list pads its sides by gridX; the strip cancels that to run edge to edge. */
-  strip: {
-    marginHorizontal: -space.browse.gridX,
-    backgroundColor: color.skeleton,
-    borderBottomWidth: border.hairline,
-    borderBottomColor: color.divider,
-  },
-  stripMap: { flex: 1, borderRadius: 0 },
-
-  roundButton: {
-    width: size.detail.overlayButton,
-    height: size.detail.overlayButton,
-    borderRadius: size.detail.overlayButton / 2,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: color.surface,
-    borderWidth: border.hairline,
-    borderColor: color.controlLine,
-  },
-  expandOverMap: { position: "absolute", right: space.screenXTight },
-  back: {
-    width: size.detail.overlayButton,
-    height: size.detail.overlayButton,
-    borderRadius: size.detail.overlayButton / 2,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: color.surface,
-    borderWidth: border.hairline,
-    borderColor: color.controlLine,
-  },
-  backOverMap: { position: "absolute", left: space.screenXTight },
-  backPlain: { marginLeft: space.screenXTight, marginTop: 8 },
-
-  // The list's gridX plus this makes the detail screen's 16 gutter.
-  // A rounded sheet over the bottom of the map (4 Nov 2026).
-  head: {
-    marginTop: -22,
-    marginHorizontal: -space.browse.gridX,
-    paddingHorizontal: space.detail.x,
-    paddingTop: 18,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    backgroundColor: color.surface,
-  },
-  tags: { flexDirection: "row", gap: 6 },
-  tag: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    height: 24,
-    paddingHorizontal: 9,
-    borderRadius: 12,
-    backgroundColor: color.control,
-  },
-  tagSafe: { backgroundColor: color.greenWash },
-  tagText: { fontSize: 12, fontWeight: "700", color: color.ink },
-  meetCard: {
-    marginTop: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: color.controlLine,
-    backgroundColor: color.searchSurface,
-  },
-  meetLabel: { fontSize: 11, fontWeight: "700", letterSpacing: 0.6, color: color.forest },
-  directions: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: color.forest,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  eyebrow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  eyebrowText: { flexShrink: 1, color: color.inkSecondary },
-  name: { marginTop: 8, color: color.ink },
-  area: { marginTop: space.detail.hubNameToLandmark, color: color.inkSecondary },
-
-  // No tinted box: the glyph and the words carry the warning.
-  notice: {
-    marginTop: space.detail.headingToBody + 4,
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: space.offline.gap,
-  },
-  noticeText: { flex: 1, color: color.urgent },
-
-  label: { marginTop: space.detail.sectionY - 2, color: color.inkSecondary },
-  landmark: { marginTop: 2, color: color.ink },
-
-  pills: {
-    marginTop: space.detail.sectionY - 4,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: space.browse.chipGap,
-  },
-  pill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    maxWidth: "100%",
-    minHeight: size.browse.chip,
-    paddingHorizontal: size.browse.chipX,
-    borderRadius: radius.trendingChip,
-    borderWidth: border.chip,
-  },
-  pillForest: { borderColor: color.forest },
-  pillLabel: { flexShrink: 1 },
-
-  sectionHead: {
-    marginTop: space.detail.sectionY,
-    paddingTop: space.detail.sectionY - 4,
-    paddingBottom: space.browse.countY,
-    borderTopWidth: border.hairline,
-    borderTopColor: color.divider,
-    flexDirection: "row",
-    alignItems: "baseline",
-    justifyContent: "space-between",
-    gap: space.browse.searchGap,
-  },
-  sectionTitle: { flexShrink: 1, color: color.ink },
-  count: { color: color.inkSecondary },
-
-  content: { paddingHorizontal: space.browse.gridX },
-  column: { gap: space.browse.gridGap, marginBottom: space.browse.gridGap },
-
-  empty: { paddingHorizontal: space.empty.x, paddingTop: space.browse.countY },
-  emptyText: { color: color.inkSecondary, textAlign: "center" },
-
-  footer: { paddingVertical: space.card.top },
-  footerSpacer: { height: space.detail.actionBarClearance / 2 },
+  screen: { flex: 1, backgroundColor: rd.white },
+  map: { height: 180, borderBottomWidth: 1, borderBottomColor: rd.line, backgroundColor: "#e8ede4" },
+  info: { paddingTop: 14, paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: rd.line },
+  kind: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  name: { fontFamily: rf.bold, fontSize: 21, color: rd.ink, marginTop: 1 },
+  area: { fontFamily: rf.regular, fontSize: 13.5, color: rd.ink2, marginTop: 2 },
+  landmark: { fontFamily: rf.regular, fontSize: 13.5, lineHeight: 18.9, color: rd.ink2, marginTop: 6 },
+  inactive: { fontFamily: rf.semi, fontSize: 13, lineHeight: 18, color: rd.red, marginTop: 8 },
+  actions: { flexDirection: "row", gap: 8, marginTop: 12 },
+  action: { flexDirection: "row", alignItems: "center", gap: 7, borderWidth: 1, borderColor: rd.chipLine, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 14 },
+  actionText: { fontFamily: rf.semi, fontSize: 14, color: rd.ink },
+  sectionHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingTop: 14, paddingHorizontal: 16, paddingBottom: 10 },
+  section: { fontFamily: rf.bold, fontSize: 17, color: rd.ink },
+  count: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
+  column: { gap: 10, paddingHorizontal: 16, marginBottom: 14 },
+  tile: { flex: 1, minWidth: 0, maxWidth: "48.6%", gap: 3 },
+  photo: { width: "100%", height: 150, borderRadius: 10 },
+  badge: { position: "absolute", left: 6, bottom: 6, backgroundColor: rd.scrimBadge, borderRadius: 4, paddingVertical: 2, paddingHorizontal: 6 },
+  badgeText: { fontFamily: rf.bold, fontSize: 11, color: rd.white },
+  tileMeta: { fontFamily: rf.bold, fontSize: 12, color: rd.green },
+  tileTitle: { fontFamily: rf.semi, fontSize: 14, lineHeight: 17.5, color: rd.ink },
+  tileOwner: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
 });

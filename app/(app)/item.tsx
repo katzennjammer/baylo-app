@@ -1,3 +1,4 @@
+import { includedIcon } from "../../src/lib/included";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
@@ -7,17 +8,22 @@ import { Animated, StyleSheet, Text, View, useWindowDimensions } from "react-nat
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "../../src/api/client";
-import { PROFILE_ME_KEY, useProfileMe } from "../../src/api/profile";
+import { PROFILE_ME_KEY, useProfileMe, usePublicProfile } from "../../src/api/profile";
+import { useBrowse } from "../../src/api/browse";
+import { RdBack, RdBookmark, RdClock, RdLock, RdShare, RdCheckBadge } from "../../src/components/market/glyphs";
+import { rd, rf } from "../../src/theme/redesign";
+import { listingArea } from "../../src/lib/listing-area";
+import { formatCountdown } from "../../src/lib/perishable";
 import { useReach } from "../../src/api/offer";
 import { firstName, premium as premiumCopy, vip as vipCopy } from "../../src/components/offer/copy";
-import { LockIcon } from "../../src/components/offer/icons";
 import {
   WhereYouStand,
   shouldShowWhereYouStand,
 } from "../../src/components/offer/WhereYouStand";
 import { bracketLabel, bracketOf, bracketsWord } from "../../src/lib/brackets";
-import { RatingLine, TierChip } from "../../src/components/profile/PersonHeader";
 import { openHubOnMap } from "../../src/lib/open-hub-map";
+import { useHere } from "../../src/lib/listing-distance";
+import { distanceKm, formatDistanceKm } from "../../src/lib/hub-distance";
 import { bracketsBeyondReach, shelfMisses } from "../../src/lib/gap";
 import { secondsLeft } from "../../src/lib/perishable";
 import { useLiveDerived } from "../../src/lib/live-clock";
@@ -26,24 +32,15 @@ import { Splash } from "../../src/components/Splash";
 import { useBlockUser, useDeleteItem, useItem, useReport } from "../../src/api/item";
 import { useLike } from "../../src/api/social";
 import {
-  ArrowUpRightIcon,
   BlockIcon,
-  CheckIcon,
   ChevronLeftIcon,
-  ChevronRightIcon,
   CommentIcon,
   FlagIcon,
   HeartIcon,
   PersonIcon,
-  KebabIcon,
-  LeafIcon,
-  PencilIcon,
   ShareIcon,
-  TrashIcon,
   WarningIcon,
 } from "../../src/components/icons";
-import { CountdownPill } from "../../src/components/CountdownPill";
-import { SwapSeam } from "../../src/components/SwapSeam";
 import { unitLabel } from "../../src/post/state";
 import { startRelist } from "../../src/post/relist";
 import { NoticeDialog } from "../../src/components/NoticeDialog";
@@ -53,7 +50,6 @@ import { EditListingSheet } from "../../src/components/home/EditListingSheet";
 import { HubMap } from "../../src/components/map/HubMap";
 import { MapErrorBoundary } from "../../src/components/map/MapErrorBoundary";
 import { LISTING_PREVIEW_ZOOM_OUT } from "../../src/components/map/osm";
-import { HubTypeGlyph } from "../../src/components/map/MapLegend";
 import { openDirections } from "../../src/components/map/directions";
 import { BrowseError } from "../../src/components/marketplace/BrowseStates";
 import { MascotEmptyState } from "../../src/components/MascotEmptyState";
@@ -62,9 +58,7 @@ import { CommentsSheet } from "../../src/components/home/CommentsSheet";
 import { Tappable } from "../../src/components/Tappable";
 import { PremiumTag } from "../../src/components/PremiumTag";
 import { openPremium, type PremiumReason } from "../../src/lib/premium";
-import { ORG_BADGE_LABEL } from "../../src/lib/org";
 import { businessCategoryLabel } from "../../src/lib/business-category";
-import type { TrustTier } from "../../src/lib/trust";
 import {
   border,
   categoryTone,
@@ -77,12 +71,12 @@ import {
   textStyle,
   type,
 } from "../../src/theme/tokens";
-import type { Item, OrgBadge, SafeZoneHub } from "../../src/api/types";
+import type { Item, SafeZoneHub } from "../../src/api/types";
 import { showDialog } from "../../src/components/dialog";
-import { listingUrl, shareListing } from "../../src/lib/share";
+import { listingUrl } from "../../src/lib/share";
 import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
-import { SendToChatSheet } from "../../src/components/messages/SendToChatSheet";
+import { ShareListingSheet } from "../../src/components/messages/ShareListingSheet";
 import { sizedImage } from "../../src/media/image-url";
 import { useQueryClient } from "@tanstack/react-query";
 import { confirmRelist } from "../../src/api/relist";
@@ -152,6 +146,10 @@ export default function ItemDetailScreen() {
   const insets = useSafeAreaInsets();
   const { id, comments } = useLocalSearchParams<{ id?: string; comments?: string }>();
   const { data, isPending, isError, error, refetch, isFetching } = useItem(id);
+  // "More from Marco" and "Similar near you" (board 3b). Both are reads the
+  // app already makes: the owner's public profile and a browse by category.
+  const ownerProfile = usePublicProfile(data && !data.viewer.isOwner ? data.item.owner.id : undefined);
+  const similarQuery = useBrowse({ categories: data ? [data.item.category] : undefined });
   const qc = useQueryClient();
   useRefetchOnFocus(refetch);
 
@@ -223,7 +221,8 @@ export default function ItemDetailScreen() {
    * expo-status-bar keeps a stack, and a hidden tab must not hold it.
    */
   const { width: screenWidth } = useWindowDimensions();
-  const photoHeight = screenWidth / size.detail.photoAspect;
+  // Board 3: a 330 photo; a food listing's is 200 so the countdown is in view.
+  const photoHeight = data?.item.perishable ? 200 : 330;
   const scrollY = useRef(new Animated.Value(0)).current;
   const fadeEnd = Math.max(1, photoHeight - insets.top);
   const backdropOpacity = scrollY.interpolate({
@@ -362,9 +361,6 @@ export default function ItemDetailScreen() {
     !own && reach != null && item.valueLeaves !== null
       ? bracketsBeyondReach(item.valueLeaves, reach)
       : null;
-  const reachLine =
-    beyond === null ? null : beyond === 0 ? "within your reach" : `${bracketsWord(beyond)} above you`;
-
   const amount = item.perishable ? perishableAmount(item.perishable) : null;
   const wanted = item.wanted?.trim() ?? "";
   const lookingFor = item.lookingForLabels.join(" · ");
@@ -436,66 +432,109 @@ export default function ItemDetailScreen() {
     );
   };
 
-  // The listing's public web link, not just its title: see src/lib/share.ts.
-  const onShare = () => {
-    void shareListing(item).then(({ ok }) => {
-      if (!ok) showDialog("Could not share", "This build has no Baylo web address set, so there is no link to send yet.");
+  // Board 3c: one sheet for Messages and for outside Baylo (src/lib/share.ts
+  // still makes the link; "More" there opens the OS sheet).
+  const onShare = () => setSendingToChat(true);
+
+  // ── Board 3 / 3b / 2f / 2g / 3d, from here down (redesign phase 2) ──────
+  const area = listingArea(item);
+  const ownerFirst = firstName(item.owner.org ? item.owner.org.name : item.owner.name);
+  const noFee =
+    listingBracket !== null &&
+    shelfValues.some((v) => v !== null && v !== undefined && bracketOf(v) === listingBracket);
+  const reachText = own
+    ? item.valueLeaves !== null
+      ? `Your listing · ${item.valueLeaves.toLocaleString("en-US")} Leaves`
+      : "Your listing"
+    : locked
+      ? viewer.offerLock === "vip"
+        ? "VIP bracket"
+        : "Premium bracket"
+      : beyond === null
+        ? null
+        : beyond === 0
+          ? noFee
+            ? "within reach · no bridging fee"
+            : "within reach"
+          : `${bracketsWord(beyond)} above you`;
+  const subLine = [
+    item.perishable ? "Food" : null,
+    amount,
+    reachText,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const subLineCased = subLine ? subLine.charAt(0).toUpperCase() + subLine.slice(1) : "";
+  const placedLine = item.perishable
+    ? `${own ? "Your listing · posted" : "Posted"} ${clockTime(item.createdAt)}${area ? ` in ${area}` : ""}`
+    : `Listed ${ago(item.createdAt)}${area ? ` in ${area}` : ""}`;
+  const moreFromOwner = (ownerProfile.data?.items ?? []).filter(
+    (row) => row.id !== item.id && row.status === "AVAILABLE",
+  );
+  const similar = similarQuery.items.filter((row) => row.id !== item.id && row.owner.id !== item.owner.id).slice(0, 2);
+  const lockKind = viewer.offerLock ?? "premium";
+  const openMessage = () =>
+    router.push({
+      pathname: "/messages/thread",
+      params: { partner: item.owner.id, partnerName: item.owner.org?.name ?? item.owner.name, partnerAvatar: item.owner.avatar ?? "" },
     });
-  };
 
   return (
     <View style={s.screen}>
       {focused ? <StatusBar style={overPhoto ? "light" : "dark"} /> : null}
 
       <Animated.ScrollView
-        contentContainerStyle={{ paddingBottom: barHeight + space.detail.sectionY }}
+        contentContainerStyle={{ paddingBottom: barHeight + 16 }}
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
           useNativeDriver: true,
         })}
         scrollEventThrottle={16}
       >
         <View>
-          <PhotoCarousel images={item.images} title={item.title} counter={item.images.length > 1} counterAt="bottom" />
+          <View style={item.perishable && ended ? { opacity: 0.6 } : undefined}>
+            <PhotoCarousel
+              images={item.images}
+              title={item.title}
+              counter={item.images.length > 1}
+              counterAt="bottom"
+              aspectRatio={screenWidth / photoHeight}
+              hairline={false}
+            />
+          </View>
 
-          {/* The top of the photo darkened, so the clock and the round
-              buttons read on a white or busy photo. */}
+          {/* Only enough shade for the clock to read on a white photo. */}
           <LinearGradient
-            colors={[color.captionFill, "rgba(20, 20, 15, 0)"]}
-            style={[s.photoScrim, { height: insets.top + size.detail.overlayButton + 24 }]}
+            colors={["rgba(18,20,15,0.35)", "rgba(18,20,15,0)"]}
+            style={[s.photoScrim, { height: insets.top + 24 }]}
             pointerEvents="none"
           />
 
-          {/* Over the photo. The status bar is drawn over it too, so the row
-              starts below the inset. */}
-          <View style={[s.photoButtons, { top: insets.top + 8 }]} pointerEvents="box-none">
+          <View style={[s.photoButtons, { top: insets.top + 14 }]} pointerEvents="box-none">
             <PhotoButton label="Go back" onPress={() => router.back()}>
-              <ChevronLeftIcon size={icon.photoOverlay.size} stroke={icon.photoOverlay.stroke} color={color.onScrim} />
+              <RdBack size={20} color={rd.ink} />
             </PhotoButton>
             <View style={s.photoButtonsRight} pointerEvents="box-none">
-              {/* Share lives in the ⋯ menu on someone else's listing. Your
-                  own listing has no menu, so it keeps the share button. */}
-              {own ? (
-                <PhotoButton label="Share" onPress={onShare}>
-                  <ShareIcon size={icon.photoOverlay.size} stroke={icon.photoOverlay.stroke} color={color.onScrim} />
-                </PhotoButton>
-              ) : null}
-              {/* Report and Block act on someone else. On your own listing the
-                  server refuses both, so there is no menu to open. */}
+              <PhotoButton label="Share" onPress={onShare}>
+                <RdShare size={20} color={rd.ink} />
+              </PhotoButton>
+              {/* Report and Block act on someone else; the server refuses
+                  both on your own listing, so there is no menu to open. */}
               {!own ? (
                 <PhotoButton label="More options" onPress={() => setMenu("menu")}>
-                  <View style={s.horizontal}>
-                    <KebabIcon size={icon.photoOverlay.size} color={color.onScrim} />
-                  </View>
+                  <Text style={s.dots}>···</Text>
                 </PhotoButton>
               ) : null}
             </View>
           </View>
+
+          {item.perishable ? (
+            <View style={[s.timeBadge, ended && { backgroundColor: rd.ink }]} pointerEvents="none">
+              <Text style={s.timeBadgeText}>{ended ? "Expired" : <LeftBadge expiresAt={item.perishable.expiresAt} />}</Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={s.body}>
-          {/* The owner's own listing, when something has happened to it:
-              parked for review, refused, or taken down. One line and a way to
-              the screen that explains it. */}
           {own && review ? (
             <Tappable
               onPress={() => router.push({ pathname: "/listing-review", params: { id: item.id } })}
@@ -503,212 +542,247 @@ export default function ItemDetailScreen() {
               style={s.reviewBanner}
               pressedStyle={{ opacity: 0.85 }}
             >
-              <Text style={[textStyle(type.detailBody), { color: color.ink, flex: 1 }]}>
+              <Text style={[s.p, { flex: 1 }]}>
                 {review.state === "hidden"
-                  ? "Hidden by a moderator — only you can see this."
+                  ? "Hidden by a moderator. Only you can see this."
                   : review.state === "waiting"
-                    ? "Waiting for a value review — only you can see this."
-                    : "Value not approved — only you can see this."}
+                    ? "Waiting for a value review. Only you can see this."
+                    : "Value not approved. Only you can see this."}
               </Text>
-              <Text style={[textStyle(type.detailBody), { color: color.forest }]}>What now?</Text>
+              <Text style={[s.p, { color: rd.green, fontFamily: rf.bold }]}>What now?</Text>
             </Tappable>
           ) : null}
 
-          {/* Perishables only; a standard listing has no pill and no gap. At
-              zero it asks for a refetch: the server's lazy sweep is what turns
-              the window into `expired`. */}
-          {item.perishable ? (
-            <CountdownPill
-              size="large"
-              expiresAt={item.perishable.expiresAt}
-              expired={item.perishable.expired}
-              onEnd={item.perishable.expired ? undefined : () => void refetch()}
-              style={s.countdown}
-            />
-          ) : null}
-
-          {/* What it is first (4 Nov 2026): category and condition above the title. */}
-          <View style={[s.tags, { marginTop: 0, marginBottom: 8 }]}>
-            <Tag label={item.categoryLabel} />
-            <Tag label={item.conditionLabel} />
-            {amount ? <Tag label={amount} /> : null}
+          <View>
+            <Text style={s.h1}>{item.title}</Text>
+            {listingBracket !== null || subLineCased ? (
+              <View
+                style={s.chipLine}
+                accessible
+                accessibilityRole="text"
+                accessibilityLabel={[listingBracket !== null ? bracketLabel(listingBracket) : null, subLineCased].filter(Boolean).join(", ")}
+              >
+                {listingBracket !== null ? (
+                  <View style={s.bracketChip}>
+                    <Text style={s.bracketChipText}>
+                      {locked ? `${bracketLabel(listingBracket)} · ${lockKind === "vip" ? "VIP" : "Premium"}` : bracketLabel(listingBracket)}
+                    </Text>
+                  </View>
+                ) : null}
+                {subLineCased ? (
+                  <Text style={s.muted14} numberOfLines={2}>
+                    {subLineCased}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+            <Text style={s.placed}>{placedLine}</Text>
+            {item.similarPhotoPct ? (
+              <Text
+                style={s.placed}
+                accessibilityLabel={`Photo check: ${item.similarPhotoPct} percent similar to another listing`}
+              >
+                {`Photo check: ${item.similarPhotoPct}% similar to another listing`}
+              </Text>
+            ) : null}
           </View>
 
-          <Text style={[textStyle(type.detailTitle), s.title]}>{item.title}</Text>
-
-          {/* The tiered similar-photo policy (29 Nov 2026): a photo 80–94%
-              likely to be another trader's is allowed but labelled, so
-              traders can judge for themselves. */}
-          {item.similarPhotoPct ? (
-            <Text
-              style={[textStyle(type.metadata), { color: color.inkSecondary, marginTop: 4 }]}
-              accessibilityLabel={`Photo check: ${item.similarPhotoPct} percent similar to another listing`}
-            >
-              {`Photo check: ${item.similarPhotoPct}% similar to another listing`}
-            </Text>
+          {/* Perishables: the live countdown, or what happened when it ran out. */}
+          {item.perishable && !ended ? (
+            <ClosingCard
+              perishable={item.perishable}
+              onEnd={item.perishable.expired ? undefined : () => void refetch()}
+            />
           ) : null}
-
-          {item.description.trim() &&
-          normalizeListingText(item.description) !== normalizeListingText(item.title) ? (
-            <Text style={[textStyle(type.detailBody), s.description]}>{item.description}</Text>
-          ) : null}
-
-          {/* Omitted, never "0", for a listing that predates the valuation
-              model — an unvalued item is not an item worth nothing. The
-              bracket, never the figure: see `src/lib/brackets.ts`. */}
-          {listingBracket !== null ? (
-            <View
-              style={s.bracketRow}
-              accessible
-              accessibilityRole="text"
-              accessibilityLabel={
-                bracketLabel(listingBracket) +
-                (beyond === null
-                  ? ""
-                  : beyond === 0
-                    ? ", within your reach"
-                    : `, ${bracketsWord(beyond)} above your reach`)
-              }
-            >
-              <View style={s.bracketPill}>
-                <LeafIcon size={icon.detailLeaf.size} stroke={icon.detailLeaf.stroke} color={color.surface} />
-                <Text style={[textStyle(type.detailLeaves), { color: color.surface }]}>
-                  {/* Your own item: the exact figure as well (7 Nov 2026). The
-                      bracket-only rule protects OTHER people's values. */}
-                  {own && item.valueLeaves !== null
-                    ? `${item.valueLeaves.toLocaleString("en-US")} Leaves · ${bracketLabel(listingBracket)}`
-                    : bracketLabel(listingBracket)}
+          {item.perishable && ended ? (
+            <View style={s.endedCard}>
+              <RdClock size={20} color={rd.muted} w={2.2} />
+              <View style={{ flex: 1 }}>
+                <Text style={s.cardTitle}>{`Expired ${ago(item.perishable.expiresAt)}`}</Text>
+                <Text style={s.cardBody}>
+                  {own
+                    ? "It's hidden from Home and Market, and no one can offer on it."
+                    : "This listing has ended, so no one can offer on it."}
                 </Text>
               </View>
-              {reachLine && beyond !== 0 ? (
-                <Text style={[textStyle(type.detailBody), s.reachLine]}>{reachLine}</Text>
-              ) : null}
             </View>
           ) : null}
 
-          {/* Yours from a trade, not on the market: why Relist is the only button. */}
-          {own && item.status === "OWNED" ? (
-            <Text style={[textStyle(type.detailBody), { color: color.inkSecondary, marginTop: 12 }]}>
-              You got this in a trade. Relist it to put it back on the marketplace.
-            </Text>
+          {/* Board 3d: the lock explains and hides nothing. */}
+          {!own && locked && listingBracket !== null ? (
+            <View style={s.lockCard}>
+              <View style={s.lockSquare}>
+                <RdLock size={18} color={rd.ink} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={s.lockTitle}>{lockKind === "vip" ? vipCopy.heading : premiumCopy.heading}</Text>
+                <Text style={s.lockBody}>
+                  {lockKind === "vip"
+                    ? vipCopy.body(listingBracket, ownerFirst)
+                    : `This listing is in ${bracketLabel(listingBracket)}. Nothing here is hidden: ${ownerFirst}'s listing stays in view, only proposing on it needs Premium.`}
+                </Text>
+              </View>
+            </View>
           ) : null}
 
-          {/* §7.3 of the offer spec — `Where you stand`, whenever this listing
-              is beyond the viewer's reach. Unchanged; only its place moved. */}
+          {own && item.status === "OWNED" ? (
+            <Text style={s.p}>You got this in a trade. Relist it to put it back on the market.</Text>
+          ) : null}
+
           {!own ? reachInsert : null}
 
-          {/* What the owner wants back, as chips. */}
-          {item.lookingForLabels.length > 0 || wanted ? (
-            <View style={s.lookingFor}>
-              <Text style={s.lookingForTitle}>LOOKING FOR</Text>
-              {item.lookingForLabels.length > 0 ? (
-                <View style={s.lookingForChips}>
-                  {item.lookingForLabels.map((label) => (
-                    <View key={label} style={s.lookingForChip}>
-                      <Text style={s.lookingForChipText}>{label}</Text>
-                    </View>
-                  ))}
-                </View>
+          <View style={s.section}>
+            <Text style={s.h2}>Details</Text>
+            <View style={s.details}>
+              {item.perishable ? (
+                <>
+                  {amount ? <DetailRow label="Amount" value={amount} /> : null}
+                  <DetailRow
+                    label="Trade within"
+                    value={`${item.perishable.tradeWithinHours} hours${own || ended ? "" : ` (set by ${ownerFirst})`}`}
+                  />
+                </>
+              ) : (
+                <>
+                  <DetailRow label="Condition" value={item.conditionLabel} />
+                  <DetailRow label="Category" value={item.categoryLabel} />
+                </>
+              )}
+              {lookingFor || wanted ? (
+                <DetailRow label="Looking for" value={[item.lookingForLabels.join(", "), wanted].filter(Boolean).join(". ")} />
               ) : null}
-              {wanted ? <Text style={[textStyle(type.detailBody), { color: color.inkSecondary }]}>{wanted}</Text> : null}
+            </View>
+            {item.description.trim() &&
+            normalizeListingText(item.description) !== normalizeListingText(item.title) ? (
+              <Text style={s.p}>{item.description}</Text>
+            ) : null}
+          </View>
+
+          {/* "Comes with" (1 Dec 2026): what the owner will bring, each with
+              its icon. Not drawn when nothing was listed. */}
+          {item.included && item.included.length > 0 ? (
+            <View style={s.section}>
+              <Text style={s.h2}>Comes with</Text>
+              <View style={s.lookingForChips}>
+                {item.included.map((label) => (
+                  <View key={label} style={s.includedChip}>
+                    <Ionicons name={includedIcon(label)} size={16} color={rd.green} />
+                    <Text style={s.lookingForChipText}>{label}</Text>
+                  </View>
+                ))}
+              </View>
             </View>
           ) : null}
 
-          {/* The person, with the trust signals next to the name, and the
-              question row in the same card. */}
-          <View style={s.sellerCard}>
-          <SellerRow
+          {hubs.length > 0 ? (
+            <View style={s.section}>
+              <View style={s.sectionHead}>
+                <Text style={s.h2}>Meet at a Safe Hub</Text>
+                <Tappable onPress={() => openHubOnMap(router, hubs[0]!.id)} accessibilityRole="button" hitSlop={8}>
+                  <Text style={s.link}>Open map</Text>
+                </Tappable>
+              </View>
+              <Tappable
+                onPress={() => openHubOnMap(router, hubs[0]!.id)}
+                accessibilityRole="button"
+                accessibilityLabel={`Open the map. ${hubs.length} safe ${hubs.length === 1 ? "hub" : "hubs"} for this listing: ${hubs.map((x) => x.name).join(", ")}.`}
+                style={[s.mapPreview, { height: item.perishable ? 120 : 150 }]}
+              >
+                <MapErrorBoundary hubs={hubs} listHubs={false}>
+                  <HubMap
+                    hubs={hubs}
+                    interactive={false}
+                    zoomOut={LISTING_PREVIEW_ZOOM_OUT}
+                    emptyMessage="No safe hub set for this listing."
+                    style={s.mapSurface}
+                  />
+                </MapErrorBoundary>
+              </Tappable>
+              <View>
+                {hubs.map((h, i) => (
+                  <HubLine key={h.id} hub={h} n={i + 1} />
+                ))}
+              </View>
+              {!own ? <Text style={s.small}>You pick one of these when you send your offer.</Text> : null}
+            </View>
+          ) : null}
+
+          <OwnerLine
             owner={item.owner}
             onPress={() => router.push({ pathname: "/user", params: { id: item.owner.id } })}
           />
 
-          <Tappable
-            onPress={() => setCommentsOpen(true)}
-            accessibilityRole="button"
-            style={[s.askRow, s.askInCard]}
-            pressedStyle={s.pressed}
-          >
-            <CommentIcon size={icon.danger.size} stroke={icon.danger.stroke} color={color.forest} />
-            <Text style={[textStyle(type.secondaryButton), { color: color.forest, flexShrink: 1 }]}>
-              {own
-                ? "See questions"
-                : item.owner.org
-                  ? "Ask the shop a question"
-                  : `Ask ${firstName(item.owner.name)} a question`}
+          <Tappable onPress={() => setCommentsOpen(true)} accessibilityRole="button" style={s.askRow} pressedStyle={{ opacity: 0.7 }}>
+            <CommentIcon size={18} stroke={1.8} color={rd.green} />
+            <Text style={s.link}>
+              {own ? "See questions" : item.owner.org ? "Ask the shop a question" : `Ask ${ownerFirst} a question`}
             </Text>
           </Tappable>
-          </View>
 
-          {!own && hubs.length > 0 ? (
+          {!own && moreFromOwner.length > 0 ? (
+            <View style={[s.section, { borderTopWidth: 0, paddingTop: 0 }]}>
+              <View style={s.sectionHead}>
+                <Text style={s.h2}>{`More from ${ownerFirst}`}</Text>
+                <Tappable onPress={() => router.push({ pathname: "/user", params: { id: item.owner.id } })} accessibilityRole="button" hitSlop={8}>
+                  <Text style={s.link}>{`See all ${moreFromOwner.length}`}</Text>
+                </Tappable>
+              </View>
+              <View style={s.three}>
+                {moreFromOwner.slice(0, 3).map((row) => (
+                  <MiniTile key={row.id} item={row} height={104} onPress={() => router.push({ pathname: "/item", params: { id: row.id } })} />
+                ))}
+              </View>
+            </View>
+          ) : null}
+
+          {!own && similar.length > 0 ? (
             <View style={s.section}>
-              <Text style={s.lookingForTitle}>MEET AT A SAFE-ZONE HUB</Text>
-              {hubs.map((h, i) => (
-                <HubBlock key={h.id} hub={h}>
-                  {/* The map once, under the first hub. The whole preview is
-                      one target: `HubMap` with `interactive={false}` takes no
-                      touches, so this Tappable receives them. */}
-                  {i === 0 ? (
-                    <Tappable
-                      // Straight to the map, on the hub the trader chose (the first one).
-                      onPress={() => openHubOnMap(router, hubs[0]!.id)}
-                      accessibilityRole="button"
-                      accessibilityLabel={
-                        `Open the map. ${hubs.length} safe ${hubs.length === 1 ? "hub" : "hubs"} ` +
-                        `for this listing: ${hubs.map((x) => x.name).join(", ")}.`
-                      }
-                      style={s.mapPreview}
-                    >
-                      {/* `listHubs={false}`: the hubs are printed around it,
-                          so the fallback shows the notice alone. */}
-                      <MapErrorBoundary hubs={hubs} listHubs={false}>
-                        <HubMap
-                          hubs={hubs}
-                          interactive={false}
-                          zoomOut={LISTING_PREVIEW_ZOOM_OUT}
-                          emptyMessage="No safe hub set for this listing."
-                          style={s.mapSurface}
-                        />
-                      </MapErrorBoundary>
-                    </Tappable>
-                  ) : null}
-                </HubBlock>
-              ))}
+              <View style={s.sectionHead}>
+                <Text style={s.h2}>Similar near you</Text>
+                <Tappable
+                  onPress={() =>
+                    router.push({ pathname: "/(app)/marketplace", params: { category: item.category, applyAt: String(Date.now()) } })
+                  }
+                  accessibilityRole="button"
+                  hitSlop={8}
+                >
+                  <Text style={s.link}>See all</Text>
+                </Tappable>
+              </View>
+              <View style={s.two}>
+                {similar.map((row) => (
+                  <MiniTile key={row.id} item={row} height={110} withText onPress={() => router.push({ pathname: "/item", params: { id: row.id } })} />
+                ))}
+              </View>
             </View>
           ) : null}
         </View>
       </Animated.ScrollView>
 
-      {/* Behind the status bar once the photo has scrolled away. */}
-      {/* Scrolled (4 Nov 2026): the photo is gone, so a solid bar carries
-          back, the title and share. Taps go through it while it is faded. */}
+      {/* Board 3b: once the photo scrolls away, a compact bar takes its place. */}
       <Animated.View
         pointerEvents={overPhoto ? "none" : "box-none"}
-        style={[s.statusBackdrop, { height: insets.top + 52, paddingTop: insets.top, opacity: backdropOpacity }]}
+        style={[s.statusBackdrop, { paddingTop: insets.top, opacity: backdropOpacity }]}
       >
         <View style={s.scrolledBar}>
           <Tappable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Go back" style={s.scrolledButton}>
-            <ChevronLeftIcon size={22} stroke={1.8} color={color.ink} />
+            <RdBack size={20} color={rd.ink} />
           </Tappable>
+          {item.images[0] ? (
+            <Image source={{ uri: sizedImage(item.images[0], "thumb") }} contentFit="cover" style={s.scrolledThumb} />
+          ) : null}
           <Text style={s.scrolledTitle} numberOfLines={1}>
             {item.title}
           </Text>
-          {own ? (
-            <Tappable onPress={onShare} accessibilityRole="button" accessibilityLabel="Share" style={s.scrolledButton}>
-              <ShareIcon size={20} stroke={1.9} color={color.ink} />
-            </Tappable>
-          ) : (
-            <Tappable onPress={() => setMenu("menu")} accessibilityRole="button" accessibilityLabel="More options" style={s.scrolledButton}>
-              <View style={s.horizontal}>
-                <KebabIcon size={20} color={color.ink} />
-              </View>
-            </Tappable>
-          )}
+          <Tappable onPress={onShare} accessibilityRole="button" accessibilityLabel="Share" style={s.scrolledButton}>
+            <RdShare size={20} color={rd.ink} />
+          </Tappable>
         </View>
       </Animated.View>
 
       {!editing ? (
         <View
-          style={[s.bar, { paddingBottom: space.detail.actionBarY + insets.bottom }]}
+          style={[s.bar, { paddingBottom: 16 + insets.bottom }]}
           onLayout={(e) => setBarHeight(e.nativeEvent.layout.height)}
         >
           <BottomBar
@@ -731,16 +805,16 @@ export default function ItemDetailScreen() {
             lock={
               locked && item.valueLeaves !== null
                 ? {
-                    kind: viewer.offerLock ?? "premium",
+                    kind: lockKind,
                     bracket: bracketOf(item.valueLeaves),
-                    owner: firstName(item.owner.name),
-                    onPress: () =>
-                      openPremium(router, viewer.offerLock ?? "premium", bracketOf(item.valueLeaves!)),
+                    owner: ownerFirst,
+                    onPress: () => openPremium(router, lockKind, bracketOf(item.valueLeaves!)),
                   }
                 : null
             }
             liked={item.stats.liked}
             onLike={() => like({ itemId: item.id, next: !item.stats.liked })}
+            onMessage={openMessage}
             onEdit={() => setEditing(true)}
             onRelist={() => void startRelist(item, () => router.push("/post-item"))}
             onRelistOwned={() =>
@@ -751,25 +825,23 @@ export default function ItemDetailScreen() {
             }
             deleting={remove.isPending}
             onDelete={() =>
-              showDialog("Delete this listing?", "It is removed from your profile for good.", [
+              showDialog("Remove this listing?", "It is removed from your profile for good.", [
                 { text: "Keep it", style: "cancel" },
                 {
-                  text: "Delete",
+                  text: "Remove",
                   style: "destructive",
                   onPress: () =>
                     remove.mutate(item.id, {
                       onSuccess: () => router.back(),
-                      onError: () => showDialog("Could not delete that", "Check your connection and try again."),
+                      onError: () => showDialog("Could not remove that", "Check your connection and try again."),
                     }),
                 },
               ])
             }
             onSeeOffers={() => router.push(`/listing-offers?id=${encodeURIComponent(item.id)}`)}
             onOffer={() => {
-              // NOTHING POSTED YET. An offer is a swap of one of your own
-              // items, so with none the real answer is "post one first" -- not
-              // "this item is too far above your items", which is what the
-              // reach check said to someone who had no items at all.
+              // NOTHING POSTED YET. An offer swaps one of your own items, so
+              // with none the real answer is "post one first".
               if (me && shelfValues.length === 0) {
                 showDialog(
                   "Post an item first",
@@ -917,7 +989,7 @@ export default function ItemDetailScreen() {
           )}
         </SheetShell>
       ) : null}
-      {sendingToChat ? <SendToChatSheet item={item} onClose={() => setSendingToChat(false)} /> : null}
+      {sendingToChat ? <ShareListingSheet item={item} onClose={() => setSendingToChat(false)} /> : null}
       <EditListingSheet
         item={editing ? item : null}
         onClose={() => setEditing(false)}
@@ -985,14 +1057,6 @@ function PhotoButton({
   );
 }
 
-function Tag({ label }: { label: string }) {
-  return (
-    <View style={s.tag}>
-      <Text style={[textStyle(type.chip), { color: color.inkSecondary }]}>{label}</Text>
-    </View>
-  );
-}
-
 /** "1.5 kg", "3 pcs", "2 L" — or null when the owner gave no amount. */
 function perishableAmount(p: NonNullable<Item["perishable"]>): string | null {
   if (p.quantity == null || !p.quantityUnit) return null;
@@ -1003,83 +1067,6 @@ function perishableAmount(p: NonNullable<Item["perishable"]>): string | null {
   return `${p.quantity} ${unit}`;
 }
 
-/**
- * Who is offering it, tappable through to their profile or storefront.
- *
- * NO TINTED BOX, NO ICON CIRCLE (Oct 2026). A photo when there is one; else a
- * monogram on the warm sand tone (`categoryTone.sand`), SQUARE for a shop and
- * round for a person -- a round mask crops a wordmark's corners, and the
- * profile header keeps the same rule.
- *
- * A PERSON: "Rising Trader · Cebu · 12 trades". The tier is the server's
- * resolved one or it is left out (see the file header). `totalTrades` is fine
- * as a displayed statistic, not as a tier input.
- *
- * A SHOP: its name with a small check once verified, and "Electronics and
- * repair · Verified MSME" under it.
- */
-function SellerRow({ owner, onPress }: { owner: Item["owner"]; onPress: () => void }) {
-  const org: OrgBadge | null = owner.org;
-  const tier: TrustTier | null = owner.trustTier;
-  const name = org ? org.name : owner.name;
-  const photo = org ? org.logoUrl : owner.avatar;
-  const meta = org
-    ? [businessCategoryLabel(org.businessCategory), org.verified ? ORG_BADGE_LABEL.full : null]
-        .filter(Boolean)
-        .join(" · ")
-    : [
-        `${owner.totalTrades} ${owner.totalTrades === 1 ? "trade" : "trades"}`,
-        owner.location?.trim() || null,
-      ]
-        .filter(Boolean)
-        .join(" · ");
-
-  return (
-    <Tappable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${name}${owner.premium ? ", Premium member" : ""}. ${meta}. ${org ? "Open storefront." : "View profile."}`}
-      style={s.seller}
-      pressedStyle={s.pressed}
-    >
-      {photo ? (
-        <Image source={{ uri: sizedImage(photo, "thumb") }} contentFit="cover" style={[s.avatar, org && s.avatarSquare]} />
-      ) : (
-        <View style={[s.avatar, s.monogram, org && s.avatarSquare]}>
-          <Text style={[textStyle(type.avatarInitials40), { color: categoryTone.sand.ink }]}>
-            {initials(name)}
-          </Text>
-        </View>
-      )}
-
-      <View style={s.sellerText}>
-        <View style={s.sellerNameRow}>
-          <Text style={[textStyle(type.username), s.sellerName]} numberOfLines={1}>
-            {name}
-          </Text>
-          {org?.verified ? (
-            <CheckIcon size={icon.check.size} stroke={icon.check.stroke} color={color.forest} />
-          ) : null}
-          {owner.premium ? <PremiumTag /> : null}
-        </View>
-        {/* A person: the profile header's tier chip and gold-star rating,
-            not the old "RISING" caps tag and a grey star. */}
-        {!org ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <TierChip tier={tier} palette={{ ink: color.ink, control: color.control }} />
-            <RatingLine rating={owner.rating} reviews={null} palette={{ ink: color.ink, secondary: color.inkSecondary }} size={14} />
-          </View>
-        ) : null}
-        <Text style={[textStyle(type.metadata), s.sellerMeta]} numberOfLines={2}>
-          {meta}
-        </Text>
-      </View>
-
-      <ChevronRightIcon size={icon.chevron.size} stroke={icon.chevron.stroke} color={color.inkMuted} />
-    </Tappable>
-  );
-}
-
 /** "Juan dela Cruz" → "JD", "Sari-sari ni Nena" → "SN", "" → "?". */
 function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
@@ -1087,106 +1074,6 @@ function initials(name: string): string {
     w.charAt(0).toUpperCase(),
   );
   return letters.join("") || "?";
-}
-
-/**
- * "You'd get" / "They want", as one ticket: a forest hairline border, split
- * by a dashed line with the swap mark in a small forest circle. Surface fill,
- * no tint. Drawn only when the owner wrote what they want; the categories
- * they named ride along as the small line under it.
- *
- * On the owner's own listing it reads from their side — "You're offering" /
- * "You want" — since "You'd get" their own item was a sentence about nobody.
- */
-function SwapTicket({
-  title,
-  wanted,
-  lookingFor,
-  own,
-}: {
-  title: string;
-  wanted: string;
-  lookingFor: string;
-  own: boolean;
-}) {
-  const give = own ? "You're offering" : "You'd get";
-  const want = own ? "You want" : "They want";
-  return (
-    <View
-      style={s.ticket}
-      accessible
-      accessibilityRole="text"
-      accessibilityLabel={`${give} ${title}. ${want} ${wanted}${lookingFor ? `, ${lookingFor}` : ""}.`}
-    >
-      <View style={s.ticketHalf}>
-        <Text style={[textStyle(type.gridMeta), s.ticketLabel]}>{give}</Text>
-        <Text style={[textStyle(type.hubName), { color: color.ink }]} numberOfLines={3}>
-          {title}
-        </Text>
-      </View>
-
-      <SwapSeam />
-
-      <View style={s.ticketHalf}>
-        <Text style={[textStyle(type.gridMeta), s.ticketLabel]}>{want}</Text>
-        <Text style={[textStyle(type.hubName), { color: color.forest }]}>{wanted}</Text>
-        {lookingFor ? (
-          <Text style={[textStyle(type.gridMeta), s.ticketSub]}>{lookingFor}</Text>
-        ) : null}
-      </View>
-    </View>
-  );
-}
-
-/**
- * One safe hub: "Meet at", the name, the note, then (for the first hub) the
- * map, then its type and a Directions pill. No tinted box, no icon circle.
- *
- * A DEACTIVATED HUB IS SHOWN, struck through and labelled, and gets no
- * Directions: sending someone to a place that is no longer a safe hub is the
- * one thing this block must not do.
- */
-function HubBlock({ hub, children }: { hub: SafeZoneHub; children?: React.ReactNode }) {
-  return (
-    <View style={s.hubBlock}>
-      <Text
-        style={[
-          textStyle(type.hubName),
-          s.hubName,
-          { color: hub.isActive ? color.ink : color.inkStale },
-          !hub.isActive && s.struck,
-        ]}
-      >
-        {hub.name}
-      </Text>
-      <Text style={[textStyle(type.hubLandmark), s.hubNote]}>
-        {hub.isActive ? hub.landmark : "No longer a safe hub — agree somewhere else"}
-      </Text>
-
-      {children}
-
-      <View style={s.hubFoot}>
-        <View style={s.hubType}>
-          <HubTypeGlyph hubType={hub.type} size={icon.hubPin.size} tint={hub.isActive ? color.forest : color.inkStale} />
-          <Text style={[textStyle(type.hubLandmark), { color: color.inkSecondary, flexShrink: 1 }]}>
-            {hub.typeLabel}
-          </Text>
-        </View>
-        {hub.isActive ? (
-          <Tappable
-            onPress={() => void directionsTo(hub)}
-            accessibilityRole="link"
-            accessibilityLabel={`Directions to ${hub.name}`}
-            style={s.directionsPill}
-            pressedStyle={s.pressed}
-          >
-            <Text style={[textStyle(type.chip), { color: color.forest }]}>Directions</Text>
-            <ArrowUpRightIcon size={icon.check.size} stroke={icon.check.stroke} color={color.forest} />
-          </Tappable>
-        ) : null}
-      </View>
-    </View>
-  );
 }
 
 /**
@@ -1236,6 +1123,7 @@ function BottomBar({
   lock,
   liked,
   onLike,
+  onMessage,
   onEdit,
   onRelist,
   onRelistOwned,
@@ -1253,26 +1141,20 @@ function BottomBar({
   ownAccount: boolean;
   checkingAvailability: boolean;
   existingOfferId: string | null;
-  /**
-   * A live offer that puts THIS item up for one of the viewer's listings
-   * (16 Nov 2026). The button then leads to it: "See their offer".
-   */
+  /** A live offer that puts THIS item up for one of the viewer's listings. */
   incomingOfferId: string | null;
   onSeeIncoming: (offerId: string) => void;
-  /**
-   * Who an offer from here goes out as (16 Nov 2026). `shopName` is set in
-   * shop mode; `otherAccount` names the viewer's OWN account that already has
-   * an offer pending here (one per person across their profile and shops).
-   */
+  /** Who an offer from here goes out as (shop mode, or another own account). */
   sendAs: { shopName: string | null; shopVerified: boolean; otherAccount: string | null };
   ended: boolean;
   lock: { kind: PremiumReason; bracket: number; owner: string; onPress: () => void } | null;
   liked: boolean;
   onLike: () => void;
+  onMessage: () => void;
   onEdit: () => void;
   /** An ended perishable: start a NEW listing from it. */
   onRelist: () => void;
-  /** An item you got in a trade (OWNED): put it back on the marketplace. */
+  /** An item you got in a trade (OWNED): put it back on the market. */
   onRelistOwned: () => void;
   /** An ended perishable: remove it for good. */
   onDelete: () => void;
@@ -1281,260 +1163,316 @@ function BottomBar({
   onSeeOffers: () => void;
   onOffer: () => void;
 }) {
+  // Board 3's pinned bar: [main action][Message][Save]. Every state below
+  // swaps only the main action; Message and Save stay beside it.
   const inert = (label: string) => (
-    <View style={[s.action, s.actionInert]} accessible accessibilityRole="text">
-      <Text style={[textStyle(type.primaryButton), s.barLabel, { color: color.inkMuted }]} numberOfLines={2}>
+    <View style={[s.main, s.mainInert]} accessible accessibilityRole="text">
+      <Text style={[s.mainText, { color: rd.muted }]} numberOfLines={2}>
         {label}
       </Text>
     </View>
   );
+  const message = (
+    <Tappable onPress={onMessage} accessibilityRole="button" style={s.secondary} pressedStyle={s.pressed}>
+      <Text style={s.secondaryText}>Message</Text>
+    </Tappable>
+  );
+  const save = (
+    <Tappable
+      onPress={onLike}
+      accessibilityRole="button"
+      accessibilityLabel={liked ? "Saved. Unsave" : "Save"}
+      accessibilityState={{ selected: liked }}
+      style={s.save}
+      pressedStyle={s.pressed}
+    >
+      <RdBookmark size={20} color={rd.ink} filled={liked} />
+    </Tappable>
+  );
+  const row = (main: React.ReactNode, note?: string) => (
+    <View>
+      <View style={s.barRow}>
+        {main}
+        {message}
+        {save}
+      </View>
+      {note ? <Text style={s.barNote}>{note}</Text> : null}
+    </View>
+  );
+  const green = (label: string, onPress: () => void, disabled = false) => (
+    <Tappable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      style={s.main}
+      pressedStyle={s.pressed}
+    >
+      <Text style={s.mainText} numberOfLines={2}>
+        {label}
+      </Text>
+    </Tappable>
+  );
 
   if (own) {
-    // Got it in a trade and not listed: it is yours, not a listing, so there is
-    // nothing to edit and no offers to see. One thing to do with it: relist.
-    // `status` covers a server that still sends "EDIT" for every owner.
     if (action === "RELIST" || status === "OWNED") {
-      return (
-        <View style={s.barRow}>
-          <Tappable
-            onPress={onRelistOwned}
-            accessibilityRole="button"
-            accessibilityLabel="Relist this item on the marketplace"
-            style={s.action}
-            pressedStyle={s.pressed}
-          >
-            <Text style={[textStyle(type.primaryButton), s.barLabel, { color: color.onGreen }]}>Relist</Text>
-          </Tappable>
-        </View>
-      );
+      return <View style={s.barRow}>{green("Relist", onRelistOwned)}</View>;
     }
     if (action === "IN_TRADE" || action === "TRADED" || status === "IN_TRADE") {
       return <View style={s.barRow}>{inert(action === "IN_TRADE" ? "In trade" : "Traded")}</View>;
     }
     if (ended) {
-      // An expired perishable cannot be traded, so editing it changes a
-      // listing nobody can offer on. "Edit and relist" opens the post flow
-      // filled in from it (a fresh listing with a fresh window); the square
-      // beside it deletes it for good, after a confirm.
+      // Board 2g: your own expired food. Relist opens the post flow filled
+      // in from it (a fresh listing, a fresh window); Remove deletes it.
       return (
         <View style={s.barRow}>
-          <Tappable
-            onPress={onRelist}
-            accessibilityRole="button"
-            accessibilityLabel="Ended. Edit and relist as a new listing"
-            style={[s.action, s.actionRow]}
-            pressedStyle={s.pressed}
-          >
-            <PencilIcon size={18} stroke={2} color={color.onGreen} />
-            <Text style={[textStyle(type.primaryButton), s.barLabel, { color: color.onGreen }]}>Edit and relist</Text>
-          </Tappable>
+          {green("Relist", onRelist)}
           <Tappable
             onPress={deleting ? undefined : onDelete}
             accessibilityRole="button"
-            accessibilityLabel="Delete listing"
             accessibilityState={{ disabled: deleting }}
-            style={[s.deleteSquare, deleting && { opacity: 0.5 }]}
-            pressedStyle={{ backgroundColor: color.urgentWash }}
+            style={[s.secondary, deleting && { opacity: 0.5 }]}
+            pressedStyle={s.pressed}
           >
-            <TrashIcon size={22} stroke={1.9} color={color.urgent} />
+            <Text style={[s.secondaryText, { color: rd.red }]}>Remove</Text>
           </Tappable>
         </View>
       );
     }
     return (
       <View style={s.barRow}>
-        {/* Your own listing: a plain Edit beside the thing you came back
-            for, the offers on it. */}
-        <Tappable
-          onPress={onEdit}
-          accessibilityRole="button"
-          accessibilityLabel="Edit listing"
-          style={[s.action, s.actionPlain]}
-          pressedStyle={s.pressed}
-        >
-          <Text style={[textStyle(type.primaryButton), s.barLabel, { color: color.ink }]}>Edit</Text>
-        </Tappable>
-        <Tappable
-          onPress={onSeeOffers}
-          accessibilityRole="button"
-          style={s.action}
-          pressedStyle={s.pressed}
-        >
-          <Text style={[textStyle(type.primaryButton), s.barLabel, { color: color.onGreen }]}>See offers</Text>
+        {green("See offers", onSeeOffers)}
+        <Tappable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit listing" style={s.secondary} pressedStyle={s.pressed}>
+          <Text style={s.secondaryText}>Edit</Text>
         </Tappable>
       </View>
     );
   }
-
-  const heart = (
-    <Tappable
-      onPress={onLike}
-      accessibilityRole="button"
-      accessibilityLabel="Favorite"
-      accessibilityState={{ selected: liked }}
-      style={s.heart}
-      pressedStyle={s.pressed}
-    >
-      <HeartIcon liked={liked} size={icon.social.size} stroke={icon.social.stroke} color={liked ? color.like : color.ink} />
-    </Tappable>
-  );
 
   if (!available) {
-    const message =
-      status === "IN_TRADE"
-        ? "This item is in a trade"
-        : status === "TRADED" || status === "SWAPPED"
-          ? "This item has been traded"
-          : "This item is no longer available";
-    return (
-      <View style={s.barRow}>
-        {heart}
-        {inert(message)}
-      </View>
+    return row(
+      inert(
+        status === "IN_TRADE"
+          ? "This item is in a trade"
+          : status === "TRADED" || status === "SWAPPED"
+            ? "This item has been traded"
+            : "No longer available",
+      ),
     );
   }
-
-  if (checkingAvailability && action === "SEND_OFFER") {
-    return (
-      <View style={s.barRow}>
-        {heart}
-        {inert("Checking availability…")}
-      </View>
-    );
-  }
-
-  // Your shop's listing, or your own while acting as a shop: one person on
-  // both sides, which the server refuses. Say why instead of "Not available".
-  if (ownAccount) {
-    return (
-      <View style={s.barRow}>
-        {heart}
-        {inert("You can't offer to your own account")}
-      </View>
-    );
-  }
-
-  if (!canOffer || action === "UNAVAILABLE") {
-    return (
-      <View style={s.barRow}>
-        {heart}
-        {inert("Not available")}
-      </View>
-    );
-  }
-
-  if (ended) {
-    return (
-      <View style={s.barRow}>
-        {heart}
-        {inert("This listing has ended")}
-      </View>
-    );
-  }
-
-  // THIS ITEM IS ALREADY OFFERED TO YOU: lead to that offer (accept or
-  // decline it there) rather than to a new one. Your own pending offer on
-  // this listing still comes first.
-  if (incomingOfferId && !existingOfferId) {
-    return (
-      <View style={s.barRow}>
-        {heart}
-        <Tappable
-          onPress={() => onSeeIncoming(incomingOfferId)}
-          accessibilityRole="button"
-          style={s.action}
-          pressedStyle={s.pressed}
-        >
-          <Text style={[textStyle(type.primaryButton), s.barLabel, { color: color.onGreen }]} numberOfLines={2}>
-            See their offer
-          </Text>
-        </Tappable>
-      </View>
-    );
-  }
-
-  // Shop mode, shop not verified: only verified shops send offers. The button
-  // stays visible but inactive, with the reason under it.
-  if (sendAs.shopName && !sendAs.shopVerified && !existingOfferId) {
-    return (
-      <View>
-        <View style={s.barRow}>
-          {heart}
-          {inert(`Send offer as ${sendAs.shopName}`)}
-        </View>
-        <Text style={[textStyle(type.gridMeta), s.lockedBody]}>
-          Only verified shops can send offers. Switch to your personal profile to send one.
-        </Text>
-      </View>
-    );
-  }
-
-  // One pending offer per person: another of the viewer's own accounts has one.
-  if (sendAs.otherAccount && !existingOfferId) {
-    return (
-      <View>
-        <View style={s.barRow}>
-          {heart}
-          {inert("Offer already sent")}
-        </View>
-        <Text style={[textStyle(type.gridMeta), s.lockedBody]}>
-          You already have an offer on this listing as {sendAs.otherAccount}. Switch to {sendAs.otherAccount} to see it.
-        </Text>
-      </View>
-    );
-  }
-
-  if (lock) {
-    // It replaces the offer button rather than sitting beside it: a locked
-    // line above a live "Send offer" would be the contradiction the server
-    // then resolves with a 403. It must not imply a purchase is possible
-    // today — the Premium screen says payments are not open yet.
+  if (checkingAvailability && action === "SEND_OFFER") return row(inert("Checking…"));
+  if (ownAccount) return row(inert("Your own account"), "You can't offer to your own account.");
+  if (!canOffer || action === "UNAVAILABLE") return row(inert("Not available"));
+  if (ended) return row(inert("This listing has ended"));
+  if (incomingOfferId && !existingOfferId) return row(green("See their offer", () => onSeeIncoming(incomingOfferId)));
+  // The lock comes before the other-account notes: an account without
+  // Premium can't offer here, whatever another of your accounts has sent.
+  if (lock && !existingOfferId) {
+    // Board 3d: the lock replaces Send offer. It never implies a purchase is
+    // possible today; the Premium sheet says payments are not open yet.
     const c = lock.kind === "vip" ? vipCopy : premiumCopy;
-    return (
-      <View>
-        <View style={s.barRow}>
-          {heart}
-          <Tappable
-            onPress={lock.onPress}
-            accessibilityRole="button"
-            accessibilityLabel={c.a11y(lock.bracket)}
-            style={[s.action, s.actionInert, s.actionLocked]}
-            pressedStyle={s.pressed}
-          >
-            <LockIcon size={icon.danger.size} stroke={icon.danger.stroke} color={color.inkSecondary} />
-            <Text style={[textStyle(type.primaryButton), s.barLabel, { color: color.inkSecondary, flexShrink: 1 }]} numberOfLines={2}>
-              {c.bar}
-            </Text>
-          </Tappable>
-        </View>
-        <Text style={[textStyle(type.gridMeta), s.lockedBody]} onPress={lock.onPress}>
-          {c.body(lock.bracket, lock.owner)} <Text style={s.lockedLink}>{c.see}</Text>
-        </Text>
-      </View>
-    );
-  }
-
-  return (
-    <View style={s.barRow}>
-      {heart}
+    return row(
       <Tappable
-        onPress={onOffer}
-        disabled={action !== "SEND_OFFER"}
+        onPress={lock.onPress}
         accessibilityRole="button"
-        accessibilityState={{ disabled: action !== "SEND_OFFER" }}
-        style={s.action}
+        accessibilityLabel={c.a11y(lock.bracket)}
+        style={[s.main, s.mainDark]}
         pressedStyle={s.pressed}
       >
-        <Text style={[textStyle(type.primaryButton), s.barLabel, { color: color.onGreen }]} numberOfLines={2}>
-          {/*
-            "See your offer", not "Update your offer". Nothing on the server can
-            change or withdraw a sent offer, so the button leads to §5.2's
-            pending-offer state rather than promising an edit.
-          */}
-          {existingOfferId ? "See your offer" : sendAs.shopName ? `Send offer as ${sendAs.shopName}` : "Send offer"}
+        <RdLock size={16} color={rd.yellow} w={2.4} />
+        <Text style={[s.mainText, { flexShrink: 1 }]} numberOfLines={1}>
+          {c.seeShort}
         </Text>
-      </Tappable>
+      </Tappable>,
+    );
+  }
+  if (sendAs.shopName && !sendAs.shopVerified && !existingOfferId) {
+    return row(
+      inert(`Send offer as ${sendAs.shopName}`),
+      "Only verified shops can send offers. Switch to your personal profile to send one.",
+    );
+  }
+  if (sendAs.otherAccount && !existingOfferId) {
+    return row(
+      inert("Offer already sent"),
+      `You already have an offer on this listing as ${sendAs.otherAccount}. Switch to ${sendAs.otherAccount} to see it.`,
+    );
+  }
+  return row(
+    green(
+      existingOfferId ? "See your offer" : sendAs.shopName ? `Send offer as ${sendAs.shopName}` : "Send offer",
+      onOffer,
+      action !== "SEND_OFFER",
+    ),
+  );
+}
+
+/** "3 days ago", "2 hours ago", "just now". */
+function ago(iso: string): string {
+  const then = Date.parse(iso);
+  if (!Number.isFinite(then)) return "";
+  const s = Math.max(0, Math.floor((Date.now() - then) / 1000));
+  if (s < 60) return "just now";
+  const unit = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"} ago`;
+  if (s < 3600) return unit(Math.floor(s / 60), "minute");
+  if (s < 86400) return unit(Math.floor(s / 3600), "hour");
+  if (s < 86400 * 30) return unit(Math.floor(s / 86400), "day");
+  if (s < 86400 * 365) return unit(Math.floor(s / (86400 * 30)), "month");
+  return unit(Math.floor(s / (86400 * 365)), "year");
+}
+
+/** "5:12 PM" today; "Nov 28, 5:12 PM" before today. */
+function clockTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  let h = d.getHours();
+  const m = d.getMinutes().toString().padStart(2, "0");
+  const ampm = h >= 12 ? "PM" : "AM";
+  h = h % 12 || 12;
+  const time = `${h}:${m} ${ampm}`;
+  const today = new Date();
+  if (d.toDateString() === today.toDateString()) return time;
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${months[d.getMonth()]} ${d.getDate()}, ${time}`;
+}
+
+/** The photo's red "47 min left" badge (board 2f), once a minute. */
+function LeftBadge({ expiresAt }: { expiresAt: string }) {
+  const minutes = useLiveDerived((now) => Math.ceil(secondsLeft(expiresAt, now) / 60));
+  const label = minutes >= 60 ? `${Math.floor(minutes / 60)} h left` : `${Math.max(1, minutes)} min left`;
+  return <Text style={s.timeBadgeText}>{label}</Text>;
+}
+
+/** Board 2f's countdown card: "Closes in 47:12", then it's gone. */
+function ClosingCard({ perishable, onEnd }: { perishable: NonNullable<Item["perishable"]>; onEnd?: () => void }) {
+  const left = useLiveDerived((now) => secondsLeft(perishable.expiresAt, now));
+  const ranOut = useRef(false);
+  useEffect(() => {
+    if (left <= 0 && !ranOut.current) {
+      ranOut.current = true;
+      onEnd?.();
+    }
+  }, [left, onEnd]);
+  const total = Math.max(1, perishable.tradeWithinHours * 3600);
+  const pct = Math.max(0, Math.min(1, left / total));
+  const clock = left >= 3600 ? formatCountdown(left).replace(/^0/, "") : formatCountdown(left).slice(3);
+  return (
+    <View style={s.closingCard} accessibilityLiveRegion="none">
+      <View style={s.closingHead}>
+        <RdClock size={18} color={rd.red} w={2.2} />
+        <Text style={s.closingText}>{`Closes in ${clock}`}</Text>
+        <Text style={s.closingNote}>then it&apos;s gone</Text>
+      </View>
+      <View style={s.closingTrack}>
+        <View style={[s.closingFill, { width: `${Math.round(pct * 100)}%` }]} />
+      </View>
     </View>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={s.detailRow}>
+      <Text style={s.detailLabel}>{label}</Text>
+      <Text style={s.detailValue}>{value}</Text>
+    </View>
+  );
+}
+
+/**
+ * One numbered hub under the map (board 3b). A hub that is no longer a Safe
+ * Hub is struck through and gets no directions.
+ */
+function HubLine({ hub, n }: { hub: SafeZoneHub; n: number }) {
+  // "2.1 km" from where the phone is, when it already knows (design gap 3b).
+  const here = useHere();
+  const km = here && hub.isActive ? formatDistanceKm(distanceKm(here.latitude, here.longitude, hub)) : null;
+  return (
+    <View style={s.hubLine}>
+      <View style={[s.hubNum, !hub.isActive && { backgroundColor: rd.muted }]}>
+        <Text style={s.hubNumText}>{n}</Text>
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={[s.hubName, !hub.isActive && s.struck]} numberOfLines={1}>
+          {hub.name}
+        </Text>
+        <Text style={s.hubSub} numberOfLines={1}>
+          {hub.isActive ? [km, hub.typeLabel, hub.landmark].filter(Boolean).join(" · ") : "No longer a Safe Hub, agree somewhere else"}
+        </Text>
+      </View>
+      {hub.isActive ? (
+        <Tappable onPress={() => void directionsTo(hub)} accessibilityRole="link" accessibilityLabel={`Directions to ${hub.name}`} hitSlop={8}>
+          <Text style={s.hubGo}>Directions</Text>
+        </Tappable>
+      ) : null}
+    </View>
+  );
+}
+
+/** "Marco Dizon / Trusted · 14 trades · 4.9 rating / View profile". */
+function OwnerLine({ owner, onPress }: { owner: Item["owner"]; onPress: () => void }) {
+  const org = owner.org;
+  const name = org ? org.name : owner.name;
+  const photo = org ? org.logoUrl : owner.avatar;
+  const tier = owner.trustTier ? owner.trustTier.replace(/ Trader$/, "") : null;
+  const meta = org
+    ? [businessCategoryLabel(org.businessCategory), org.verified ? "Verified shop" : null].filter(Boolean).join(" · ")
+    : [
+        tier,
+        `${owner.totalTrades} ${owner.totalTrades === 1 ? "trade" : "trades"}`,
+        owner.rating > 0 ? `${owner.rating.toFixed(1)} rating` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+  return (
+    <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name}. ${meta}. View profile.`} style={s.ownerLine} pressedStyle={s.pressed}>
+      {photo ? (
+        <Image source={{ uri: sizedImage(photo, "thumb") }} contentFit="cover" style={s.ownerAvatar} />
+      ) : (
+        <View style={[s.ownerAvatar, { backgroundColor: org ? "#f4efe4" : rd.yellow }]}>
+          <Text style={s.ownerInitial}>{initials(name).charAt(0)}</Text>
+        </View>
+      )}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+          <Text style={s.ownerName} numberOfLines={1}>
+            {name}
+          </Text>
+          {org?.verified ? <RdCheckBadge size={15} /> : null}
+          {owner.premium ? <PremiumTag /> : null}
+        </View>
+        <Text style={s.ownerMeta} numberOfLines={1}>
+          {meta}
+        </Text>
+      </View>
+      <Text style={s.ownerLink}>View profile</Text>
+    </Tappable>
+  );
+}
+
+/** A small tile with its bracket on the photo ("B2"), for 3b's two shelves. */
+function MiniTile({ item, height, withText, onPress }: { item: Item; height: number; withText?: boolean; onPress: () => void }) {
+  const bracket = item.valueLeaves !== null ? bracketOf(item.valueLeaves) : null;
+  const area = listingArea(item);
+  return (
+    <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={item.title} style={{ flex: 1, gap: 3 }} pressedStyle={s.pressed}>
+      <View style={[s.miniPhoto, { height }]}>
+        {item.images[0] ? <Image source={{ uri: sizedImage(item.images[0], "card") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+        {bracket !== null ? (
+          <View style={s.miniBadge}>
+            <Text style={s.miniBadgeText}>{`B${bracket}`}</Text>
+          </View>
+        ) : null}
+      </View>
+      {withText ? (
+        <>
+          <Text style={s.miniTitle} numberOfLines={1}>
+            {item.title}
+          </Text>
+          {area ? <Text style={s.miniMeta}>{area}</Text> : null}
+        </>
+      ) : null}
+    </Tappable>
   );
 }
 
@@ -1576,14 +1514,14 @@ const s = StyleSheet.create({
     width: size.detail.overlayButton,
     height: size.detail.overlayButton,
     borderRadius: size.detail.overlayButton / 2,
-    backgroundColor: color.captionFill,
+    backgroundColor: rd.photoButton,
     alignItems: "center",
     justifyContent: "center",
   },
   // The kebab glyph is vertical; the photo's "more" is the horizontal ⋯.
   horizontal: { transform: [{ rotate: "90deg" }] },
 
-  body: { paddingHorizontal: space.detail.x, paddingTop: space.detail.photoToBody },
+  body: { paddingHorizontal: 16, paddingTop: 14, gap: 12 },
   reviewBanner: {
     flexDirection: "row",
     alignItems: "center",
@@ -1665,13 +1603,13 @@ const s = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    minHeight: size.detail.dangerRow,
+    minHeight: 40,
     alignSelf: "flex-start",
   },
 
   // A hairline above, not a box around.
   // Where you'd meet, compact (4 Nov 2026): each hub one white card.
-  section: { marginTop: 20, gap: 10 },
+  section: { borderTopWidth: 1, borderTopColor: rd.line, paddingTop: 12, gap: 8 },
   meetAt: { color: color.inkSecondary },
   hubBlock: {
     padding: 14,
@@ -1693,6 +1631,7 @@ const s = StyleSheet.create({
   lookingForTitle: { fontFamily: font.sansBold, fontSize: 13, letterSpacing: 0.4, color: color.inkSecondary },
   lookingForChips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   lookingForChip: { height: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: color.controlLineStrong, justifyContent: "center" },
+  includedChip: { flexDirection: "row", alignItems: "center", gap: 6, height: 32, paddingLeft: 10, paddingRight: 12, borderRadius: 16, borderWidth: 1, borderColor: color.controlLineStrong, backgroundColor: rd.white },
   lookingForChipText: { fontFamily: font.sansMedium, fontSize: 13, color: color.ink },
   sellerCard: { marginTop: 16, borderRadius: 18, borderWidth: 1, borderColor: color.controlLine, backgroundColor: color.searchSurface, overflow: "hidden" },
   askInCard: { alignSelf: "stretch", borderTopWidth: 1, borderTopColor: color.divider, paddingHorizontal: 14 },
@@ -1722,19 +1661,18 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   menuActionLabel: { color: color.ink, fontWeight: "600" },
-  hubName: { marginTop: space.detail.hubNameToLandmark },
+  hubName: { fontFamily: rf.semi, fontSize: 14.5, color: rd.ink },
   hubNote: { marginTop: space.detail.hubNameToLandmark, color: color.inkSecondary },
   struck: { textDecorationLine: "line-through" },
 
   /* 16:10 — wide enough to hold two hubs on opposite sides of the channel,
      short enough that the note above it stays on screen with it. */
   mapPreview: {
-    aspectRatio: 16 / 10,
-    marginTop: space.detail.headingToBody + 2,
-    borderRadius: radius.gridPhoto,
+    borderRadius: 10,
     overflow: "hidden",
-    borderWidth: border.hairline,
-    borderColor: color.divider,
+    borderWidth: 1,
+    borderColor: rd.line,
+    backgroundColor: rd.field,
   },
   mapSurface: { flex: 1, borderRadius: 0 },
 
@@ -1759,18 +1697,18 @@ const s = StyleSheet.create({
   },
 
   photoScrim: { position: "absolute", top: 0, left: 0, right: 0 },
-  scrolledBar: { height: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: 6, gap: 4 },
+  scrolledBar: { flexDirection: "row", alignItems: "center", paddingVertical: 6, paddingHorizontal: 8, gap: 8 },
   scrolledButton: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  scrolledTitle: { flex: 1, fontFamily: font.displaySemi, fontSize: 17, color: color.ink },
+  scrolledTitle: { flex: 1, fontFamily: rf.bold, fontSize: 15, color: rd.ink },
   statusBackdrop: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
     zIndex: 3,
-    backgroundColor: color.surface,
-    borderBottomWidth: border.hairline,
-    borderBottomColor: color.divider,
+    backgroundColor: rd.white,
+    borderBottomWidth: 1,
+    borderBottomColor: rd.line,
   },
   bar: {
     position: "absolute",
@@ -1778,13 +1716,13 @@ const s = StyleSheet.create({
     right: 0,
     bottom: 0,
     zIndex: 2,
-    paddingHorizontal: space.detail.x,
-    paddingTop: space.detail.actionBarY,
-    backgroundColor: color.surface,
-    borderTopWidth: border.hairline,
-    borderTopColor: color.divider,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    backgroundColor: rd.white,
+    borderTopWidth: 1,
+    borderTopColor: rd.line,
   },
-  barRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  barRow: { flexDirection: "row", alignItems: "stretch", gap: 8 },
   // 54 square, bordered, white (4 Nov 2026), beside a 54-high Send offer.
   heart: {
     width: 54,
@@ -1833,4 +1771,72 @@ const s = StyleSheet.create({
     backgroundColor: color.skeleton,
   },
   skeletonLine: { borderRadius: 4, backgroundColor: color.skeletonSoft },
+
+  /* Phase 2 listing page (boards 3, 3b, 2f, 2g, 3d). */
+  dots: { fontFamily: rf.bold, fontSize: 18, lineHeight: 20, color: rd.ink, letterSpacing: 1 },
+  timeBadge: {
+    position: "absolute",
+    left: 12,
+    bottom: 12,
+    backgroundColor: rd.red,
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+  },
+  timeBadgeText: { fontFamily: rf.bold, fontSize: 12.5, color: rd.white },
+  p: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2 },
+  h1: { fontFamily: rf.bold, fontSize: 22, lineHeight: 28, color: rd.ink },
+  h2: { fontFamily: rf.bold, fontSize: 16, lineHeight: 21, color: rd.ink },
+  chipLine: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 6 },
+  bracketChip: { backgroundColor: rd.field, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
+  bracketChipText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  muted14: { fontFamily: rf.regular, fontSize: 14, color: rd.muted, flexShrink: 1 },
+  placed: { fontFamily: rf.regular, fontSize: 13, color: rd.muted, marginTop: 4 },
+  closingCard: { borderWidth: 1, borderColor: rd.redLine, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, gap: 8 },
+  closingHead: { flexDirection: "row", alignItems: "center", gap: 8 },
+  closingText: { fontFamily: rf.bold, fontSize: 15, color: rd.red },
+  closingNote: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  closingTrack: { height: 5, borderRadius: 3, backgroundColor: rd.redTrack, overflow: "hidden" },
+  closingFill: { height: 5, borderRadius: 3, backgroundColor: rd.red },
+  endedCard: { flexDirection: "row", alignItems: "flex-start", gap: 10, backgroundColor: rd.ended, borderRadius: 12, padding: 12 },
+  cardTitle: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
+  cardBody: { fontFamily: rf.regular, fontSize: 13, lineHeight: 18, color: rd.ink2, marginTop: 2 },
+  lockCard: { flexDirection: "row", alignItems: "flex-start", gap: 12, borderWidth: 1, borderColor: rd.line, borderRadius: 12, padding: 12 },
+  lockSquare: { width: 36, height: 36, borderRadius: 10, backgroundColor: rd.yellow, alignItems: "center", justifyContent: "center" },
+  lockTitle: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
+  lockBody: { fontFamily: rf.regular, fontSize: 13, lineHeight: 18, color: rd.ink2, marginTop: 2 },
+  details: { gap: 6 },
+  detailRow: { flexDirection: "row", alignItems: "flex-start" },
+  detailLabel: { width: 96, fontFamily: rf.regular, fontSize: 14, color: rd.muted },
+  detailValue: { flex: 1, fontFamily: rf.medium, fontSize: 14, color: rd.ink },
+  sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  link: { fontFamily: rf.semi, fontSize: 14, color: rd.green },
+  small: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  hubLine: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
+  hubNum: { width: 26, height: 26, borderRadius: 13, backgroundColor: rd.green, alignItems: "center", justifyContent: "center" },
+  hubNumText: { fontFamily: rf.bold, fontSize: 13, color: rd.white },
+  hubSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 1 },
+  hubGo: { fontFamily: rf.semi, fontSize: 13.5, color: rd.green },
+  ownerLine: { flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: 1, borderTopColor: rd.line, paddingTop: 12 },
+  ownerAvatar: { width: 44, height: 44, borderRadius: 22, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  ownerInitial: { fontFamily: rf.bold, fontSize: 18, color: rd.ink },
+  ownerName: { fontFamily: rf.bold, fontSize: 15, color: rd.ink, flexShrink: 1 },
+  ownerMeta: { fontFamily: rf.regular, fontSize: 13, color: rd.muted, marginTop: 1 },
+  ownerLink: { fontFamily: rf.bold, fontSize: 14, color: rd.green },
+  three: { flexDirection: "row", gap: 8 },
+  two: { flexDirection: "row", gap: 10 },
+  miniPhoto: { borderRadius: 8, overflow: "hidden", backgroundColor: rd.field },
+  miniBadge: { position: "absolute", left: 6, bottom: 6, backgroundColor: rd.scrimBadge, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
+  miniBadgeText: { fontFamily: rf.bold, fontSize: 11, color: rd.white },
+  miniTitle: { fontFamily: rf.semi, fontSize: 14, color: rd.ink },
+  miniMeta: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
+  scrolledThumb: { width: 32, height: 32, borderRadius: 6, backgroundColor: rd.field },
+  main: { flex: 1, minHeight: 48, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 12, backgroundColor: rd.green, alignItems: "center", justifyContent: "center" },
+  mainInert: { backgroundColor: rd.control },
+  mainDark: { backgroundColor: rd.ink, flexDirection: "row", gap: 8 },
+  mainText: { fontFamily: rf.bold, fontSize: 15, color: rd.white, textAlign: "center" },
+  secondary: { minHeight: 48, borderRadius: 10, paddingHorizontal: 18, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
+  secondaryText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  save: { width: 48, minHeight: 48, borderRadius: 10, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
+  barNote: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 6 },
 });

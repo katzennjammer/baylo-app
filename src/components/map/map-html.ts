@@ -79,6 +79,8 @@ export interface MapHub {
    * Optional so item-detail and listing maps stay unmarked.
    */
   nearby?: boolean;
+  /** Live listings offered here, for a green count on the pin (30 Nov 2026). */
+  listings?: number;
 }
 
 export interface MapUserLocation {
@@ -339,6 +341,8 @@ export function buildMapHtml({
     align-items: center;
     justify-content: center;
   }
+  /* Listings at this hub (30 Nov 2026): a small green count after the name. */
+  .baylo-label .cnt { margin-left: 2px; background: #0F6A24; color: #fff; border-radius: 999px; padding: 1px 6px; font-size: 11px; font-weight: 800; line-height: 15px; }
   .baylo-label.is-inactive { color: #8C8A7E; text-decoration: line-through; }
   .baylo-label.is-inactive .disc { background: #F1EFE8; }
   .baylo-label.is-nearby { box-shadow: 0 0 0 2px #3DBE5A, 0 2px 8px rgba(20, 20, 15, 0.24); }
@@ -505,6 +509,7 @@ export function buildMapHtml({
           '</g>' +
         '</svg></span>' +
         esc(label) +
+        (hub.listings > 0 ? '<span class="cnt">' + (hub.listings > 99 ? "99+" : hub.listings) + '</span>' : '') +
       '</div>'
     );
   }

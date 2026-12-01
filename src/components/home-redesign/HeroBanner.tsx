@@ -39,69 +39,10 @@ export function HeroBanner({
   onViewTrades: () => void;
   onExploreFood: () => void;
 }) {
-  const focused = useIsFocused();
-  const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
-  const [powerSaver, setPowerSaver] = useState<boolean | null>(null);
-  const [foreground, setForeground] = useState(AppState.currentState === "active");
+  const { focused, foreground, reduceMotion, powerSaver } = useMascotMotion();
   const [videoFailed, setVideoFailed] = useState(false);
   const textOpacity = useRef(new Animated.Value(0)).current;
   const hasRevealedMessage = useRef(false);
-
-  useEffect(() => {
-    let alive = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then(
-      (enabled) => {
-        if (alive) setReduceMotion(enabled);
-      },
-      (error: unknown) => {
-        console.warn("[home mascot] reduced-motion status could not be read:", error);
-        if (alive) setReduceMotion(false);
-      },
-    );
-    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
-    return () => {
-      alive = false;
-      subscription.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!batteryKit) {
-      setPowerSaver(false);
-      return;
-    }
-
-    let alive = true;
-    let subscription: ReturnType<typeof batteryKit.addLowPowerModeListener> | null = null;
-    try {
-      subscription = batteryKit.addLowPowerModeListener(({ lowPowerMode }) => {
-        setPowerSaver(lowPowerMode);
-      });
-      void batteryKit.isLowPowerModeEnabledAsync().then(
-        (enabled) => {
-          if (alive) setPowerSaver(enabled);
-        },
-        (error: unknown) => {
-          console.warn("[home mascot] power-saver status could not be read:", error);
-          if (alive) setPowerSaver(false);
-        },
-      );
-    } catch (error) {
-      console.warn("[home mascot] power-saver monitoring could not start:", error);
-      setPowerSaver(false);
-    }
-    return () => {
-      alive = false;
-      subscription?.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      setForeground(state === "active");
-    });
-    return () => subscription.remove();
-  }, []);
 
   const message =
     pendingTradeCount !== null && pendingTradeCount > 0
@@ -200,7 +141,78 @@ export function HeroBanner({
   );
 }
 
-function MascotFallback() {
+/**
+ * Whether Chiggy's wave video may play: the screen is focused, the app is in
+ * the foreground, and neither reduced motion nor power saving is on. Shared by
+ * this banner and the Home header (HomeHeader.tsx, 30 Nov 2026). Null for the
+ * two settings means "not read yet": play nothing until both are known.
+ */
+export function useMascotMotion() {
+  const focused = useIsFocused();
+  const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
+  const [powerSaver, setPowerSaver] = useState<boolean | null>(null);
+  const [foreground, setForeground] = useState(AppState.currentState === "active");
+
+  useEffect(() => {
+    let alive = true;
+    void AccessibilityInfo.isReduceMotionEnabled().then(
+      (enabled) => {
+        if (alive) setReduceMotion(enabled);
+      },
+      (error: unknown) => {
+        console.warn("[home mascot] reduced-motion status could not be read:", error);
+        if (alive) setReduceMotion(false);
+      },
+    );
+    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", setReduceMotion);
+    return () => {
+      alive = false;
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!batteryKit) {
+      setPowerSaver(false);
+      return;
+    }
+
+    let alive = true;
+    let subscription: ReturnType<typeof batteryKit.addLowPowerModeListener> | null = null;
+    try {
+      subscription = batteryKit.addLowPowerModeListener(({ lowPowerMode }) => {
+        setPowerSaver(lowPowerMode);
+      });
+      void batteryKit.isLowPowerModeEnabledAsync().then(
+        (enabled) => {
+          if (alive) setPowerSaver(enabled);
+        },
+        (error: unknown) => {
+          console.warn("[home mascot] power-saver status could not be read:", error);
+          if (alive) setPowerSaver(false);
+        },
+      );
+    } catch (error) {
+      console.warn("[home mascot] power-saver monitoring could not start:", error);
+      setPowerSaver(false);
+    }
+    return () => {
+      alive = false;
+      subscription?.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      setForeground(state === "active");
+    });
+    return () => subscription.remove();
+  }, []);
+
+  return { focused, foreground, reduceMotion, powerSaver };
+}
+
+export function MascotFallback() {
   return (
     <Image
       source={MASCOT.celebrate}
@@ -213,7 +225,7 @@ function MascotFallback() {
   );
 }
 
-function WaveVideo({ focused, onFailure }: { focused: boolean; onFailure: () => void }) {
+export function WaveVideo({ focused, onFailure }: { focused: boolean; onFailure: () => void }) {
   if (!videoKit) return null;
   return <WaveVideoInner focused={focused} onFailure={onFailure} />;
 }

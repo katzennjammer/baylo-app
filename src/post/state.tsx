@@ -1,3 +1,4 @@
+import { cleanIncluded } from "../lib/included";
 import { createContext, useContext, useMemo, useReducer, type Dispatch } from "react";
 
 import {
@@ -190,8 +191,20 @@ export interface Detection {
 /* ─────────────────────────── the whole form ─────────────────────────── */
 
 export interface PostState {
-  /** 0-indexed. Seven steps, and the tick rail reads this directly. */
+  /**
+   * 0-indexed. FIVE steps since the redesign (30 Nov 2026): photos, details
+   * (what it is and its condition), value (and what you want back), hubs,
+   * review. `layout` marks a state written for the five; a draft without it
+   * was saved by the seven-step build and has its step mapped on restore.
+   */
   step: number;
+  layout?: 5;
+  /** The expired listing this draft relists (board 15c), if any. */
+  relistOf?: string;
+  /** The listing's own words. Optional; the title stands in when empty. */
+  description: string;
+  /** "Comes with" (1 Dec 2026): what the owner will bring. Labels, at most 8. */
+  included: string[];
 
   photos: Photo[];
   /** Which photo the hero and the step-2 reference tile show. */
@@ -297,6 +310,9 @@ export interface PostState {
 export function initialState(): PostState {
   return {
     step: 0,
+    layout: 5,
+    description: "",
+    included: [],
     photos: [],
     selectedPhoto: 0,
     detection: { phase: "idle", original: null, slow: false },
@@ -355,6 +371,9 @@ export type PostAction =
   | { type: "detect/brand-title"; value: string }
   | { type: "detect/undo" }
   | { type: "field/title"; value: string }
+  | { type: "field/description"; value: string }
+  /** Tap a "Comes with" chip: on if off, off if on. Typed labels arrive the same way. */
+  | { type: "field/included-toggle"; value: string }
   | { type: "field/category"; value: Category }
   /**
    * The Standard/Perishable toggle. ONE ACTION FOR BOTH DIRECTIONS, because
@@ -395,7 +414,38 @@ export type PostAction =
   | { type: "rate-limit/clear" }
   | { type: "restore"; state: PostState };
 
-export const LAST_STEP = 6;
+/** The description box's cap. The server takes more; a listing reads best short. */
+export const DESCRIPTION_MAX = 1000;
+
+export const LAST_STEP = 4;
+
+/**
+ * The categories a listing can be perishable in. The identify call guesses
+ * `perishable` on its own and can disagree with its own category: a
+ * colorblock backpack came back BAGS and perishable (30 Nov 2026). The
+ * category is the stronger read, so a "perishable" on anything that is not
+ * food, a plant, or not yet known is ignored. The toggle itself stays free:
+ * the person can still set a bag as perishable by hand.
+ */
+const PERISHABLE_CATEGORIES: ReadonlySet<Category> = new Set<Category>(["FOOD", "PLANTS", "OTHER"]);
+
+export function canBePerishable(category: Category | null | undefined): boolean {
+  return category == null || PERISHABLE_CATEGORIES.has(category);
+}
+
+/** A perishable only the photo chose goes back to Standard when the category rules it out. */
+function settlePrefilledPerishable(s: PostState): PostState {
+  if (!s.perishablePrefilled || !s.isPerishable || canBePerishable(s.category)) return s;
+  return { ...s, isPerishable: false, perishablePrefilled: false, quantity: "", quantityUnit: "PCS", tradeWithinHours: 24 };
+}
+
+/** The value step, which the post goes back to when its AI ticket is refused. */
+export const VALUE_STEP = 2;
+
+/** A seven-step draft's step, on the five steps. */
+export function stepFromSevenStep(step: number): number {
+  return [0, 1, 1, 2, 2, 3, 4][Math.max(0, Math.min(6, step))] ?? 0;
+}
 
 /**
  * Every transition, plus one rule applied after it: an AI suggestion whose
@@ -520,7 +570,7 @@ function step(s: PostState, a: PostAction): PostState {
         conditionPrefilled: true,
         // Perishable is preselected from the photo, with the amount it could
         // count, unless the person already set the item type themselves.
-        ...(a.result.perishable && !s.perishablePrefilled && !s.isPerishable && s.quantity === ""
+        ...(a.result.perishable && canBePerishable(a.result.category) && !s.perishablePrefilled && !s.isPerishable && s.quantity === ""
           ? {
               isPerishable: true,
               perishablePrefilled: true,
@@ -537,22 +587,22 @@ function step(s: PostState, a: PostAction): PostState {
       return { ...s, detection: { ...s.detection, phase: "failed", slow: false } };
 
     case "detect/correct":
-      return {
+      return settlePrefilledPerishable({
         ...s,
         detection: { ...s.detection, phase: "corrected" },
         category: a.category,
         title: a.title,
-      };
+      });
 
     case "detect/undo": {
       const original = s.detection.original;
       if (!original) return s;
-      return {
+      return settlePrefilledPerishable({
         ...s,
         detection: { ...s.detection, phase: "detected" },
         category: original.category,
         title: sentenceCase(original.name),
-      };
+      });
     }
 
     /* ── fields ── */
@@ -563,11 +613,21 @@ function step(s: PostState, a: PostAction): PostState {
       // so it is the one enforced.
       return { ...s, title: a.value.slice(0, rules.titleMax), titleEdited: true };
 
+    case "field/description":
+      return { ...s, description: a.value.slice(0, DESCRIPTION_MAX) };
+    case "field/included-toggle": {
+      const now = s.included ?? [];
+      const key = a.value.trim().toLowerCase();
+      const has = now.some((l) => l.toLowerCase() === key);
+      return { ...s, included: has ? now.filter((l) => l.toLowerCase() !== key) : cleanIncluded([...now, a.value]) };
+    }
+
     case "field/category":
       // A category change invalidates the valuation — the suggestion is a
       // function of (category, condition) and a stale one would put the slider
       // on a band the server will not accept.
-      return { ...s, category: a.value, valuation: null };
+      // A perishable the photo chose follows the category back to Standard.
+      return settlePrefilledPerishable({ ...s, category: a.value, valuation: null });
 
     case "field/condition":
       return {
@@ -756,7 +816,8 @@ function step(s: PostState, a: PostAction): PostState {
     case "restore":
       // A draft saved before AI valuation existed has neither field; absent
       // must read as "not asked yet", not as something else.
-      return { ...a.state, aiValuation: a.state.aiValuation ?? null, aiNotice: a.state.aiNotice ?? null };
+      // A draft saved with a bag wrongly set as perishable is put right too.
+      return settlePrefilledPerishable({ ...a.state, aiValuation: a.state.aiValuation ?? null, aiNotice: a.state.aiNotice ?? null });
 
     default:
       return s;
@@ -799,7 +860,7 @@ export function canAdvance(s: PostState): boolean {
       return s.photos.some(isPostable);
     case 1:
       return s.category !== null && s.title.trim().length >= rules.titleMin;
-    case 3:
+    case VALUE_STEP:
       // The suggestion always advances. A typed field only advances with a
       // number in it — an empty own-value field is not "use the suggestion",
       // it is nothing, and posting nothing would post the suggestion under a

@@ -1,6 +1,12 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Image } from "expo-image";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { RdBack } from "../src/components/market/glyphs";
+import { SwapIcon } from "../src/components/icons";
+import { sizedImage } from "../src/media/image-url";
+import { rd, rf } from "../src/theme/redesign";
 
 import { ApiError } from "../src/api/client";
 import {
@@ -20,19 +26,18 @@ import { BridgeConsentSheet } from "../src/components/offer/BridgeConsentSheet";
 import {
   Hairline,
   NavDone,
-  OfferBottomBar,
   OfferNav,
   OfferScreenHost,
-  PrimaryButton,
   Section,
   SectionLabel,
   SendingButton,
   useOfferBoard,
 } from "../src/components/offer/chrome";
 import * as copy from "../src/components/offer/copy";
+import { OFFER_REPLY_DAYS } from "../src/components/offer/copy";
 import { OfferSheet, PickerBody } from "../src/components/offer/OfferSheet";
 import { PickerRow } from "../src/components/offer/PickerRow";
-import { ChangeLink, HubRow, ItemRow } from "../src/components/offer/rows";
+import { ChangeLink, ItemRow } from "../src/components/offer/rows";
 import {
   LoadFailedPanel,
   NoItemsState,
@@ -42,10 +47,7 @@ import {
   SettlementSkeleton,
 } from "../src/components/offer/states";
 import { bracketLabel } from "../src/lib/brackets";
-import { CONDITIONS } from "../src/api/browse";
-import { TradeTickets } from "../src/components/offer/TradeTickets";
 import { Tappable } from "../src/components/Tappable";
-import { color } from "../src/theme/tokens";
 import { displayedBridgeFee, openPremium, premiumGateReason } from "../src/lib/premium";
 import { grouped, shelfMisses } from "../src/lib/gap";
 import { offerAllowed, type OfferTerms } from "../src/lib/trade-rules";
@@ -90,6 +92,7 @@ import {
  */
 export default function OfferScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { itemId } = useLocalSearchParams<{ itemId?: string; title?: string }>();
 
   const { context: liveContext, isPending, isError, error, refetch } = useOfferContext(itemId);
@@ -513,145 +516,154 @@ export default function OfferScreen() {
 
   const sending = send.isPending || sent;
 
-  return (
-    <OfferScreenHost imeInset={0} dimmed={sending}>
-      <OfferNav
-        title={copy.chrome.navTitle}
-        subtitle={`To ${context.item.owner.name}${context.item.owner.rating > 0 ? ` · ★ ${context.item.owner.rating.toFixed(1)}` : ""}`}
-        // "Sending": the back control is REMOVED, not disabled.
-        onBack={sending ? null : () => router.back()}
-      />
+  const others = context.myItems.filter((i) => i.id !== chosen.id).slice(0, 8);
+  const footnote = sending
+    ? copy.sending.footnote(proposerFee)
+    : proposerFee > 0
+      ? context.balance >= proposerFee
+        ? copy.footnote.heldFrom(proposerFee, context.balance, owner)
+        : copy.consent.shortBody(proposerFee, context.balance)
+      : receiverFee > 0
+        ? copy.footnote.theyPay(owner)
+        : `${owner} has ${OFFER_REPLY_DAYS} days to answer. You can withdraw any time before that.`;
 
-      <ScrollView scrollEnabled={!sending} keyboardShouldPersistTaps="handled">
+  return (
+    <View style={[rs.screen, { paddingTop: insets.top }]} pointerEvents={sending ? "none" : "auto"}>
+      <View style={rs.nav}>
+        {sending ? (
+          <View style={rs.navBack} />
+        ) : (
+          <Tappable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back to the listing" style={rs.navBack}>
+            <RdBack size={22} color={rd.ink} />
+          </Tappable>
+        )}
+        <Text style={rs.navTitle} numberOfLines={1} accessibilityRole="header">{`Offer to ${owner}`}</Text>
+      </View>
+
+      <ScrollView scrollEnabled={!sending} keyboardShouldPersistTaps="handled" contentContainerStyle={rs.body}>
         {/* Shop mode (16 Nov 2026): say WHICH account this goes out as, and
             whose balance pays. The person's own offers show nothing new. */}
         {context.sendingAsShop ? (
-          <Section pad={offerSpace.section.offering}>
-            <SectionLabel>Sending as</SectionLabel>
-            <Text style={sendAsStyles.name} numberOfLines={1}>
+          <View style={[rs.card, { gap: 2 }]}>
+            <Text style={rs.label}>Sending as</Text>
+            <Text style={rs.h2} numberOfLines={1}>
               {context.sendingAsShop}
             </Text>
-            <Text style={sendAsStyles.meta}>
-              {`Shop balance: ${grouped(context.balance)} points · items from ${context.sendingAsShop}`}
-            </Text>
-          </Section>
-        ) : null}
-        {/* The trade as two equal tickets, the same picture the sent offer keeps. */}
-        <Section pad={offerSpace.section.offering}>
-          <TradeTickets
-            give={{ title: chosen.title, image: chosen.image, meta: copy.picker.rowMeta(yourBracket) }}
-            get={{
-              title: context.item.title,
-              image: context.item.images[0] ?? null,
-              meta: [conditionText(context.item.condition), theirBracket !== null ? bracketLabel(theirBracket) : null]
-                .filter(Boolean)
-                .join(" · "),
-            }}
-            onChange={sending ? undefined : () => setPicker(true)}
-          />
-
-          {/* The rule in one line: green when it costs nothing, warm when a
-              bridging fee is involved. */}
-          <View style={[styles.rule, terms.fee > 0 ? styles.ruleFee : styles.ruleFree]}>
-            <Text style={[textStyle(offerType.body), { color: terms.fee > 0 ? offerColor.deep : color.forest }]}>
-              <Text style={{ fontWeight: "700" }}>{copy.bracket.figure(terms.legality)}. </Text>
-              {terms.legality === "same"
-                ? copy.bracket.same(owner)
-                : terms.legality === "bridgeUp"
-                  ? context.balance >= proposerFee
-                    ? copy.bracket.bridgeUp(proposerFee, context.balance, owner)
-                    : copy.bracket.short(proposerFee, context.balance)
-                  : copy.bracket.bridgeDown(owner)}
-            </Text>
+            <Text style={rs.label}>{`Shop balance: ${grouped(context.balance)} points · items from ${context.sendingAsShop}`}</Text>
           </View>
-        </Section>
-
-        {/* The meet-up section. Always drawn when the listing names a hub. */}
-        {context.hubs.length > 0 ? (
-          <>
-            <Hairline />
-            <Section pad={offerSpace.section.settle}>
-              <SectionLabel>{copy.label.meet}</SectionLabel>
-              <View style={{ marginTop: offerSpace.labelToContent, gap: offerSpace.rowGap }}>
-                {context.hubs.map((h) => (
-                  <HubRow
-                    key={h.id}
-                    name={h.name}
-                    active={h.isActive}
-                    selected={hubId === h.id}
-                    onPress={() => setHubId(hubId === h.id ? null : h.id)}
-                  />
-                ))}
-              </View>
-            </Section>
-          </>
         ) : null}
 
-        <Hairline />
+        {/* Their item and yours, side by side. */}
+        <View style={[rs.card, rs.swap]}>
+          <Side
+            label="You give"
+            title={chosen.title}
+            image={chosen.image}
+            bracket={yourBracket}
+            mine
+            onPress={sending ? undefined : () => setPicker(true)}
+          />
+          <View style={rs.arrow} importantForAccessibility="no-hide-descendants">
+            <SwapIcon size={20} stroke={2} color={rd.muted} />
+          </View>
+          <Side label="You get" title={context.item.title} image={context.item.images[0] ?? null} bracket={theirBracket} />
+        </View>
 
-        <Section pad={offerSpace.section.settle}>
-          <SectionLabel>{copy.label.message}</SectionLabel>
-          <MessageField
+        {/* The terms, plain like a receipt. */}
+        <View style={[rs.card, { paddingVertical: 4, paddingHorizontal: 14 }]}>
+          <Term label="Brackets" value={`${yourBracket} for ${theirBracket}`} />
+          <Term
+            label="Bridging fee"
+            value={proposerFee > 0 ? `You pay ${grouped(proposerFee)} points` : receiverFee > 0 ? `${owner} pays ${grouped(receiverFee)} points` : "None"}
+          />
+          <Term label="Offer open for" value={`${OFFER_REPLY_DAYS} days`} last />
+        </View>
+
+        {/* Another of yours. Out of range ones are shown faded, with why. */}
+        {others.length > 0 ? (
+          <View style={rs.card}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+              <Text style={rs.h2}>Or offer something else</Text>
+              {context.myItems.length > others.length + 1 ? (
+                <Tappable onPress={() => setPicker(true)} accessibilityRole="button" hitSlop={8}>
+                  <Text style={rs.link}>See all</Text>
+                </Tappable>
+              ) : null}
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <MiniPick item={chosen} label={`Selected · B${yourBracket}`} selected />
+              {others.map((i) => {
+                const pending = context.pendingOfferedItemIds.has(i.id);
+                const ok = !pending && !!termsFor(context, i)?.allowed;
+                const short = i.title.split(/[\s,]+/)[0] ?? i.title;
+                const label = pending ? `${short} · offered` : ok ? `${short} · B${i.bracket}` : `${short} · too far`;
+                return <MiniPick key={i.id} item={i} label={label} faded={!ok} onPress={ok ? () => setChosenId(i.id) : undefined} />;
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
+
+        {/* Where to meet, and a word to them. */}
+        <View style={[rs.card, { gap: 8 }]}>
+          {context.hubs.length > 0 ? (
+            <>
+              <Text style={rs.h2}>Meet at</Text>
+              <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                {context.hubs.map((h) => {
+                  const on = hubId === h.id;
+                  return (
+                    <Tappable
+                      key={h.id}
+                      onPress={h.isActive ? () => setHubId(on ? null : h.id) : undefined}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on, disabled: !h.isActive }}
+                      accessibilityLabel={h.isActive ? h.name : `${h.name}, no longer a Safe Hub`}
+                      style={[rs.hub, on && rs.hubOn, !h.isActive && { opacity: 0.45 }]}
+                    >
+                      <Text style={[rs.hubText, on && { color: rd.white, fontFamily: rf.bold }, !h.isActive && rs.struck]}>{h.name}</Text>
+                    </Tappable>
+                  );
+                })}
+              </View>
+            </>
+          ) : null}
+          <Text style={rs.label}>{`Message to ${owner} (optional)`}</Text>
+          <TextInput
             value={message}
-            onChange={setMessage}
+            onChangeText={(v) => setMessage(v.slice(0, MAX_OFFER_MESSAGE))}
             onFocus={() => setMessageFocused(true)}
             onBlur={() => setMessageFocused(false)}
+            placeholder="Hi! Is Saturday afternoon okay?"
+            placeholderTextColor={rd.muted}
+            accessibilityLabel={`Message to ${owner}`}
+            style={rs.input}
+            maxLength={MAX_OFFER_MESSAGE}
           />
-          {/* One-tap starters. They add to what is typed, never replace it. */}
-          {!sending ? (
-            <View style={styles.starters}>
-              {MESSAGE_STARTERS.map((line) => (
-                <Tappable
-                  key={line}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Add "${line}" to your message`}
-                  onPress={() => setMessage((m) => (m.trim() ? `${m.trim()} ${line}` : line).slice(0, MAX_OFFER_MESSAGE))}
-                  style={styles.starter}
-                >
-                  <Text style={[textStyle(offerType.helper), { color: offerColor.ink }]}>{line}</Text>
-                </Tappable>
-              ))}
-            </View>
-          ) : null}
-        </Section>
+        </View>
       </ScrollView>
 
-      <OfferBottomBar
-        above={
-          failed !== null || send.isError ? (
-            <SendFailedPanel
-              owner={owner}
-              heldLeaves={proposerFee}
-              serverMessage={failed}
-              onRetry={onPrimary}
-              onKeep={() => {
-                setFailed(null);
-                send.reset();
-              }}
-            />
-          ) : undefined
-        }
-        footnote={
-          sending
-            ? copy.sending.footnote(proposerFee)
-            : proposerFee > 0
-              ? context.balance >= proposerFee
-                ? copy.footnote.heldFrom(proposerFee, context.balance, owner)
-                : copy.consent.shortBody(proposerFee, context.balance)
-              : receiverFee > 0
-                ? copy.footnote.theyPay(owner)
-                : copy.footnote.threeDays(owner)
-        }
-      >
+      <View style={[rs.bar, { paddingBottom: Math.max(18, insets.bottom) }]}>
+        {failed !== null || send.isError ? (
+          <SendFailedPanel
+            owner={owner}
+            heldLeaves={proposerFee}
+            serverMessage={failed}
+            onRetry={onPrimary}
+            onKeep={() => {
+              setFailed(null);
+              send.reset();
+            }}
+          />
+        ) : null}
         {sending ? (
           <SendingButton label={copy.sending.label} />
         ) : (
-          <PrimaryButton
-            label={proposerFee > 0 ? copy.button.sendWithFee(proposerFee) : copy.button.send}
-            onPress={onPrimary}
-          />
+          <Tappable onPress={onPrimary} accessibilityRole="button" style={rs.send} pressedStyle={{ opacity: 0.85 }}>
+            <Text style={rs.sendText}>{proposerFee > 0 ? copy.button.sendWithFee(proposerFee) : "Send offer"}</Text>
+          </Tappable>
         )}
-      </OfferBottomBar>
+        {footnote ? <Text style={rs.foot}>{footnote}</Text> : null}
+      </View>
 
       {picker ? (
         <Picker
@@ -677,9 +689,149 @@ export default function OfferScreen() {
           onDismiss={() => setConsentOpen(false)}
         />
       ) : null}
-    </OfferScreenHost>
+    </View>
   );
 }
+
+/* ───────────────────────── board 10's pieces ───────────────────────── */
+
+function Side({
+  label,
+  title,
+  image,
+  bracket,
+  mine,
+  onPress,
+}: {
+  label: string;
+  title: string;
+  image: string | null;
+  bracket: number;
+  mine?: boolean;
+  onPress?: () => void;
+}) {
+  const body = (
+    <>
+      <View style={[rs.sidePhoto, mine && rs.sidePhotoMine]}>
+        <View style={rs.sidePhotoInner}>
+          {image ? <Image source={{ uri: sizedImage(image, "card") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+        </View>
+      </View>
+      <Text style={rs.sideLabel}>{label}</Text>
+      <Text style={rs.sideTitle} numberOfLines={2}>
+        {title}
+      </Text>
+      <View style={rs.chip}>
+        <Text style={rs.chipText}>{bracketLabel(bracket)}</Text>
+      </View>
+    </>
+  );
+  return onPress ? (
+    <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${title}. Change item`} style={rs.side}>
+      {body}
+    </Tappable>
+  ) : (
+    <View style={rs.side} accessible accessibilityLabel={`${label}: ${title}, ${bracketLabel(bracket)}`}>
+      {body}
+    </View>
+  );
+}
+
+function Term({ label, value, last }: { label: string; value: string; last?: boolean }) {
+  return (
+    <View style={[rs.term, !last && rs.termRule]}>
+      <Text style={rs.termLabel}>{label}</Text>
+      <Text style={rs.termValue}>{value}</Text>
+    </View>
+  );
+}
+
+function MiniPick({
+  item,
+  label,
+  selected,
+  faded,
+  onPress,
+}: {
+  item: OfferableItem;
+  label: string;
+  selected?: boolean;
+  faded?: boolean;
+  onPress?: () => void;
+}) {
+  return (
+    <Tappable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected, disabled: !onPress && !selected }}
+      accessibilityLabel={`${item.title}. ${label}`}
+      style={[{ width: 84, gap: 4 }, faded && { opacity: 0.45 }]}
+    >
+      <View style={[rs.mini, selected && rs.miniOn]}>
+        {item.image ? <Image source={{ uri: sizedImage(item.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+      </View>
+      <Text style={[rs.miniText, selected && { fontFamily: rf.bold }]} numberOfLines={1}>
+        {label}
+      </Text>
+    </Tappable>
+  );
+}
+
+const rs = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: rd.field },
+  nav: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    padding: 8,
+    backgroundColor: rd.white,
+    borderBottomWidth: 1,
+    borderBottomColor: rd.line,
+  },
+  navBack: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  navTitle: { flex: 1, fontFamily: rf.bold, fontSize: 18, color: rd.ink },
+  body: { paddingTop: 10, paddingHorizontal: 12, paddingBottom: 16, gap: 10 },
+  card: { backgroundColor: rd.white, borderRadius: 14, padding: 12 },
+  swap: { flexDirection: "row", alignItems: "center", gap: 6 },
+  side: { flex: 1, minWidth: 0, alignItems: "center", gap: 6 },
+  sidePhoto: { width: 128, height: 118, borderRadius: 14, padding: 4, alignItems: "center", justifyContent: "center" },
+  sidePhotoMine: { borderWidth: 3, borderColor: rd.green },
+  sidePhotoInner: { width: 120, height: 110, borderRadius: 12, overflow: "hidden", backgroundColor: rd.field },
+  sideLabel: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
+  sideTitle: { fontFamily: rf.bold, fontSize: 14, lineHeight: 17, color: rd.ink, textAlign: "center" },
+  chip: { backgroundColor: rd.field, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
+  chipText: { fontFamily: rf.bold, fontSize: 12, color: rd.ink },
+  arrow: { width: 36, alignItems: "center" },
+  term: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 10 },
+  termRule: { borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
+  termLabel: { fontFamily: rf.regular, fontSize: 14, color: rd.muted },
+  termValue: { flexShrink: 1, textAlign: "right", fontFamily: rf.semi, fontSize: 14, color: rd.ink },
+  h2: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  link: { fontFamily: rf.semi, fontSize: 13.5, color: rd.green },
+  label: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
+  mini: { width: 84, height: 70, borderRadius: 8, overflow: "hidden", backgroundColor: rd.field },
+  miniOn: { borderWidth: 3, borderColor: rd.green },
+  miniText: { fontFamily: rf.semi, fontSize: 11.5, color: rd.ink },
+  hub: { borderWidth: 1, borderColor: "#d5dbd0", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  hubOn: { backgroundColor: rd.green, borderColor: rd.green },
+  hubText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink },
+  struck: { textDecorationLine: "line-through" },
+  input: {
+    borderWidth: 1,
+    borderColor: "#d5dbd0",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontFamily: rf.regular,
+    fontSize: 14,
+    color: rd.ink,
+  },
+  bar: { backgroundColor: rd.white, borderTopWidth: 1, borderTopColor: rd.line, paddingTop: 12, paddingHorizontal: 16, gap: 6 },
+  send: { backgroundColor: rd.green, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
+  sendText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
+  foot: { fontFamily: rf.regular, fontSize: 12, color: rd.muted, textAlign: "center" },
+});
 
 /* ───────────────────────────── the picker ───────────────────────────── */
 
@@ -740,28 +892,6 @@ function Picker({
     </OfferSheet>
   );
 }
-
-const MESSAGE_STARTERS = ["Free this weekend", "Is it still available?"] as const;
-
-function conditionText(value: string | null | undefined): string | null {
-  return CONDITIONS.find((c) => c.value === value)?.label ?? null;
-}
-
-const styles = StyleSheet.create({
-  rule: { marginTop: 14, padding: 12, borderRadius: 14 },
-  ruleFree: { backgroundColor: color.greenWash },
-  ruleFee: { backgroundColor: color.urgentWash },
-  starters: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
-  starter: {
-    height: 32,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: color.controlLineStrong,
-    backgroundColor: color.searchSurface,
-    justifyContent: "center",
-  },
-});
 
 /* ─────────────────────── the listing header ─────────────────────────── */
 
@@ -866,7 +996,3 @@ function MessageField({
   );
 }
 
-const sendAsStyles = StyleSheet.create({
-  name: { fontSize: 16, fontWeight: "600", color: color.ink, marginTop: 4 },
-  meta: { fontSize: 13, color: color.inkSecondary, marginTop: 2 },
-});

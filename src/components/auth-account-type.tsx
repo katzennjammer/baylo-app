@@ -113,7 +113,7 @@ export function AccountTypeStep({
           selected={value === "organization"}
           onPress={() => onChange("organization")}
           title="Organization / MSME"
-          body="Trade as a shop, co-op or non-profit. Once we have checked your business document, you can post and trade as your business and it gets a verified badge."
+          body="Trade as a shop or co-op. Once we have checked your business document, you can post and trade as your business and it gets a verified badge."
           tone="organization"
         />
       </View>

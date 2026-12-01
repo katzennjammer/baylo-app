@@ -5,7 +5,7 @@
  *
  *   npx tsx scripts/verify-search-helper.ts
  */
-import { matchSearch, toBrowseFilters, chipsOf, withoutChip, valueChipLabel } from "../src/search-helper/match";
+import { matchSearch, toBrowseFilters, chipsOf, withoutChip, valueChipLabel, talkReply } from "../src/search-helper/match";
 
 let failures = 0;
 function check(name: string, cond: boolean, detail?: unknown) {
@@ -96,6 +96,57 @@ console.log("phrasings");
 {
   const m = matchSearch("books games toys art music pets plants");
   check("categories capped at 5", m.filters.categories.length === 5, m.filters.categories);
+}
+
+console.log("small talk and questions");
+{
+  const talk = (s: string) => matchSearch(s).talk;
+  const cat = (s: string) => matchSearch(s).filters.categories;
+  check("hi -> greeting", talk("hi") === "greeting");
+  check("Hello po! -> greeting", talk("Hello po!") === "greeting");
+  check("maayong buntag -> greeting", talk("maayong buntag") === "greeting");
+  check("hi, I need a bike -> searches bikes", cat("hi, I need a bike")[0] === "BIKES" && talk("hi, I need a bike") === null);
+  check("thanks -> thanks", talk("thank you so much!") === "thanks" && talk("salamat") === "thanks");
+  check("bye -> bye", talk("ok bye") !== null);
+  check("ok -> yes", talk("ok") === "yes");
+  check("nevermind -> no", talk("nevermind") === "no");
+  check("insult -> rude", talk("you're useless") === "rude" && talk("bobo") === "rude");
+  check("who are you -> who", talk("who are you?") === "who" && talk("are you an AI") === "who");
+  check("what can you do -> help", talk("what can you do?") === "help" && talk("help pls") === "help" && talk("?") === "help");
+  check("keyboard mash -> gibberish", talk("asdfghjkl") === "gibberish" && talk("zzzzzz") === "gibberish" && talk("😂😂") === "gibberish");
+  check("@maria -> people", talk("@maria") === "people");
+  check("how do I trade? -> trade", talk("how do I trade?") === "trade");
+  check("what are safe hubs -> hub", talk("what are safe hubs") === "hub");
+  check("what are leaves? -> leaves", talk("what are leaves?") === "leaves");
+  check("what is a bracket -> bracket", talk("what is a bracket") === "bracket");
+  check("is this legit? -> safety", talk("is this legit?") === "safety");
+  check("I want to sell my bike -> sell", talk("I want to sell my bike") === "sell");
+  check("how much are bikes? -> searches bikes", cat("how much are bikes?")[0] === "BIKES");
+  for (const t of ["greeting", "thanks", "bye", "yes", "no", "rude", "who", "help", "gibberish", "sell", "people", "leaves", "trade", "hub", "bracket", "safety"] as const) {
+    if (!talkReply(t)) check(`reply for ${t}`, false);
+  }
+}
+
+console.log("everyday words, typos, pesos, not");
+{
+  check("Bisaya: pangita ko og sapatos -> CLOTHING", matchSearch("pangita ko og sapatos").filters.categories[0] === "CLOTHING");
+  check("barato -> cheap", matchSearch("barato nga selpon").filters.maxBracket === 2 && matchSearch("barato nga selpon").filters.categories[0] === "ELECTRONICS");
+  check("mahal -> Bracket 7 and up", matchSearch("expensive watch").filters.minBracket === 7);
+  check("bnew -> NEW", matchSearch("bnew phone").filters.condition === "NEW");
+  check("bag-o -> NEW, not BAGS", matchSearch("bag-o nga cellphone").filters.condition === "NEW" && !matchSearch("bag-o nga cellphone").filters.categories.includes("BAGS"));
+  const typo = matchSearch("sneakrs");
+  check("sneakrs -> CLOTHING, with a note", typo.filters.categories[0] === "CLOTHING" && typo.notes.length === 1, typo);
+  check("guitr -> MUSIC", matchSearch("guitr").filters.categories[0] === "MUSIC");
+  check("bake is not bike", !matchSearch("bake").filters.categories.includes("BIKES"));
+  const pesos = matchSearch("phone under 500 pesos");
+  check("500 pesos -> read as Leaves, with a note", pesos.filters.maxBracket !== null && pesos.notes.some((n) => n.includes("pesos")), pesos);
+  check("2k -> 2000", matchSearch("bike under 2k").filters.maxBracket === matchSearch("bike under 2000").filters.maxBracket);
+  const not = matchSearch("clothes not shoes");
+  check("not shoes -> shoes left out", not.notes.some((n) => n.includes("shoes")), not);
+  const no = matchSearch("toys no books");
+  check("no books -> only TOYS", JSON.stringify(no.filters.categories) === '["TOYS"]', no.filters);
+  check("mansanas -> FOOD", matchSearch("mansanas").filters.categories[0] === "FOOD");
+  check("cute pens -> ART", matchSearch("cute pens").filters.categories[0] === "ART");
 }
 
 console.log("chips");

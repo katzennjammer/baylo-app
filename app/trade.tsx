@@ -1,36 +1,35 @@
+import { cancelReasonLine } from "../src/lib/cancel-reasons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { ApiError } from "../src/api/client";
 import {
   meetupState,
   useActiveTrades,
   useListingOffers,
+  useMeetupOptions,
   useArrive,
   useTradeDecision,
   useTradeHistory,
 } from "../src/api/trades";
-import type { ActiveTrade, LiveOffer, SafeZoneHub } from "../src/api/types";
+import type { ActiveTrade, LiveOffer, SafeZoneHub, TradeStatus } from "../src/api/types";
 import { useKeyboardState } from "../src/components/auth-sheet";
 import { useMeasuredKeyboardOverlap } from "../src/lib/keyboard-overlap";
 import { Splash } from "../src/components/Splash";
 import { Tappable } from "../src/components/Tappable";
 import {
-  ChevronRightIcon,
+  CheckIcon,
   CloseIcon,
-  KebabIcon,
-  MessageIcon,
-  PencilIcon,
   PersonIcon,
   SwapIcon,
   WarningIcon,
 } from "../src/components/icons";
-import { Hairline, NavDone, OfferScreenHost } from "../src/components/offer/chrome";
+import { NavDone, OfferScreenHost } from "../src/components/offer/chrome";
 import { SheetRow, SheetRows, SheetShell } from "../src/components/sheet-ui";
 import { HandoffPanel } from "../src/components/trades/HandoffPanel";
 import { MeetupHelpSheet } from "../src/components/trades/MeetupHelpSheet";
-import { CardLink, ProgressTrack, SwapSplit } from "../src/components/trades/TradeCard";
+import { CardLink } from "../src/components/trades/TradeCard";
 import {
   DonePanel,
   FeeNote,
@@ -44,7 +43,6 @@ import { useCodeEntry } from "../src/components/trades/code";
 import * as copy from "../src/components/trades/copy";
 import * as present from "../src/components/trades/present";
 import { TradesErrorPanel, TradesSkeleton } from "../src/components/trades/states";
-import { TradeButton } from "../src/components/trades/trade-ui";
 import { useOfferDecisionFlow } from "../src/components/trades/useOfferDecisionFlow";
 import { CompareOffer } from "../src/components/trades/CompareOffer";
 import { useWithdraw } from "../src/components/trades/useWithdraw";
@@ -52,11 +50,18 @@ import { meetupWhen } from "../src/lib/gap";
 import { openPremium, premiumGateReason } from "../src/lib/premium";
 import { useTradeLiveness } from "../src/lib/trade-liveness";
 import { color, icon, size, space, textStyle, type } from "../src/theme/tokens";
+import { Image } from "expo-image";
+import { RdBack } from "../src/components/market/glyphs";
+import { sizedImage } from "../src/media/image-url";
+import { bracketOf } from "../src/lib/brackets";
+import { rd, rf } from "../src/theme/redesign";
 import { FailurePopup } from "../src/components/FailurePopup";
-import { distanceKm, formatDistanceKm } from "../src/lib/hub-distance";
+import { distanceKm, formatDistanceKm, useNearHub } from "../src/lib/hub-distance";
 import { ensureLocation } from "../src/lib/location-ask";
 import { showDialog } from "../src/components/dialog";
-import { MascotEmptyState } from "../src/components/MascotEmptyState";
+import { MASCOT } from "../src/media/mascots";
+import { PinIcon } from "../src/components/icons";
+import { SentOfferView } from "../src/components/trades/SentOfferView";
 
 /**
  * ONE SCREEN PER TRADE (Round 2, 1 Oct 2026).
@@ -94,6 +99,12 @@ import { MascotEmptyState } from "../src/components/MascotEmptyState";
  * An ACCEPTED trade without an agreed hub otherwise shows the hub step, and
  * opening it issues nothing.
  */
+/** Trades already asked "Are you at the hub?" automatically, this app session. */
+const askedNearHub = new Set<string>();
+
+/** A trade that is over: swapped, declined or called off. Nothing left to message about here. */
+const ENDED: ReadonlySet<TradeStatus> = new Set<TradeStatus>(["COMPLETED", "REJECTED", "CANCELLED"]);
+
 export default function TradeScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{
@@ -104,12 +115,18 @@ export default function TradeScreen() {
     listing?: string;
     /** And the inbox's order, comma-separated offer ids, for "Next offer". */
     order?: string;
+    /** "1" from the Trades tab's I'm here button: ask "Are you at <hub>?" at once. */
+    here?: string;
   }>();
   const tradeId = params.id;
   const offerId = params.offer;
 
   const active = useActiveTrades();
   const history = useTradeHistory(!!tradeId);
+  // How many more places the viewer may suggest, for the meetup card.
+  const meetupOptions = useMeetupOptions(
+    active.data?.trades.find((x) => x.id === tradeId)?.status === "ACCEPTED" ? tradeId : undefined,
+  );
   // A listing's own offers: an offer past the main feed's 50-row cap is still
   // found when it was opened from that listing's inbox.
   const listingOffers = useListingOffers(params.listing || undefined);
@@ -162,6 +179,8 @@ export default function TradeScreen() {
   const arrive = useArrive(tradeId);
   /** "Show code" is reading the location: the button says so instead of looking stuck. */
   const [locating, setLocating] = useState(false);
+  /** Board 11b's "Are you at <hub> now?" card, while it is up. */
+  const [hubAsk, setHubAsk] = useState<{ hub: SafeZoneHub; km: number | null } | null>(null);
   const [requestFailure, setRequestFailure] = useState<string | null>(null);
   const withdraw = useWithdraw(() => router.back());
 
@@ -182,6 +201,42 @@ export default function TradeScreen() {
   }, [missing, refreshing, active, history, tradeId]);
   // An offer this screen decided stays on screen with its outcome.
   const offer = liveOffer ?? (offerFlow.decided || refreshing ? heldOffer : null);
+
+  /*
+   * ASKED NEAR THE HUB (29 Nov 2026). On an agreed meetup you haven't checked
+   * in to yet, the screen watches the phone's position (only if location is
+   * already allowed) and asks "Are you at <hub> now?" by itself once you are
+   * within 1 km. Asked once per trade per app session, so "Not yet" doesn't
+   * nag; the Show code button still asks the same thing anywhere.
+   */
+  const autoAskHub =
+    trade &&
+    trade.status === "ACCEPTED" &&
+    meetupState(trade) === "agreed" &&
+    trade.meetup &&
+    !trade.arrival?.me &&
+    !forceHandoff
+      ? trade.meetup.hub
+      : null;
+  const nearKm = useNearHub(autoAskHub, !!autoAskHub && !!trade && !askedNearHub.has(trade.id));
+  const askAtHubRef = useRef<((hub: SafeZoneHub, km: number | null) => void) | null>(null);
+  const autoAskTradeId = autoAskHub ? (trade?.id ?? null) : null;
+  useEffect(() => {
+    if (nearKm === null || !autoAskHub || !autoAskTradeId || askedNearHub.has(autoAskTradeId)) return;
+    askedNearHub.add(autoAskTradeId);
+    askAtHubRef.current?.(autoAskHub, nearKm);
+  }, [nearKm, autoAskHub, autoAskTradeId]);
+
+  // Opened from the Trades tab's "I'm here": the same question, asked once.
+  const askedFromParam = useRef(false);
+  useEffect(() => {
+    if (params.here !== "1" || askedFromParam.current || !autoAskHub || !autoAskTradeId) return;
+    askedFromParam.current = true;
+    askedNearHub.add(autoAskTradeId);
+    // After the first paint, so askAtHubRef holds this render's function.
+    const t = setTimeout(() => askAtHubRef.current?.(autoAskHub, null), 0);
+    return () => clearTimeout(t);
+  }, [params.here, autoAskHub, autoAskTradeId]);
 
   const apiError = active.error instanceof ApiError ? active.error : null;
   if (apiError?.code === "UNAUTHENTICATED") return <Splash waitingOn="Signing you back in" />;
@@ -294,18 +349,12 @@ export default function TradeScreen() {
     const here = await ensureLocation("Baylo checks you're at the hub before showing the codes, so they aren't used up on the way.").finally(() =>
       setLocating(false),
     );
-    const km = here ? distanceKm(here.latitude, here.longitude, hub) : null;
-    const far = km !== null && km > 0.3 ? ` Your phone puts you about ${formatDistanceKm(km)} away.` : "";
-    showDialog(
-      `Are you at ${hub.name} now?`,
-      `Your codes last 15 minutes, so open them when you're both there.${far}`,
-      [
-        { text: "Not yet", style: "cancel" },
-        { text: "I'm here", onPress: imHere },
-      ],
-      { pose: "box" },
-    );
+    askAtHub(hub, here ? distanceKm(here.latitude, here.longitude, hub) : null);
   };
+
+  /** The one "Are you at <hub>?" question: from Show code, and on its own within 1 km. */
+  const askAtHub = (hub: SafeZoneHub, km: number | null) => setHubAsk({ hub, km });
+  askAtHubRef.current = askAtHub;
 
   /**
    * "I'm here": tell the server, then show the codes only if the partner is
@@ -345,6 +394,10 @@ export default function TradeScreen() {
     decideTrade.mutate({ tradeId: trade.id, status }, { onError: onTradeError });
   };
 
+
+  /** Your own sent offer, before any trade: design O2 draws the whole page. */
+  const sentOfferOnly = !!offer && !trade && offer.direction === "sent";
+
   /* ── The one panel. ── */
   let panel: React.ReactNode;
   if (offer && !trade) {
@@ -356,17 +409,12 @@ export default function TradeScreen() {
           onOpenTrade={(id) => router.replace(present.tradeHref(id) as never)}
         />
       ) : (
-        <WaitingPanel
-          line={copy.tradeScreen.waitingOnOffer(partner)}
-          detail={present.sentOfferWords(offer).title}
-          links={
-            <CardLink
-              label={copy.tradeCard.withdrawOffer}
-              tone="secondary"
-              onPress={() => withdraw.offer(offer)}
-              accessibilityLabel={`Withdraw your offer to ${partner}`}
-            />
-          }
+        // Design O2 (30 Nov 2026): the swap, a timeline that doesn't assume a
+        // yes, and Withdraw as a button. No deal strip and no message bar.
+        <SentOfferView
+          offer={offer}
+          onWithdraw={() => withdraw.offer(offer)}
+          onFindSimilar={() => router.push({ pathname: "/search", params: { q: offer.post.title.split(/[,(]/)[0]!.trim() } })}
         />
       );
   } else if (trade!.status === "PENDING") {
@@ -403,38 +451,40 @@ export default function TradeScreen() {
       />
     );
   } else if (agreedNow && trade!.meetup && trade!.arrival?.me && !trade!.arrival.partner) {
-    // You said you're here; your partner hasn't yet. The codes wait for both.
+    // Board 11c: you said you're here; your partner hasn't yet. The codes wait for both.
     panel = (
-      <View style={{ paddingHorizontal: 20, paddingVertical: 24 }}>
-        <MascotEmptyState
-          pose="box"
-          size={120}
-          title={`You're at ${trade!.meetup.hub.name}`}
-          message={
-            arrive.isPending
-              ? `Telling ${partner} you're here…`
-              : `Waiting for ${partner}. We've told them you're here. Your codes start when you're both at the hub.`
-          }
-        />
-      </View>
+      <WaitingAtHub
+        hub={trade!.meetup.hub.name}
+        partner={partner}
+        telling={arrive.isPending}
+        onWrong={() => setHelpOpen(true)}
+      />
+    );
+  } else if (agreedNow && trade!.meetup && trade!.arrival?.partner) {
+    // Board 11d: they're at the hub already; one tap and the codes open.
+    panel = (
+      <PartnerHere
+        line={`${partner} is at ${trade!.meetup.hub.name}`}
+        busy={arrive.isPending}
+        onHere={imHere}
+      />
     );
   } else if (agreedNow && trade!.meetup) {
+    const left = meetupOptions.data?.counters?.yoursLeft;
     panel = (
-      <WaitingPanel
-        line={`${copy.meetup.agreed} · ${copy.meetup.where(trade!.meetup.hub.name, meetupWhen(new Date(trade!.meetup.at)))}`}
+      <MeetupCard
+        hub={trade!.meetup.hub.name}
+        when={[meetupWhen(new Date(trade!.meetup.at)), trade!.meetup.note].filter(Boolean).join(" · ")}
         detail={
-          trade!.arrival?.partner
-            ? `${partner} is at ${trade!.meetup.hub.name} now. Tap Show code when you get there.`
-            : copy.tradeCard.showCodeAt(partner, trade!.meetup.hub.name)
+          left === 0
+              ? "You've used your suggestions. You can still cancel at no cost from ···."
+              : left != null
+                ? `You can still suggest another place ${left} more ${left === 1 ? "time" : "times"}.`
+                : null
         }
-        links={
-          <TradeButton
-            label={locating ? "Checking where you are…" : copy.tradeCard.action.showCode}
-            disabled={locating}
-            onPress={() => void confirmAtHub(trade!.meetup!.hub)}
-            style={{ flex: 1 }}
-          />
-        }
+        hereLabel={locating ? "Checking…" : "I'm here"}
+        onHere={locating ? undefined : () => void confirmAtHub(trade!.meetup!.hub)}
+        onSuggest={left === 0 ? undefined : () => router.push(`/trade-meetup?id=${encodeURIComponent(trade!.id)}`)}
       />
     );
   } else if (trade!.status === "ACCEPTED") {
@@ -454,26 +504,9 @@ export default function TradeScreen() {
     fn();
   };
   const menuRows: React.ReactNode[] = [];
-  if (trade?.status === "ACCEPTED" && !handoff) {
-    menuRows.push(
-      <SheetRow
-        key="codes"
-        glyph={rowIcon(SwapIcon)}
-        label={copy.tradeScreen.getCodesNow}
-        onPress={close(() => setForceHandoff(true))}
-      />,
-    );
-  }
-  if (trade?.status === "ACCEPTED" && trade.meetup) {
-    menuRows.push(
-      <SheetRow
-        key="change"
-        glyph={rowIcon(PencilIcon)}
-        label={copy.tradeScreen.changePlace}
-        onPress={close(() => router.push(`/trade-meetup?id=${encodeURIComponent(trade.id)}`))}
-      />,
-    );
-  }
+  // No "Meet now and get codes" and no "Change place or time" here (john,
+  // 1 Dec 2026): codes start only once you have both tapped "I'm here", and
+  // the screen already shows "Suggest another" / "Change suggestion".
   if (live) {
     menuRows.push(
       <SheetRow
@@ -485,12 +518,6 @@ export default function TradeScreen() {
     );
   }
   menuRows.push(
-    <SheetRow
-      key="message"
-      glyph={rowIcon(MessageIcon)}
-      label={copy.tradeScreen.message(partner)}
-      onPress={close(() => router.push(`/(app)/messages?partner=${encodeURIComponent(counterparty.id)}`))}
-    />,
     <SheetRow
       key="profile"
       glyph={rowIcon(PersonIcon)}
@@ -522,40 +549,78 @@ export default function TradeScreen() {
   }
 
   const busy = offerFlow.busy || decideTrade.isPending || withdraw.busy;
+  const dealSub = (() => {
+    const b = (x: number | null | undefined) => (x == null ? "?" : String(x));
+    const fee = trade?.bridgeFeeLeaves ? `${trade.bridgeFeeLeaves}-point fee` : "no fee";
+    const st = !trade
+      ? offer?.direction === "sent"
+        ? "offer sent"
+        : "offer"
+      : trade.status === "PENDING"
+        ? "requested"
+        : trade.status === "COMPLETED"
+          ? "swapped"
+          : trade.status === "ACCEPTED" || trade.status === "CONFIRMING"
+            ? "accepted"
+            : cancelReasonLine(trade.cancelReason, trade.cancelledByMe, present.firstName(trade.counterparty.name)) ?? "called off";
+    const give = trade ? (trade.direction === "sent" ? trade.offeredItem : trade.requestedItem) : null;
+    const get = trade ? (trade.direction === "sent" ? trade.requestedItem : trade.offeredItem) : null;
+    const gb = give?.valueLeaves != null ? bracketOf(give.valueLeaves) : null;
+    const tb = get?.valueLeaves != null ? bracketOf(get.valueLeaves) : null;
+    return [gb != null || tb != null ? `Bracket ${b(gb)} for ${b(tb)}` : null, trade ? fee : null, st].filter(Boolean).join(" · ");
+  })();
 
   return (
     <View ref={kb.rootRef} onLayout={kb.onRootLayout} style={{ flex: 1 }}>
     <OfferScreenHost imeInset={keyboardUp ? kb.overlap : 0} dimmed={busy}>
-      <TradesBackTitle
-        title={copy.tradeScreen.title(partner)}
-        onBack={goBack}
-        trailing={
-          keyboardUp ? (
-            <NavDone onPress={() => entry.inputRef.current?.blur()} />
+      {/* Board 11's header: who you're trading with, and ··· for the rest. */}
+      <View style={s.top}>
+        <Tappable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back to Trades" style={s.back}>
+          <RdBack size={22} color={rd.ink} />
+        </Tappable>
+        <Tappable
+          onPress={() => router.push(`/view-profile?id=${encodeURIComponent(counterparty.id)}`)}
+          accessibilityRole="button"
+          accessibilityLabel={copy.tradeScreen.viewProfile(partner)}
+          style={s.who}
+        >
+          {counterparty.avatar ? (
+            <Image source={{ uri: sizedImage(counterparty.avatar, "thumb") }} contentFit="cover" style={s.avatar} />
           ) : (
-            <Tappable
-              onPress={() => setMenuOpen(true)}
-              accessibilityRole="button"
-              accessibilityLabel={copy.tradeScreen.moreLabel}
-              style={s.kebab}
-              pressedStyle={{ opacity: 0.6 }}
-            >
-              <KebabIcon size={20} color={color.ink} />
-            </Tappable>
-          )
-        }
-      />
+            <View style={[s.avatar, { backgroundColor: rd.yellow }]}>
+              <Text style={s.avatarText}>{counterparty.name.trim().charAt(0).toUpperCase()}</Text>
+            </View>
+          )}
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.whoName} numberOfLines={1}>
+              {counterparty.name}
+            </Text>
+            <Text style={s.whoSub} numberOfLines={1}>
+              View profile
+            </Text>
+          </View>
+        </Tappable>
+        {keyboardUp ? (
+          <NavDone onPress={() => entry.inputRef.current?.blur()} />
+        ) : (
+          <Tappable
+            onPress={() => setMenuOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={copy.tradeScreen.moreLabel}
+            style={s.kebab}
+            pressedStyle={{ opacity: 0.6 }}
+          >
+            <Text style={s.dots}>···</Text>
+          </Tappable>
+        )}
+      </View>
+
+      {/* The deal, pinned, with its four steps. */}
+      {keyboardUp || sentOfferOnly ? null : <DealStrip give={sides.give} get={sides.get} sub={dealSub} progress={progress} />}
 
       <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 32 }}>
         {/* The swap and the track. Under the keyboard both drop out as null in
             slots that stay, so the code field never changes index. */}
-        {keyboardUp ? null : (
-          <View style={s.head}>
-            <SwapSplit give={sides.give} get={sides.get} style={s.split} />
-            {progress ? <ProgressTrack {...progress} style={s.track} /> : null}
-          </View>
-        )}
-        {keyboardUp ? null : <Hairline />}
 
         <Gutter style={{ paddingTop: keyboardUp ? space.home.tileBody : space.home.sectionTop - 4 }}>
           {panel}
@@ -578,21 +643,6 @@ export default function TradeScreen() {
 
         <FailurePopup message={withdraw.failure} />
 
-        {/* A finished trade's way back to the person, as on the old summary. */}
-        {trade && !live && trade.status !== "PENDING" && !keyboardUp ? (
-          <Tappable
-            onPress={() => router.push(`/view-profile?id=${encodeURIComponent(counterparty.id)}`)}
-            accessibilityRole="button"
-            accessibilityLabel={copy.tradeScreen.viewProfile(partner)}
-            style={s.profileRow}
-            pressedStyle={{ backgroundColor: color.inset }}
-          >
-            <Text style={[textStyle(type.username), { color: color.ink, flex: 1 }]}>
-              {copy.tradeScreen.viewProfile(partner)}
-            </Text>
-            <ChevronRightIcon size={icon.chevron.size} stroke={icon.chevron.stroke} color={color.inkMuted} />
-          </Tappable>
-        ) : null}
 
       </ScrollView>
 
@@ -609,22 +659,271 @@ export default function TradeScreen() {
       ) : null}
 
       {offerFlow.sheet}
+
+      <AtHubDialog
+        ask={hubAsk}
+        onNotYet={() => setHubAsk(null)}
+        onHere={() => {
+          setHubAsk(null);
+          imHere();
+        }}
+      />
     </OfferScreenHost>
     </View>
   );
 }
 
+const STEP_LABELS = ["Accepted", "Meetup set", "At the hub", "Swapped"] as const;
+
+/** Board 11's pinned deal: both photos, the swap in words, and four steps. */
+function DealStrip({
+  give,
+  get,
+  sub,
+  progress,
+}: {
+  give: present.CardSide;
+  get: present.CardSide;
+  sub: string;
+  progress: present.CardProgress | null;
+}) {
+  const short = (x: string) => x.split(/[,(]/)[0]!.trim();
+  return (
+    <View style={s.deal}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <View style={s.dealThumb}>
+          {give.image ? <Image source={{ uri: sizedImage(give.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+        </View>
+        <SwapIcon size={16} stroke={2} color={rd.muted} />
+        <View style={s.dealThumb}>
+          {get.image ? <Image source={{ uri: sizedImage(get.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={s.dealTitle} numberOfLines={1}>{`${short(give.title)} for ${short(get.title)}`}</Text>
+          <Text style={s.dealSub} numberOfLines={1}>
+            {sub}
+          </Text>
+        </View>
+      </View>
+      {progress ? (
+        <View style={{ flexDirection: "row", gap: 6 }} accessible accessibilityLabel={`Step ${progress.current + 1} of 4: ${STEP_LABELS[progress.current]}`}>
+          {STEP_LABELS.map((label, i) => {
+            const done = progress.done[i];
+            const now = i === progress.current && !done;
+            return (
+              <View key={label} style={{ flex: 1, gap: 4 }}>
+                <View style={[s.stepBar, { backgroundColor: done ? rd.green : now ? "#9fc796" : "#dfe4da" }]} />
+                <Text style={[s.stepText, { color: done ? rd.ink : now ? rd.green : rd.muted }]} numberOfLines={1}>
+                  {label}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** The agreed meetup, as the card board 11 puts inside the chat. */
+function MeetupCard({
+  hub,
+  when,
+  detail,
+  hereLabel,
+  onHere,
+  onSuggest,
+}: {
+  hub: string;
+  when: string;
+  detail: string | null;
+  hereLabel: string;
+  onHere?: () => void;
+  onSuggest?: () => void;
+}) {
+  return (
+    <View style={s.meet}>
+      <View style={s.meetHead}>
+        <CheckIcon size={16} stroke={2.4} color={rd.green} />
+        <Text style={s.meetHeadText}>Meetup agreed by both of you</Text>
+      </View>
+      <View style={{ paddingHorizontal: 12, paddingVertical: 10, gap: 4 }}>
+        <Text style={s.meetHub}>{hub}</Text>
+        <Text style={s.meetWhen}>{when}</Text>
+        {detail ? <Text style={s.meetNote}>{detail}</Text> : null}
+      </View>
+      <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 12, paddingBottom: 12 }}>
+        <Tappable onPress={onHere} disabled={!onHere} accessibilityRole="button" style={[s.meetBtn, { backgroundColor: rd.yellow }]} pressedStyle={{ opacity: 0.85 }}>
+          <Text style={s.meetBtnText}>{hereLabel}</Text>
+        </Tappable>
+        {onSuggest ? (
+          <Tappable onPress={onSuggest} accessibilityRole="button" style={[s.meetBtn, { backgroundColor: rd.control }]} pressedStyle={{ opacity: 0.85 }}>
+            <Text style={s.meetBtnText}>Suggest another</Text>
+          </Tappable>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** Board 11b: Chiggy asks before the 15-minute codes can start. */
+function AtHubDialog({
+  ask,
+  onNotYet,
+  onHere,
+}: {
+  ask: { hub: SafeZoneHub; km: number | null } | null;
+  onNotYet: () => void;
+  onHere: () => void;
+}) {
+  const far = ask && ask.km !== null && ask.km > 0.3 ? ` Your phone puts you about ${formatDistanceKm(ask.km)} away.` : "";
+  return (
+    <Modal visible={!!ask} transparent animationType="fade" statusBarTranslucent onRequestClose={onNotYet}>
+      <View style={s.scrim}>
+        <View style={s.dialog} accessibilityViewIsModal accessibilityLabel="Are you at the hub">
+          <Image source={MASCOT.box} contentFit="contain" style={{ width: 92, height: 92, marginTop: -2 }} accessible={false} />
+          <Text style={s.dialogTitle}>{ask ? `Are you at ${ask.hub.name} now?` : ""}</Text>
+          <Text style={s.dialogBody}>{`Your codes last 15 minutes, so open them when you're both there.${far}`}</Text>
+          <View style={{ flexDirection: "row", gap: 8, alignSelf: "stretch", marginTop: 8 }}>
+            <Tappable onPress={onNotYet} accessibilityRole="button" style={[s.dialogBtn, { backgroundColor: rd.control }]} pressedStyle={{ opacity: 0.85 }}>
+              <Text style={[s.dialogBtnText, { color: rd.ink }]}>Not yet</Text>
+            </Tappable>
+            <Tappable onPress={onHere} accessibilityRole="button" style={[s.dialogBtn, { backgroundColor: rd.green }]} pressedStyle={{ opacity: 0.85 }}>
+              <Text style={[s.dialogBtnText, { color: rd.white }]}>I'm here</Text>
+            </Tappable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+/** Board 11c: you're at the hub, they aren't yet. */
+function WaitingAtHub({
+  hub,
+  partner,
+  telling,
+  onWrong,
+}: {
+  hub: string;
+  partner: string;
+  telling: boolean;
+  onWrong: () => void;
+}) {
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={s.waitCard}>
+        <Image source={MASCOT.search} contentFit="contain" style={{ width: 96, height: 96 }} accessible={false} />
+        <Text style={s.waitTitle}>{`You're at ${hub}`}</Text>
+        <Text style={s.waitBody}>
+          {telling
+            ? `Telling ${partner} you're here…`
+            : `Waiting for ${partner}. We've told them you're here. Your codes start when you're both at the hub.`}
+        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: rd.gold }} />
+          <Text style={s.waitStatus}>{`${partner} hasn't arrived yet`}</Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Tappable onPress={onWrong} accessibilityRole="button" style={s.greyBtn} pressedStyle={{ opacity: 0.85 }}>
+          <Text style={s.greyBtnText}>Something's wrong</Text>
+        </Tappable>
+      </View>
+    </View>
+  );
+}
+
+/** Board 11d: the other person is at the hub; "I'm here too" opens the codes. */
+function PartnerHere({ line, busy, onHere }: { line: string; busy: boolean; onHere: () => void }) {
+  return (
+    <View style={{ gap: 16 }}>
+      <View style={s.herePill}>
+        <PinIcon size={14} stroke={2} color={rd.green} />
+        <Text style={s.herePillText} numberOfLines={2}>
+          {line}
+        </Text>
+      </View>
+      <View style={{ gap: 8 }}>
+        <Tappable onPress={busy ? undefined : onHere} disabled={busy} accessibilityRole="button" style={s.hereBtn} pressedStyle={{ opacity: 0.85 }}>
+          <Text style={s.hereBtnText}>{busy ? "Opening…" : "I'm here too"}</Text>
+        </Tappable>
+        <Text style={s.hereFoot}>When you both tap it, the swap codes open.</Text>
+      </View>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
-  kebab: {
-    width: size.control.kebab,
-    height: size.control.kebab,
+  scrim: { flex: 1, backgroundColor: rd.sheetScrim, alignItems: "center", justifyContent: "center", padding: 24 },
+  dialog: {
+    backgroundColor: rd.white,
+    borderRadius: 18,
+    paddingTop: 18,
+    paddingHorizontal: 18,
+    paddingBottom: 14,
+    alignSelf: "stretch",
     alignItems: "center",
-    justifyContent: "center",
-    marginRight: -size.control.kebabInset + 4,
+    gap: 8,
+    elevation: 10,
   },
-  head: { paddingHorizontal: space.screenX, paddingTop: 4, paddingBottom: space.home.sectionTop - 4 },
-  split: {},
-  track: { paddingHorizontal: 0 },
+  dialogTitle: { fontFamily: rf.bold, fontSize: 19, lineHeight: 24, color: rd.ink, textAlign: "center" },
+  dialogBody: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2, textAlign: "center" },
+  dialogBtn: { flex: 1, borderRadius: 10, padding: 12, alignItems: "center", justifyContent: "center" },
+  dialogBtnText: { fontFamily: rf.bold, fontSize: 15 },
+  waitCard: { borderWidth: 1, borderColor: rd.line, borderRadius: 16, padding: 16, alignItems: "center", gap: 6 },
+  waitTitle: { fontFamily: rf.bold, fontSize: 17, color: rd.ink, textAlign: "center" },
+  waitBody: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2, textAlign: "center" },
+  waitStatus: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
+  greyBtn: { flex: 1, backgroundColor: rd.control, borderRadius: 10, padding: 12, alignItems: "center", justifyContent: "center" },
+  greyBtnText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink, textAlign: "center" },
+  herePill: {
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: rd.field,
+    borderRadius: 999,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  herePillText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink, flexShrink: 1 },
+  hereBtn: { backgroundColor: rd.green, borderRadius: 12, padding: 14, alignItems: "center" },
+  hereBtnText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
+  hereFoot: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, textAlign: "center" },
+  top: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 8,
+    paddingLeft: 4,
+    paddingRight: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: rd.line,
+    backgroundColor: rd.white,
+  },
+  back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  who: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
+  avatar: { width: 40, height: 40, borderRadius: 20, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  avatarText: { fontFamily: rf.bold, fontSize: 16, color: rd.ink },
+  whoName: { fontFamily: rf.bold, fontSize: 16, color: rd.ink },
+  whoSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  kebab: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  dots: { fontFamily: rf.bold, fontSize: 18, color: rd.ink, letterSpacing: 1 },
+  deal: { paddingVertical: 10, paddingHorizontal: 12, backgroundColor: "#f7f9f5", borderBottomWidth: 1, borderBottomColor: rd.line, gap: 10 },
+  dealThumb: { width: 46, height: 46, borderRadius: 8, overflow: "hidden", backgroundColor: rd.field },
+  dealTitle: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  dealSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  stepBar: { height: 4, borderRadius: 2 },
+  stepText: { fontFamily: rf.semi, fontSize: 11.5, textAlign: "center" },
+  meet: { borderWidth: 1, borderColor: rd.line, backgroundColor: rd.white, borderRadius: 16, overflow: "hidden" },
+  meetHead: { backgroundColor: rd.field, paddingVertical: 10, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 8 },
+  meetHeadText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
+  meetHub: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  meetWhen: { fontFamily: rf.regular, fontSize: 13.5, color: rd.ink2 },
+  meetNote: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  meetBtn: { flex: 1, borderRadius: 10, paddingVertical: 10, alignItems: "center", justifyContent: "center" },
+  meetBtnText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
   profileRow: {
     marginTop: space.home.sectionTop,
     minHeight: size.control.social,

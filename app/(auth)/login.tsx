@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
-import { TextInput, View } from "react-native";
-import { router } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import { Text, TextInput, View, useWindowDimensions } from "react-native";
+import { router, useFocusEffect } from "expo-router";
 
 import {
   ApiError,
@@ -9,8 +9,23 @@ import {
   type GoogleExchange,
 } from "../../src/api/client";
 import { getApiBase } from "../../src/api/config";
-import { ApiUrlGear } from "../../src/components/ApiUrlGear";
 import { useGoogleSignIn } from "../../src/auth/google";
+import { takeGoogleRequest } from "../../src/auth/google-handoff";
+import {
+  BOARD_SHEET,
+  BoardBand,
+  BoardBanner,
+  BoardCard,
+  BoardDivider,
+  BoardGoogle,
+  BoardHero,
+  BoardInput,
+  BoardLink,
+  BoardPrimary,
+  BoardSecondary,
+  boardBand,
+} from "../../src/components/auth-board";
+import { rf } from "../../src/theme/redesign";
 import { useSession } from "../../src/auth/session";
 import { UnderAgeSheet } from "../../src/components/auth-under-age";
 import { SuspendedSheet } from "../../src/components/auth-suspended";
@@ -24,25 +39,16 @@ import {
   BandRow,
   Banner,
   Body,
-  CebuPill,
   DateRow,
   Declaration,
   DevChip,
-  EnvelopeGlyph,
-  Field,
-  FooterPrompt,
   GoogleAccountCard,
-  GoogleGlyph,
   Headline,
-  LegalCopy,
-  OrDivider,
-  OutlineButton,
   PrimaryButton,
   TextButton,
   Wordmark,
   bandHeight,
   gap,
-  keyboardRule,
 } from "../../src/components/auth-sheet";
 import { isAdult, isoDate, type DateParts } from "../../src/lib/dob";
 
@@ -145,6 +151,7 @@ export default function LoginScreen() {
         // Held, not installed -- see the note above. Without it every call
         // this screen makes is unauthenticated.
         accessToken={pending.session.accessToken}
+        ownerEmail={pending.session.user.email ?? undefined}
         onDone={finish}
         onSkip={finish}
       />
@@ -205,30 +212,13 @@ export default function LoginScreen() {
 /* ─────────────────────── 4a — the entry screen ──────────────────────── */
 
 /**
- * Two ways in, and a wordmark over footage.
+ * The Login board (Phase 9, 30 Nov 2026): the wordmark over the sign-in video,
+ * then Google (white), email (green), and "New here? / Create an account".
  *
- * Google takes the PRIMARY button and email the outline one, which is a claim
- * about what most people should tap rather than about which the app prefers:
- * one tap and no password beats five fields, and the account it lands on is the
- * same account either way — the exchange creates one when there is not one
- * already. Email keeps a full-width 52px control beneath it rather than being
- * demoted to a link, because "no Google account" is not a minority case here.
- *
- * ── THERE IS NO "ALREADY HAVE AN ACCOUNT?" FOOTER, AND THAT IS THE FIX ──────
- *
- * There was one, and it made the screen lie about itself. A footer offering
- * "Log in" implies everything ABOVE it is the sign-up path — so "Continue with
- * email" reads as "create an account with email". It is not: it opens
- * <EmailLogIn>, which asks for a password a new user has never chosen. The
- * footer also pointed at the same place the email button did, so the screen
- * carried two labels for one destination and gave the wrong one the last word.
- *
- * This screen asks ONE question — how do you want to continue — and does not
- * claim to know whether the person answering it already has an account. Google
- * settles that server-side (the exchange creates one when there is not one
- * already); email settles it on the next screen, which carries the real
- * "New to Baylo? / Create an account" link. Registration is one tap further
- * either way, and it is a tap taken from a screen that is honest about itself.
+ * The board puts "Create an account" on this screen, labelled as the new-user
+ * path under its own divider, so "Continue with email" reads as log in and is
+ * no longer mistaken for sign-up. Google still settles new-or-returning on the
+ * server: the exchange makes an account when there is not one.
  */
 function ChooseHowToSignIn({
   google,
@@ -238,6 +228,17 @@ function ChooseHowToSignIn({
   onEmail: () => void;
 }) {
   const { hydrationError } = useSession();
+  const { height } = useWindowDimensions();
+
+  // "Continue with Google" on Create account comes back here to run. See
+  // src/auth/google-handoff.ts.
+  const startGoogle = google.start;
+  const googleReady = google.configured;
+  useFocusEffect(
+    useCallback(() => {
+      if (takeGoogleRequest() && googleReady) startGoogle();
+    }, [startGoogle, googleReady]),
+  );
 
   // hydrationError is LAST on purpose. It explains why this screen is showing
   // at all — boot could not read the stored session — which matters right up
@@ -247,59 +248,39 @@ function ChooseHowToSignIn({
   // tapped, so without this nothing on the screen says WHY it is grey.
   const banner = google.error ?? google.unavailableReason ?? hydrationError;
 
+  // The board's band is 470 on an 844 canvas. A shorter phone keeps the same
+  // share, so the four controls below never need to scroll.
+  const band = Math.min(boardBand.signIn, Math.round(height * 0.56));
+
   return (
     <AuthScreen
-      scrim="signIn"
-      band={bandHeight.signIn}
-      padTop={keyboardRule.sheetPadTopSignIn}
+      look="board"
+      scrim="board"
+      band={band}
+      padTop={BOARD_SHEET.padTop}
       bandContent={
         <>
-          <BandRow trailing={<ApiUrlGear variant="band" />}>
-            <Wordmark large />
-            <CebuPill />
-          </BandRow>
+          <BoardHero />
           <DevChip>{getApiBase() || "no API URL set"}</DevChip>
         </>
       }
     >
-      <Headline variant="signIn">Buy less, Baylo.</Headline>
-
-      <View style={{ height: gap.headlineToBody }} />
-      <Body large>
-        Trade what you have for what you need — no cash, no fees, just neighbours in Cebu.
-      </Body>
-
-      <View style={{ height: gap.bodyToControl.signIn }} />
-      <PrimaryButton
-        label="Continue with Google"
-        onPress={google.start}
-        busy={google.busy}
-        disabled={!google.configured}
-        leading={<GoogleGlyph />}
-      />
-
-      <View style={{ height: gap.buttonToDivider }} />
-      <OrDivider />
-
-      <View style={{ height: gap.buttonToDivider }} />
-      <OutlineButton
-        label="Continue with email"
-        onPress={onEmail}
-        disabled={google.busy}
-        leading={<EnvelopeGlyph />}
-      />
-
-      <View style={{ height: gap.outlineToLegal }} />
-      {banner ? (
-        <View style={{ marginBottom: gap.outlineToLegal }}>
-          <Banner message={banner} />
+      <View style={{ gap: BOARD_SHEET.gap }}>
+        <BoardGoogle onPress={google.start} busy={google.busy} disabled={!google.configured} />
+        <BoardPrimary label="Continue with email" onPress={onEmail} disabled={google.busy} />
+        <View style={{ marginTop: 4 }}>
+          <BoardDivider label="New here?" />
         </View>
-      ) : null}
-
-      <LegalCopy>
-        By continuing you agree to Baylo&rsquo;s Terms of Service and Privacy Policy. Baylo is an
-        18+ marketplace — you will be asked for your date of birth.
-      </LegalCopy>
+        <BoardSecondary
+          label="Create an account"
+          onPress={() => router.push("/(auth)/register")}
+          disabled={google.busy}
+        />
+        {banner ? <BoardBanner message={banner} /> : null}
+        <Text style={{ fontFamily: rf.regular, fontSize: 11.5, lineHeight: 16, color: "#8a8f85", textAlign: "center", marginTop: 2 }}>
+          By continuing you agree to Baylo&rsquo;s terms and trading policy. 18+ only.
+        </Text>
+      </View>
     </AuthScreen>
   );
 }
@@ -395,100 +376,80 @@ function EmailLogIn({
 
   return (
     <AuthScreen
-      scrim="logIn"
-      band={bandHeight.logIn}
+      look="board"
+      scrim="board"
+      band={boardBand.logIn}
+      padTop={BOARD_SHEET.padTop}
       bandContent={
         <>
-          <BandRow
-            leading={<BandBackButton onPress={onBack} label="Back" />}
-            trailing={<ApiUrlGear variant="band" />}
-          >
-            <Wordmark />
-          </BandRow>
+          <BoardBand
+            title="Welcome back"
+            sub="Use the email and password you signed up with."
+            onBack={onBack}
+          />
           <DevChip>{getApiBase() || "no API URL set"}</DevChip>
         </>
       }
     >
-      <Headline variant="logIn">Log in</Headline>
+      <View style={{ gap: BOARD_SHEET.gap }}>
+        <BoardCard>
+          <BoardInput
+            label="Email"
+            value={email}
+            onChangeText={(next) => {
+              setEmail(next);
+              if (error) setError(null);
+            }}
+            placeholder="you@example.com"
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            // Nothing typed into this screen should ever be corrected by the
+            // keyboard — an autocorrected email is a login that fails for a
+            // reason the user cannot see.
+            autoCorrect={false}
+            editable={!busy}
+            returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            submitBehavior="submit"
+          />
+          <BoardInput
+            ref={passwordRef}
+            label="Password"
+            value={password}
+            onChangeText={(next) => {
+              setPassword(next);
+              if (error) setError(null);
+            }}
+            placeholder="Your password"
+            secureTextEntry={!showPassword}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            editable={!busy}
+            onSubmitEditing={onSubmit}
+            returnKeyType="go"
+            reveal={{ visible: showPassword, onToggle: () => setShowPassword((v) => !v) }}
+          />
+        </BoardCard>
 
-      <View style={{ height: gap.headlineToBody }} />
-      <Body>Use the email and password you signed up with.</Body>
+        <BoardLink
+          label={resetting ? "Sending…" : "Forgot password?"}
+          onPress={onForgotPassword}
+          disabled={resetting || busy}
+          align="right"
+        />
 
-      <View style={{ height: gap.bodyToControl.logIn }} />
-      <Field
-        label="Email"
-        value={email}
-        onChangeText={(next) => {
-          setEmail(next);
-          if (error) setError(null);
-        }}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        // Nothing typed into this screen should ever be corrected by the
-        // keyboard — an autocorrected email is a login that fails for a reason
-        // the user cannot see.
-        autoCorrect={false}
-        editable={!busy}
-        returnKeyType="next"
-        onSubmitEditing={() => passwordRef.current?.focus()}
-        submitBehavior="submit"
-      />
+        {banner ? (
+          <BoardBanner message={banner} tone={banner === notice && !error ? "success" : "error"} />
+        ) : null}
 
-      <View style={{ height: gap.betweenInputsLogIn }} />
-      <Field
-        ref={passwordRef}
-        label="Password"
-        value={password}
-        onChangeText={(next) => {
-          setPassword(next);
-          if (error) setError(null);
-        }}
-        secureTextEntry={!showPassword}
-        autoCapitalize="none"
-        autoCorrect={false}
-        autoComplete="current-password"
-        editable={!busy}
-        onSubmitEditing={onSubmit}
-        returnKeyType="go"
-        reveal={{ visible: showPassword, onToggle: () => setShowPassword((v) => !v) }}
-      />
+        <BoardPrimary label="Log in" onPress={onSubmit} disabled={!canSubmit} busy={busy} />
 
-      {/* Right-aligned, under the "Show" button it sits beneath. The spec
-          gives this control its type and its 44 target and not its side. */}
-      <TextButton
-        label={resetting ? "Sending…" : "Forgot password?"}
-        onPress={onForgotPassword}
-        disabled={resetting || busy}
-        align="right"
-      />
+        <BoardDivider label="or" />
 
-      {banner ? (
-        <View style={{ marginBottom: gap.inputsToDeclaration }}>
-          <Banner message={banner} tone={banner === notice && !error ? "success" : "error"} />
-        </View>
-      ) : null}
-
-      <PrimaryButton label="Log in" onPress={onSubmit} disabled={!canSubmit} busy={busy} />
-
-      <View style={{ height: gap.buttonToDividerLogIn }} />
-      <OrDivider />
-
-      <View style={{ height: gap.buttonToDividerLogIn }} />
-      <OutlineButton
-        label="Continue with Google"
-        onPress={google.start}
-        busy={google.busy}
-        disabled={busy || !google.configured}
-        leading={<GoogleGlyph color="#14140F" />}
-      />
-
-      <FooterPrompt
-        prompt="New to Baylo?"
-        label="Create an account"
-        onPress={() => router.push("/(auth)/register")}
-        disabled={busy || google.busy}
-      />
+        <BoardGoogle onPress={google.start} busy={google.busy} disabled={busy || !google.configured} />
+      </View>
     </AuthScreen>
   );
 }

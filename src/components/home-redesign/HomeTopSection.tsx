@@ -29,6 +29,7 @@ import { SearchField } from "../marketplace/BrowseControls";
 import { formatBadge, formatLeaves } from "../../lib/format";
 import { MASCOT } from "../../media/mascots";
 import { breakpoint, color, font, icon, size, space, textStyle, type } from "../../theme/tokens";
+import { rd } from "../../theme/redesign";
 
 type HomeTopSectionProps = {
   searchValue: string;
@@ -128,7 +129,7 @@ export function HomePinnedHeader({ scrollY }: { scrollY: Animated.Value }) {
           <HomeHeaderButton
             label="Notifications"
             count={home.unread?.notifications ?? 0}
-            onPress={() => router.push("/notifications")}
+            onPress={() => router.navigate("/(app)/alerts")}
           >
             <BellIcon size={icon.headerAction.size} stroke={icon.headerAction.stroke} color={color.homeOnGreen} />
           </HomeHeaderButton>
@@ -455,10 +456,12 @@ const s = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1.5,
     borderColor: color.homeTop,
-    backgroundColor: color.homeBadge,
+    // Red, like the dock's counts (1 Dec 2026): a count is news, and green
+    // on the green header read as part of the header.
+    backgroundColor: rd.red,
   },
   headerBadgeText: {
-    color: color.homeOnGreen,
+    color: rd.white,
     fontFamily: font.sansBold,
     fontSize: 10,
     includeFontPadding: false,

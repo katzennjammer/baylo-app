@@ -28,6 +28,8 @@ import { collapseSystemPairs } from "../../src/lib/system-pairs";
 import { useActiveTrades, useTradeHistory } from "../../src/api/trades";
 import type { ActiveTrade } from "../../src/api/types";
 import { PinnedTrade } from "../../src/components/messages/PinnedTrade";
+import { RdBack } from "../../src/components/market/glyphs";
+import { rd, rf } from "../../src/theme/redesign";
 import { QuotedReply, SwipeToReply } from "../../src/components/messages/SwipeToReply";
 import { useBlockUser } from "../../src/api/item";
 import { uploadPhoto } from "../../src/api/post";
@@ -37,7 +39,7 @@ import { useSession } from "../../src/auth/session";
 import { clearActiveConversationPartnerId, setActiveConversationPartnerId } from "../../src/notifications/active-conversation";
 import { dismissNotificationsForPartner } from "../../src/notifications/conversation-notifications";
 import { Ionicons } from "@expo/vector-icons";
-import { BlockIcon, ChevronLeftIcon, ChevronRightIcon, PersonIcon } from "../../src/components/icons";
+import { BlockIcon, PersonIcon } from "../../src/components/icons";
 import { useKeyboardState } from "../../src/components/auth-sheet";
 import { Tappable } from "../../src/components/Tappable";
 import { SheetRow, SheetRows, SheetShell } from "../../src/components/sheet-ui";
@@ -50,6 +52,8 @@ import { sizedImage } from "../../src/media/image-url";
 import { cacheMeasuredChatImageSize } from "../../src/components/messages/chat-image-sizing";
 import { StarText } from "../../src/components/StarText";
 import { PremiumName } from "../../src/components/PremiumName";
+import { OnlineDot } from "../../src/components/OnlineDot";
+import { activeLabel } from "../../src/lib/presence";
 
 /** Consecutive messages from one sender closer than this are one run. */
 const GROUP_GAP_MS = 5 * 60 * 1000;
@@ -72,7 +76,7 @@ function separatorLabel(dateIso: string): string {
   const hours = date.getHours();
   const clock = `${hours % 12 || 12}:${String(date.getMinutes()).padStart(2, "0")} ${hours < 12 ? "AM" : "PM"}`;
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  if (date.getTime() >= startOfToday) return clock;
+  if (date.getTime() >= startOfToday) return `Today ${clock}`;
   if (date.getTime() >= startOfToday - 6 * 86400000) return `${WEEKDAYS[date.getDay()]} ${clock}`;
   const year = date.getFullYear() === now.getFullYear() ? "" : ` ${date.getFullYear()}`;
   return `${MONTHS[date.getMonth()]} ${date.getDate()}${year}, ${clock}`;
@@ -103,7 +107,7 @@ export default function MessagesThreadScreen() {
   const dark = useColorScheme() === "dark";
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState("");
-  const [sending, setSending] = useState(false);
+  const [pulling, setPulling] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [typingName, setTypingName] = useState<string | null>(null);
@@ -140,6 +144,9 @@ export default function MessagesThreadScreen() {
     const rating = p.counts.reviews > 0 ? `★ ${p.user.rating.toFixed(1)}` : null;
     return [tier, rating].filter(Boolean).join(" · ") || null;
   })();
+  // "Active now" / "Active 2h ago" first under the name (1 Dec 2026).
+  const partnerSeen = partnerProfile.data?.user.lastSeenAt ?? null;
+  const headerLine = [activeLabel(partnerSeen), standing].filter(Boolean).join(" · ") || null;
   const updateChat = useUpdateChatSettings(partner);
   // In-chat search (Chat info > Search): matches, and which one is shown.
   // Chat info's Search comes back here with ?search=1.
@@ -269,10 +276,11 @@ export default function MessagesThreadScreen() {
     const statuses = new Map<string, { status: string; tradeId: string | null }>();
     for (const message of sortedMessages) {
       try {
-        const payload = JSON.parse(message.content) as { type?: string; offerId?: unknown; status?: unknown; tradeId?: unknown };
+        const payload = JSON.parse(message.content) as { type?: string; offerId?: unknown; status?: unknown; tradeId?: unknown; countered?: unknown };
         if (payload.type === "offer_update" && typeof payload.offerId === "string" && typeof payload.status === "string") {
           statuses.set(payload.offerId, {
-            status: payload.status,
+            // Declined by a counter-offer: the card's chip reads "Countered".
+            status: payload.countered === true ? "COUNTERED" : payload.status,
             tradeId: typeof payload.tradeId === "string" ? payload.tradeId : null,
           });
         }
@@ -478,27 +486,56 @@ export default function MessagesThreadScreen() {
     }
   };
 
-  /** Sends the draft, or `quick` (the thumbs-up) without touching the draft. */
+  // The texts on their way to the server. A second tap on Send before the first
+  // answered used to send the same words again ("Suggest" eleven times): the
+  // draft only cleared once the server replied. Same text in flight = ignored.
+  const inFlight = useRef(new Set<string>());
+
+  /**
+   * Sends the draft, or `quick` (the thumbs-up) without touching the draft.
+   *
+   * OPTIMISTIC (1 Dec 2026): the bubble shows and the box clears at once, and
+   * the server's answer replaces the bubble when it lands. On a failure the
+   * bubble goes and the words come back to the box.
+   */
   const onSend = async (quick?: string) => {
     const content = quick ?? draft.trim();
-    if (!partner || !content) return;
-    setSending(true);
+    if (!partner || !content || inFlight.current.has(content)) return;
+    inFlight.current.add(content);
     setSendError(null);
+    const replyToId = replyingTo?.id ?? null;
+    const optimisticId = `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    queryClient.setQueryData<LegacyThreadResponse>(threadQueryKey(partner), (current) =>
+      current
+        ? {
+            ...current,
+            messages: [
+              ...current.messages,
+              { id: optimisticId, senderId: currentUserId, receiverId: partner, content, read: false, createdAt: new Date().toISOString() },
+            ],
+          }
+        : current,
+    );
+    setReplyingTo(null);
+    if (!quick) {
+      setDraft("");
+      setToolsOpen(false);
+    }
+    requestBottomScroll("animated");
 
     try {
-      requestBottomScroll("animated");
-      await sendMessage.mutateAsync({ partnerId: partner, content, replyToId: replyingTo?.id ?? null });
-      setReplyingTo(null);
-      if (!quick) {
-        setDraft("");
-        setToolsOpen(false);
-        Keyboard.dismiss();
-      }
+      // The mutation refreshes the thread on success; that fetch replaces the
+      // cached list, so the local bubble gives way to the saved message.
+      await sendMessage.mutateAsync({ partnerId: partner, content, replyToId });
     } catch (error) {
+      queryClient.setQueryData<LegacyThreadResponse>(threadQueryKey(partner), (current) =>
+        current ? { ...current, messages: current.messages.filter((m) => m.id !== optimisticId) } : current,
+      );
+      if (!quick) setDraft((now) => (now.trim() ? now : content));
       const message = error instanceof Error ? error.message : "Your message could not be sent.";
       setSendError(message);
     } finally {
-      setSending(false);
+      inFlight.current.delete(content);
     }
   };
 
@@ -552,12 +589,31 @@ export default function MessagesThreadScreen() {
     );
   };
 
+  // QUICK ACTIONS, not canned replies (john, 30 Nov: "Is this still
+  // available?" went nowhere). Each chip opens the next real step of the live
+  // trade or offer with this person; with neither, there are no chips.
+  // Nothing that only opens the trade or offer: the deal bar pinned at the top
+  // already does that (john, 30 Nov 2026: "See your offer" went).
+  const quickActions = useMemo(() => {
+    if (!partner || !activeTrades.data) return [] as { label: string; href: string }[];
+    const trade = activeTrades.data.trades.find((t) => t.counterparty.id === partner);
+    if (trade) {
+      if (trade.status === "PENDING") return [] as { label: string; href: string }[];
+      if (trade.status === "ACCEPTED" && !trade.meetup?.agreedAt) {
+        return [{ label: "Plan the meetup", href: `/trade-meetup?id=${encodeURIComponent(trade.id)}` }];
+      }
+      if (trade.status === "CONFIRMING") return [{ label: "Swap codes", href: tradeHref(trade.id) }];
+      return trade.status === "ACCEPTED" ? [{ label: "Change the meetup", href: `/trade-meetup?id=${encodeURIComponent(trade.id)}` }] : [];
+    }
+    return [];
+  }, [partner, activeTrades.data]);
+
   // Messenger's layout, computed once per message list: a centred time where
   // the gap is long, runs of one sender's messages (only the run's last bubble
   // carries the face), and "Seen"/"Sent" under your newest message.
   const layout = useMemo(() => {
     const types = sortedMessages.map((message) => payloadTypeOf(message.content));
-    const isSystemAt = (index: number) => types[index] === "offer_update" || types[index] === "trade_completed";
+    const isSystemAt = (index: number) => types[index] === "offer_update" || types[index] === "trade_completed" || types[index] === "meetup_update";
     const separatorAt = (index: number) =>
       index === 0 ||
       new Date(sortedMessages[index].createdAt).getTime() - new Date(sortedMessages[index - 1].createdAt).getTime() >= SEPARATOR_GAP_MS;
@@ -586,7 +642,6 @@ export default function MessagesThreadScreen() {
   }, [sortedMessages, currentUserId]);
 
   const composing = draft.trim().length > 0;
-  const showTools = !composing || toolsOpen;
   const openProfile = () => {
     // /view-profile is a ROOT-stack route, so it opens on top of this chat and
     // Back returns here. `/user` is a tab and cannot. See app/view-profile.tsx.
@@ -614,7 +669,7 @@ export default function MessagesThreadScreen() {
     <View style={[styles.screen, { backgroundColor: palette.surface, paddingBottom: Math.max(insets.bottom, 8) }]}>
       <View style={[styles.header, { paddingTop: insets.top, height: insets.top + HEADER_HEIGHT, backgroundColor: palette.surface, borderBottomColor: palette.divider }]}>
         <Tappable onPress={() => router.back()} style={styles.iconButton} pressedStyle={{ backgroundColor: palette.control }} accessibilityLabel="Go back">
-          <ChevronLeftIcon size={24} stroke={2} color={palette.forest} />
+          <RdBack size={22} color={palette.ink} />
         </Tappable>
         <Tappable
           onPress={openProfile}
@@ -623,14 +678,17 @@ export default function MessagesThreadScreen() {
           accessibilityRole="button"
           accessibilityLabel={`View ${otherName}'s profile`}
         >
-          {avatarNode(36)}
+          <View>
+            {avatarNode(40)}
+            <OnlineDot lastSeenAt={partnerSeen} size={13} ring={palette.surface} />
+          </View>
           <View style={styles.identityText}>
             <PremiumName premium={partnerProfile.data?.user.premium === true} style={[styles.title, { color: palette.ink }]}>{otherName}</PremiumName>
             {typingName ? (
               <Text style={[styles.subtitle, { color: palette.forest }]} numberOfLines={1}>typing…</Text>
-            ) : standing ? (
-              // Their standing under the name: tier and rating.
-              <StarText style={[styles.subtitle, { color: palette.inkSecondary }]} numberOfLines={1}>{standing}</StarText>
+            ) : headerLine ? (
+              // Under the name: when they were last on, then tier and rating.
+              <StarText style={[styles.subtitle, { color: palette.inkSecondary }]} numberOfLines={1}>{headerLine}</StarText>
             ) : null}
           </View>
         </Tappable>
@@ -646,7 +704,7 @@ export default function MessagesThreadScreen() {
           pressedStyle={{ backgroundColor: palette.control }}
           accessibilityLabel="Chat info"
         >
-          <Ionicons name="information-circle-outline" size={24} color={palette.forest} />
+          <Text style={{ fontFamily: rf.bold, fontSize: 18, letterSpacing: 1, color: palette.ink }}>···</Text>
         </Tappable>
       </View>
 
@@ -748,8 +806,14 @@ export default function MessagesThreadScreen() {
               contentContainerStyle={styles.listContent}
               refreshControl={
                 <RefreshControl
-                  refreshing={thread.isRefetching}
-                  onRefresh={() => thread.refetch({ cancelRefetch: false })}
+                  // Only a pull shows the spinner. It used to follow every
+                  // background refetch (each send, each realtime nudge), so a
+                  // spinner kept popping over the chat while it synced.
+                  refreshing={pulling}
+                  onRefresh={() => {
+                    setPulling(true);
+                    void thread.refetch({ cancelRefetch: false }).finally(() => setPulling(false));
+                  }}
                   tintColor={palette.forest}
                 />
               }
@@ -794,7 +858,7 @@ export default function MessagesThreadScreen() {
               // centred pills belonging to neither side.
               const payloadType = payloadTypeOf(displayContent);
               const isOfferUpdate = payloadType === "offer_update";
-              const isSystem = isOfferUpdate || payloadType === "trade_completed";
+              const isSystem = isOfferUpdate || payloadType === "trade_completed" || payloadType === "meetup_update";
               const { separator, position, footer } = layout[index];
               const quoted = message.replyTo ?? null;
               return (
@@ -820,10 +884,11 @@ export default function MessagesThreadScreen() {
                   <SwipeToReply enabled={!isSystem && !message.id.startsWith("local-")} onReply={() => setReplyingTo(message)}>
                   <ChatBubble
                     mine={mine}
-                    kind={isSystem ? "status" : isOffer ? "card" : payloadType === "image" ? "media" : "bubble"}
+                    kind={isSystem ? "status" : isOffer ? "card" : payloadType === "image" || payloadType === "story_reply" || payloadType === "shared_post" ? "media" : "bubble"}
                     position={position}
                     footer={footer}
-                    avatar={avatarNode(28)}
+                    avatar={avatarNode(24)}
+                    footerFace={footer === "Seen" ? avatarNode(14) : null}
                   >
                     {renderMessageBody({
                       content: displayContent,
@@ -843,6 +908,7 @@ export default function MessagesThreadScreen() {
                       offerTradeId,
                       offerTrade,
                       partnerName: otherName,
+                      partnerId: partner ?? null,
                       onRatePress: (tradeId) => router.push(`/rate-trade?id=${encodeURIComponent(tradeId)}`),
                       onSharedPostPress: (itemId) => router.push({ pathname: "/item", params: { id: itemId } }),
                       offerDetails: (() => {
@@ -896,71 +962,74 @@ export default function MessagesThreadScreen() {
 
           {/* Replying: what you answer sits right above the field. */}
           {replyingTo ? (
-            <View style={[styles.replyBar, { borderTopColor: palette.divider, backgroundColor: palette.surface }]}>
+            <View style={styles.replyBar}>
               <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={[styles.replyBarTitle, { color: palette.forest }]} numberOfLines={1}>
-                  Replying to {replyingTo.senderId === currentUserId ? "yourself" : otherName}
+                <Text style={styles.replyBarTitle} numberOfLines={1}>
+                  Replying to {replyingTo.senderId === currentUserId ? "yourself" : otherFirst}
                 </Text>
-                <Text style={[styles.replyBarText, { color: palette.inkSecondary }]} numberOfLines={1}>
+                <Text style={styles.replyBarText} numberOfLines={1}>
                   {previewFromContent(replyingTo.content, replyingTo.senderId === currentUserId)}
                 </Text>
               </View>
-              <Tappable onPress={() => setReplyingTo(null)} accessibilityRole="button" accessibilityLabel="Cancel reply" style={styles.iconButton}>
-                <Ionicons name="close" size={20} color={palette.inkSecondary} />
+              <Tappable onPress={() => setReplyingTo(null)} accessibilityRole="button" accessibilityLabel="Cancel reply" hitSlop={10}>
+                <Ionicons name="close" size={18} color={rd.muted} />
               </Tappable>
             </View>
           ) : null}
 
-          {/* Messenger's composer: photo tools on the left, a pill field, and a
-              thumbs-up that becomes Send once something is typed. While typing,
-              the tools fold behind a chevron to give the field room. */}
-          <View style={[styles.composer, { backgroundColor: palette.surface, marginBottom: keyboardUp ? Math.max(imeHeight, 8) : 8 }]}>
-            {showTools ? (
-              <>
-                <Tappable
-                  onPress={() => void pickImage("camera")}
-                  disabled={sending || uploadingImage}
-                  style={styles.toolButton}
-                  pressedStyle={{ backgroundColor: palette.control }}
-                  accessibilityLabel="Take a photo"
-                >
-                  <Ionicons name="camera-outline" size={24} color={palette.forest} />
-                </Tappable>
-                <Tappable
-                  onPress={() => void pickImage("library")}
-                  disabled={sending || uploadingImage}
-                  style={styles.toolButton}
-                  pressedStyle={{ backgroundColor: palette.control }}
-                  accessibilityLabel="Attach a photo"
-                >
-                  {uploadingImage ? <ActivityIndicator size="small" color={palette.forest} /> : <Ionicons name="image-outline" size={24} color={palette.forest} />}
-                </Tappable>
-              </>
-            ) : (
-              <Tappable onPress={() => setToolsOpen(true)} style={styles.toolButton} pressedStyle={{ backgroundColor: palette.control }} accessibilityLabel="Show photo options">
-                <ChevronRightIcon size={24} stroke={2} color={palette.forest} />
+          {/* The message box (approved preview, Nov 2026): + for camera or
+              photos, quick replies while it's empty, and a green send button
+              that replaces the thumbs-up once there's text. */}
+          {toolsOpen ? (
+            <View style={styles.tray}>
+              <Tappable onPress={() => { setToolsOpen(false); void pickImage("camera"); }} disabled={uploadingImage} accessibilityRole="button" style={styles.trayItem} pressedStyle={{ opacity: 0.8 }}>
+                <Ionicons name="camera-outline" size={20} color={rd.green} />
+                <Text style={styles.trayText}>Camera</Text>
               </Tappable>
-            )}
+              <Tappable onPress={() => { setToolsOpen(false); void pickImage("library"); }} disabled={uploadingImage} accessibilityRole="button" style={styles.trayItem} pressedStyle={{ opacity: 0.8 }}>
+                <Ionicons name="image-outline" size={20} color={rd.green} />
+                <Text style={styles.trayText}>Photos</Text>
+              </Tappable>
+            </View>
+          ) : !composing && !replyingTo && !keyboardUp && quickActions.length > 0 ? (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }} contentContainerStyle={styles.quickRow}>
+              {quickActions.map((q) => (
+                <Tappable key={q.label} onPress={() => router.push(q.href as never)} accessibilityRole="button" accessibilityLabel={q.label} style={styles.quick} pressedStyle={{ backgroundColor: rd.lineSoft }}>
+                  <Text style={styles.quickText}>{`${q.label} ›`}</Text>
+                </Tappable>
+              ))}
+            </ScrollView>
+          ) : null}
+          <View style={[styles.composer, { backgroundColor: palette.surface, marginBottom: keyboardUp ? Math.max(imeHeight, 8) : 8 }]}>
+            <Tappable
+              onPress={() => setToolsOpen((v) => !v)}
+              style={styles.plus}
+              pressedStyle={{ opacity: 0.8 }}
+              accessibilityRole="button"
+              accessibilityLabel={toolsOpen ? "Hide photo options" : "Add a photo"}
+            >
+              {uploadingImage ? <ActivityIndicator size="small" color={rd.green} /> : <Ionicons name={toolsOpen ? "close" : "add"} size={22} color={rd.green} />}
+            </Tappable>
             <TextInput
               value={draft}
               onChangeText={(value) => {
                 if (toolsOpen) setToolsOpen(false);
                 notifyTyping(value);
               }}
-              placeholder="Message"
+              placeholder={`Message ${otherFirst}`}
               multiline
-              style={[styles.input, { backgroundColor: palette.control, color: palette.ink }]}
-              placeholderTextColor={palette.inkSecondary}
+              style={styles.input}
+              placeholderTextColor="#8a8f85"
             />
-            <Tappable
-              onPress={() => void (composing ? onSend() : onSend("\u{1F44D}"))}
-              disabled={sending}
-              style={[styles.toolButton, sending && styles.sendButtonDisabled]}
-              pressedStyle={{ backgroundColor: palette.control }}
-              accessibilityLabel={composing ? "Send" : "Send a thumbs up"}
-            >
-              {composing ? <Ionicons name="send" size={24} color={palette.forest} /> : <Ionicons name="thumbs-up" size={24} color={palette.forest} />}
-            </Tappable>
+            {composing ? (
+              <Tappable onPress={() => void onSend()} style={styles.send} pressedStyle={{ opacity: 0.85 }} accessibilityRole="button" accessibilityLabel="Send">
+                <Ionicons name="send" size={17} color={rd.white} />
+              </Tappable>
+            ) : (
+              <Tappable onPress={() => void onSend("\u{1F44D}")} style={styles.toolButton} pressedStyle={{ opacity: 0.7 }} accessibilityRole="button" accessibilityLabel="Send a thumbs up">
+                <Ionicons name="thumbs-up" size={24} color={rd.green} />
+              </Tappable>
+            )}
           </View>
         </>
       )}
@@ -1133,10 +1202,20 @@ const darkColors = {
 
 const HEADER_HEIGHT = 60;
 
+/** Quick replies, shown while the message box is empty. */
+
 const styles = StyleSheet.create({
-  replyBar: { flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 16, paddingRight: 4, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
-  replyBarTitle: { fontFamily: font.sansBold, fontSize: 13 },
-  replyBarText: { fontFamily: font.sans, fontSize: 13 },
+  replyBar: { flexDirection: "row", alignItems: "flex-start", gap: 8, marginHorizontal: 12, marginTop: 8, paddingVertical: 6, paddingHorizontal: 10, borderLeftWidth: 3, borderLeftColor: rd.green, borderRadius: 6, backgroundColor: "#f7f9f5" },
+  replyBarTitle: { fontFamily: rf.bold, fontSize: 12.5, color: rd.green },
+  replyBarText: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  tray: { flexDirection: "row", gap: 8, paddingHorizontal: 12, paddingTop: 10 },
+  trayItem: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, backgroundColor: "#eef1ec" },
+  trayText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
+  quickRow: { gap: 6, paddingHorizontal: 12, paddingTop: 10 },
+  quick: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 11 },
+  quickText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink },
+  plus: { width: 38, height: 38, borderRadius: 19, backgroundColor: "#eef1ec", alignItems: "center", justifyContent: "center", marginBottom: 2 },
+  send: { width: 38, height: 38, borderRadius: 19, backgroundColor: rd.green, alignItems: "center", justifyContent: "center", marginBottom: 2 },
   infoWho: { alignItems: "center", gap: 8, paddingBottom: 12 },
   infoName: { fontFamily: font.displayBold, fontSize: 20 },
   infoShortcuts: { flexDirection: "row", gap: 28, marginTop: 4 },
@@ -1275,17 +1354,17 @@ const styles = StyleSheet.create({
   },
   separator: {
     alignSelf: "center",
-    fontFamily: font.sansSemi,
-    fontSize: 11,
-    marginTop: 8,
-    marginBottom: 10,
+    fontFamily: font.sans,
+    fontSize: 12,
+    marginTop: 10,
+    marginBottom: 6,
   },
   composer: {
     flexDirection: "row",
     alignItems: "flex-end",
-    gap: 2,
-    paddingHorizontal: 6,
-    paddingTop: 6,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingTop: 10,
   },
   toolButton: {
     width: 42,
@@ -1301,16 +1380,13 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
     marginBottom: 1,
     borderRadius: 20,
-    backgroundColor: color.control,
-    paddingHorizontal: 16,
+    backgroundColor: "#eef1ec",
+    paddingHorizontal: 14,
     paddingTop: 9,
     paddingBottom: 9,
-    fontFamily: font.sans,
-    fontSize: 15,
-    color: color.ink,
-  },
-  sendButtonDisabled: {
-    opacity: 0.5,
+    fontFamily: rf.regular,
+    fontSize: 14.5,
+    color: rd.ink,
   },
   sendError: {
     marginHorizontal: 12,

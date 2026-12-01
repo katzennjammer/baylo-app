@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, RefreshControl, Share, StyleSheet, TextInput, View } from "react-native";
 import { useColorScheme } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -9,25 +9,22 @@ import { ApiError } from "../../src/api/client";
 import { useBlockUser, useReport } from "../../src/api/item";
 import { useSession } from "../../src/auth/session";
 import { useProfileReviews, type ProfileReview } from "../../src/api/reviews";
-import { Avatar, Badges, ProfileSkeleton, ProfileTabs, ProfileTile, ReviewLoadError, ReviewRow, ReviewSummary, shelfLabel, type ShelfTab } from "./profile";
-import { BlockIcon, ChevronLeftIcon, ChevronRightIcon, FlagIcon, KebabIcon } from "../../src/components/icons";
+import { ProfileSkeleton, ReviewLoadError, type ShelfTab } from "./me";
+import { BlockIcon, FlagIcon } from "../../src/components/icons";
 import { MascotEmptyState } from "../../src/components/MascotEmptyState";
-import { OrgStorefrontHeader, ShopAbout, StorefrontEmpty, useStorefrontKeyboard } from "../../src/components/OrgStorefrontHeader";
+import { ShopAbout, StorefrontEmpty, useStorefrontKeyboard } from "../../src/components/OrgStorefrontHeader";
 import { getApiBase } from "../../src/api/config";
-import { getActingOrgId } from "../../src/api/org-context";
-import { Tappable } from "../../src/components/Tappable";
-import { Image } from "expo-image";
-import { sizedImage } from "../../src/media/image-url";
 import { ReportSheet } from "../../src/components/ReportSheet";
 import { SheetRow, SheetRows, SheetShell } from "../../src/components/sheet-ui";
 import { showDialog } from "../../src/components/dialog";
-import { bracketLabel } from "../../src/lib/brackets";
-import { HeaderButtons, PersonHeader } from "../../src/components/profile/PersonHeader";
-import { PremiumTag } from "../../src/components/PremiumTag";
-import type { Item } from "../../src/api/types";
+import { businessCategoryLabel } from "../../src/lib/business-category";
+import { rd, rf } from "../../src/theme/redesign";
+import { RdClose, RdSearch } from "../../src/components/market/glyphs";
+import { Tappable } from "../../src/components/Tappable";
+import { joinedLabel, RdPersonAbout, RdProfileBar, RdProfileHeader, RdReviewRow, RdReviewStrip, RdReviewSummary, RdShelf, type RdTile } from "../../src/components/profile/RdProfile";
+import { bracketTag, personChips, shopChips, starCounts, tierLabel } from "../../src/components/profile/profile-data";
 import { color, dark as darkTokens, font, icon, space } from "../../src/theme/tokens";
 
-type ProfileRow = { kind: "posts"; items: Item[] } | { kind: "review"; review: ProfileReview };
 
 export default function UserProfileScreen() {
   const router = useRouter();
@@ -43,19 +40,19 @@ export default function UserProfileScreen() {
   const palette = dark ? darkColors : lightColors;
   const insets = useSafeAreaInsets();
   const [tab, setTab] = useState<ShelfTab>("posts");
-  /** A shop's category chip under its tabs; null is "All". */
-  const [shelfCategory, setShelfCategory] = useState<string | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
-  const [badgesOpen, setBadgesOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  /** "Search this profile" (design gap, 30 Nov 2026): null = bar closed. */
+  const [query, setQuery] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [acted, setActed] = useState<"reported" | null>(null);
-  const reviewQuery = useProfileReviews(id, tab === "reviews");
+  const reviewQuery = useProfileReviews(isOwnProfile ? undefined : id, true);
   // The storefront's invite field needs both: see useStorefrontKeyboard.
-  const list = useRef<FlatList<ProfileRow>>(null);
+  const list = useRef<FlatList<ProfileReview>>(null);
   const { imeInset } = useStorefrontKeyboard();
 
   useEffect(() => {
-    if (isOwnProfile) router.replace("/(app)/profile");
+    if (isOwnProfile) router.replace("/(app)/me");
   }, [isOwnProfile, router]);
 
   const onRefresh = useCallback(() => {
@@ -65,13 +62,13 @@ export default function UserProfileScreen() {
 
   if (isOwnProfile) return null;
 
-  if (isPending) return <View style={[s.screen, { backgroundColor: palette.surface }]}><BackRow title="Profile" insetsTop={insets.top} dark={dark} onPress={() => router.back()} /><ProfileSkeleton dark={dark} /></View>;
+  if (isPending) return <View style={[s.screen, { backgroundColor: rd.white }]}><RdProfileBar onBack={() => router.back()} buttons={[]} /><ProfileSkeleton dark={false} /></View>;
   if (isError || !data) {
     const unavailable = error instanceof ApiError && (error.status === 403 || error.status === 404);
     const canRetry = isError && !unavailable;
     return (
-      <View style={[s.screen, { backgroundColor: palette.surface }]}>
-        <BackRow title="Profile" insetsTop={insets.top} dark={dark} onPress={() => router.back()} />
+      <View style={[s.screen, { backgroundColor: rd.white }]}>
+        <RdProfileBar onBack={() => router.back()} buttons={[]} />
         <MascotEmptyState
           pose="worry"
           title={canRetry ? "Couldn't load this profile" : "Profile unavailable"}
@@ -86,17 +83,6 @@ export default function UserProfileScreen() {
   /** Non-null exactly when this profile is an organisation. See the header block. */
   const org = data.user.org;
   const busy = follow.isPending || unfollow.isPending;
-  // A shop's listings can be narrowed by category, from the categories its
-  // own listings are in -- the chips only appear when there are two or more.
-  const shopCategories = org
-    ? [...new Map(data.items.map((item) => [item.category, item.categoryLabel] as const)).entries()]
-    : [];
-  const shelfItems = org && shelfCategory ? data.items.filter((item) => item.category === shelfCategory) : data.items;
-  const rows: ProfileRow[] = tab === "posts"
-    ? chunkItems(shelfItems).map((items) => ({ kind: "posts", items }))
-    : tab === "reviews"
-      ? reviewQuery.reviews.map((review) => ({ kind: "review", review }))
-      : [];
 
   function toggleFollow() {
     if (!data || busy || status === "PENDING") return;
@@ -161,130 +147,166 @@ export default function UserProfileScreen() {
   };
 
   /*
-    AN ORGANISATION GETS THE STOREFRONT HEADER, a different layout rather than
-    this one with a square avatar: banner + anchored logo, business identity,
-    Active listings / Trades completed.
-    See OrgStorefrontHeader. Everything from the tabs down -- the posts grid
-    and the reviews list -- is the same code path as a person's.
+    ONE LAYOUT FOR A PERSON AND A SHOP (boards 7 and 7b, phase 5): cover,
+    big centred avatar or logo, counts, chips, Follow and Message, then pill
+    tabs. A shop gets its banner and logo, its DTI chips and an About tab of
+    shop facts; a person gets their badges.
   */
-  const header = org ? (
-    <OrgStorefrontHeader
-      dark={dark}
-      org={org}
-      premium={data.user.premium === true}
-      counts={data.counts}
-      viewerId={session?.user.id ?? null}
-      follow={{ label: followButtonLabel(status, data.follow.followsYou), busy, disabled: busy || status === "PENDING", primary: status === "NONE", onPress: toggleFollow }}
-      onMessage={openMessage}
-      onEdit={() => router.push({ pathname: "/edit-org", params: { id: org.id, userId: data.user.id } })}
-      onShare={() => void Share.share({ message: `${org.name} on Baylo
-${getApiBase().replace(/\/+$/, "")}/profile/${encodeURIComponent(data.user.id)}`, title: "Share shop" })}
-      // Only while acting AS this shop -- otherwise Post lists on the viewer's
-      // personal shelf. getActingOrgId() is read per render, as elsewhere.
-      onPost={getActingOrgId() === org.id ? () => router.push("/post-item") : undefined}
-      onBack={() => router.back()}
-      location={data.user.location}
-      listingValues={data.items.filter((item) => item.status === "AVAILABLE").map((item) => item.valueLeaves)}
-    />
-  ) : null;
-  const emptyList = org ? (
-    tab === "about"
-      ? <ShopAbout dark={dark} org={org} location={data.user.location} completedTrades={org.completedTrades ?? data.counts.completedTrades} />
-      : tab === "reviews"
-      ? <StorefrontEmpty dark={dark} title="No reviews yet" body="Reviews appear here after a completed trade." pose="search" />
-      : <StorefrontEmpty dark={dark} title="No listings yet" body={org.viewerRole ? "Listings posted as this shop appear here." : "This shop hasn't listed anything yet."} pose="box" />
-  ) : tab === "reviews" ? (
-    <MascotEmptyState pose="search" size={96} title="No reviews yet" message="Reviews appear here after a completed trade." />
-  ) : (
-    // Nothing listed: still a whole profile. Only this area says so.
-    <MascotEmptyState
-      pose="box"
-      size={96}
-      title="Nothing listed yet"
-      message={`Follow ${data.user.name.split(/\s+/)[0]} to see new listings in your feed when they post.`}
-    />
+  const shareProfile = () => void Share.share({
+    message: `${org?.name ?? data.user.name} on Baylo\n${getApiBase().replace(/\/+$/, "")}/profile/${encodeURIComponent(data.user.id)}`,
+    title: org ? "Share shop" : "Share profile",
+  });
+  const available = data.items.filter((item) => item.status === "AVAILABLE");
+  const fullShelf = org ? data.items : available.length > 0 ? available : data.items;
+  // Searching looks through everything this profile has listed, not only the
+  // first six, and matches the title, category and description.
+  const needle = query?.trim().toLowerCase() ?? "";
+  const shelf = needle
+    ? data.items.filter((item) =>
+        [item.title, item.categoryLabel, item.description].some((t) => t?.toLowerCase().includes(needle)),
+      )
+    : fullShelf;
+  const tiles: RdTile[] = (showAll || needle ? shelf : shelf.slice(0, 6)).map((item) => ({
+    key: item.id,
+    uri: item.images[0] ?? null,
+    title: item.title,
+    label: item.status === "AVAILABLE" ? bracketTag(item.valueLeaves) : item.status === "IN_TRADE" ? "In a trade" : bracketTag(item.valueLeaves),
+    onPress: () => router.push({ pathname: "/post-view", params: { id: item.id } }),
+  }));
+  const reviews = reviewQuery.reviews;
+  const first = data.user.name.split(/\s+/)[0] ?? data.user.name;
+  const followLabel = busy ? "Updating..." : followButtonLabel(status, data.follow.followsYou);
+
+  const header = (
+    <>
+      <RdProfileBar
+        onBack={() => router.back()}
+        buttons={[
+          { kind: "search", label: "Search this profile", onPress: () => { setTab("posts"); setQuery((q) => (q === null ? "" : null)); } },
+          { kind: "more", label: "More: report, block", onPress: () => setActionsOpen(true) },
+          { kind: "share", label: org ? "Share shop" : "Share profile", onPress: shareProfile },
+        ]}
+      />
+      <RdProfileHeader
+        cover={org ? { uri: org.bannerUrl ?? null, bg: "#2d3a2f" } : { uri: data?.user.coverUrl ?? null, bg: rd.green, chiggy: true }}
+        avatar={org
+          ? { uri: org.logoUrl, name: org.name, bg: "#f4efe4", ink: "#2d3a2f", letters: 2 }
+          : { uri: data.user.avatar, name: data.user.name }}
+        name={org?.name ?? data.user.name}
+        verified={org ? org.verified : data.user.idVerified === true}
+        verifiedNote={org ? "This shop is verified" : undefined}
+        premium={data.user.premium === true}
+        stats={{
+          trades: org ? org.completedTrades ?? data.counts.completedTrades : data.counts.completedTrades,
+          rating: data.user.rating,
+          followers: data.counts.followers,
+          // Their own page (john, 30 Nov 2026, design 2 and 3), not a list in here.
+          onFollowers: () => router.push({ pathname: "/connections", params: { userId: data.user.id, kind: "followers" } }),
+          following: data.counts.following,
+          onFollowing: () => router.push({ pathname: "/connections", params: { userId: data.user.id, kind: "following" } }),
+        }}
+        ribbon={org ? null : tierLabel(data.user.trustTier)}
+        since={joinedLabel(data.user.createdAt)}
+        lastSeenAt={data.user.lastSeenAt ?? null}
+        bio={org
+          ? `Business · ${org.description?.trim() || businessCategoryLabel(org.businessCategory)}`
+          : data.user.bio?.trim() || null}
+        chips={org
+          ? shopChips(org, data.user.location)
+          : personChips({ idVerified: data.user.idVerified === true, tier: data.user.trustTier, location: data.user.location })}
+        actions={{
+          left: { label: followLabel, onPress: toggleFollow, disabled: busy || status === "PENDING" },
+          right: { label: "Message", filled: true, onPress: openMessage },
+          moreLabel: "Rate or report",
+          onMore: () => setActionsOpen(true),
+        }}
+        badges={org ? null : {
+          title: "Badges",
+          action: data.counts.achievements !== undefined ? `${data.counts.achievements} earned` : `${data.displayedAchievements.length} on show`,
+          list: data.displayedAchievements,
+        }}
+        tabs={{
+          items: [{ key: "posts", label: "Listings" }, { key: "reviews", label: "Reviews" }, { key: "about", label: "About" }],
+          active: tab,
+          onChange: (k) => setTab(k as ShelfTab),
+        }}
+      />
+      {tab === "posts" ? (
+        <>
+          {query !== null ? (
+            <View style={s.searchBar}>
+              <RdSearch size={18} color={rd.muted} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                autoFocus
+                placeholder={`Search ${org?.name ?? first}'s listings`}
+                placeholderTextColor="#8a8f85"
+                returnKeyType="search"
+                style={s.searchInput}
+              />
+              <Tappable onPress={() => setQuery(null)} accessibilityRole="button" accessibilityLabel="Close search" hitSlop={10}>
+                <RdClose size={18} color={rd.muted} />
+              </Tappable>
+            </View>
+          ) : null}
+          <RdShelf
+            title={needle ? `${shelf.length} ${shelf.length === 1 ? "match" : "matches"} for "${query?.trim()}"` : `Trading now · ${available.length}`}
+            action={!needle && shelf.length > 6 ? (showAll ? "See less" : "See all") : undefined}
+            onAction={() => setShowAll((v) => !v)}
+            tiles={tiles}
+            empty={needle
+              ? <MascotEmptyState pose="search" size={96} title="No matches" message="Try another word, or close the search to see everything." />
+              : org
+              ? <StorefrontEmpty dark={false} title="No listings yet" body="This shop hasn't listed anything yet." pose="box" />
+              : <MascotEmptyState pose="box" size={96} title="Nothing listed yet" message={`Follow ${first} to see new listings in your feed when they post.`} />}
+          />
+          <RdReviewStrip
+            rating={data.user.rating}
+            total={data.counts.reviews}
+            reviews={reviews}
+            onSeeAll={() => router.push({ pathname: "/profile-reviews", params: { id: data.user.id, name: org?.name ?? data.user.name } })}
+            onReviewer={(rid) => router.push({ pathname: "/user", params: { id: rid } })}
+            tagCounts={data.counts.reviewTags}
+          />
+        </>
+      ) : tab === "reviews" ? (
+        reviews.length > 0 ? <RdReviewSummary average={data.user.rating} total={data.counts.reviews} counts={starCounts(reviews, data.counts.stars)} tags={data.counts.reviewTags} /> : null
+      ) : org ? (
+        <ShopAbout dark={false} org={org} location={data.user.location} completedTrades={org.completedTrades ?? data.counts.completedTrades} />
+      ) : (
+        <RdPersonAbout
+          bio={data.user.bio}
+          rows={[
+            ...(data.user.location?.trim() ? [["Lives in", data.user.location.trim()] as [string, string]] : []),
+            ["On Baylo since", joinedLabel(data.user.createdAt)],
+            ["Trades completed", String(data.counts.completedTrades)],
+            ["Rating", data.counts.reviews > 0 ? `${data.user.rating.toFixed(1)} from ${data.counts.reviews} ${data.counts.reviews === 1 ? "review" : "reviews"}` : "No reviews yet"],
+            ["Following", `${data.counts.following}`],
+            ["Where trades happen", "At Safe Hubs, like every Baylo trade"],
+          ]}
+        />
+      )}
+    </>
   );
 
   return <>
-  <FlatList<ProfileRow>
+  <FlatList<ProfileReview>
     ref={list}
-    style={[s.screen, { backgroundColor: palette.surface, marginBottom: imeInset }]}
+    style={[s.screen, { backgroundColor: rd.white, marginBottom: imeInset }]}
     keyboardShouldPersistTaps="handled"
-    data={rows}
-    keyExtractor={(row) => row.kind === "posts" ? row.items.map((item) => item.id).join(":") : row.review.id}
-    ListHeaderComponent={<>
-      {/* A shop draws its back button over its cover instead. */}
-      {org ? null : <BackRow title={data.user.name} premium={data.user.premium === true} insetsTop={insets.top} dark={dark} onPress={() => router.back()} onMenu={() => setActionsOpen(true)} />}
-      {header ?? (
-      <PersonHeader
-          userId={data.user.id}
-        avatar={<Avatar uri={data.user.avatar} name={data.user.name} />}
-        user={{ ...data.user, trustTier: data.user.trustTier }}
-        counts={data.counts}
-        palette={palette}
-        onFollowers={() => router.push({ pathname: "/connections", params: { userId: data.user.id, kind: "followers" } })}
-        onFollowing={() => router.push({ pathname: "/connections", params: { userId: data.user.id, kind: "following" } })}
-      >
-        <HeaderButtons
-          palette={palette}
-          primary={{
-            label: busy ? "Updating..." : followButtonLabel(status, data.follow.followsYou),
-            onPress: toggleFollow,
-            filled: status === "NONE",
-            disabled: busy || status === "PENDING",
-          }}
-          secondary={{ label: "Message", onPress: openMessage }}
-        />
-        {/* Badges they chose to show, as one line; tap to open them, then a
-            badge to see what it is for. */}
-        {data.displayedAchievements.length > 0 ? (
-          <>
-            <Tappable onPress={() => setBadgesOpen((v) => !v)} accessibilityRole="button" accessibilityLabel={`Badges: ${data.displayedAchievements.map((a) => a.name).join(", ")}`} style={s.badgeLine}>
-              <View style={s.badgeLineThumb}>
-                {data.displayedAchievements[0]!.imageUrl ? (
-                  <Image source={{ uri: sizedImage(data.displayedAchievements[0]!.imageUrl, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} />
-                ) : null}
-              </View>
-              <Text style={[s.badgeLineText, { color: palette.secondary }]} numberOfLines={1}>
-                {data.displayedAchievements.map((a) => a.name).join(" · ")}
-              </Text>
-              <ChevronRightIcon size={16} stroke={2} color={palette.muted} />
-            </Tappable>
-            {badgesOpen ? <Badges dark={dark} achievements={data.displayedAchievements} showMore={false} own={false} onMore={() => undefined} /> : null}
-          </>
-        ) : null}
-      </PersonHeader>
-      )}
-      <ProfileTabs dark={dark} active={tab} onChange={setTab} counts={{ posts: data.counts.listed, reviews: data.counts.reviews }} about={!!org} />
-      {org && tab === "posts" && shopCategories.length >= 2 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
-          {[[null, "All"] as const, ...shopCategories].map(([key, label]) => {
-            const on = shelfCategory === key;
-            return (
-              <Tappable
-                key={key ?? "all"}
-                onPress={() => setShelfCategory(key)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                // Plain words with a green underline, not pill buttons.
-                style={[s.chip, { borderBottomColor: on ? palette.green : "transparent" }]}
-              >
-                <Text style={[s.chipText, { color: on ? palette.ink : palette.secondary, fontFamily: on ? font.sansBold : font.sansMedium }]}>{label}</Text>
-              </Tappable>
-            );
-          })}
-        </ScrollView>
-      ) : null}
-      {tab === "reviews" ? <ReviewSummary dark={dark} summary={reviewQuery.summary} hideTier={!!org} loadError={reviewQuery.isLoadingError} onRetry={() => void reviewQuery.refetch()} /> : null}
-    </>}
-    renderItem={({ item: row }) => row.kind === "posts" ? <View style={s.gridRow}>{row.items.map((item) => <ProfileTile key={item.id} dark={dark} item={item} own={org?.viewerRole === "OWNER"} onPress={() => router.push({ pathname: shelfLabel(item) && org?.viewerRole === "OWNER" ? "/listing-review" : "/item", params: { id: item.id } })} />)}</View> : <ReviewRow dark={dark} review={row.review} onReviewer={() => router.push({ pathname: "/user", params: { id: row.review.reviewer.id } })} onItem={() => { if (row.review.item) router.push({ pathname: "/item", params: { id: row.review.item.id } }); }} />}
+    data={tab === "reviews" ? reviews : []}
+    keyExtractor={(r) => r.id}
+    ListHeaderComponent={header}
+    renderItem={({ item: r }) => <RdReviewRow review={r} onReviewer={() => router.push({ pathname: "/user", params: { id: r.reviewer.id } })} onItem={r.item ? () => router.push({ pathname: "/item", params: { id: r.item!.id } }) : undefined} />}
     onEndReached={() => { if (tab === "reviews" && reviewQuery.hasNextPage && !reviewQuery.isFetchingNextPage) void reviewQuery.fetchNextPage(); }}
     onEndReachedThreshold={0.6}
-    refreshControl={<RefreshControl refreshing={tab === "reviews" ? reviewQuery.isRefetching : isRefetching} onRefresh={onRefresh} tintColor={palette.green} />}
-    ListFooterComponent={tab === "reviews" && reviewQuery.isFetchingNextPage ? <ActivityIndicator color={palette.green} style={s.footer} /> : null}
-    ListEmptyComponent={tab === "reviews" && reviewQuery.isLoadingError
-      ? <ReviewLoadError dark={dark} onRetry={() => void reviewQuery.refetch()} />
-      : emptyList}
+    refreshControl={<RefreshControl refreshing={tab === "reviews" ? reviewQuery.isRefetching : isRefetching} onRefresh={onRefresh} tintColor={rd.green} />}
+    ListFooterComponent={<View style={{ height: insets.bottom + 32 }}>{tab === "reviews" && reviewQuery.isFetchingNextPage ? <ActivityIndicator color={rd.green} /> : null}</View>}
+    ListEmptyComponent={tab !== "reviews" ? null
+      : reviewQuery.isLoadingError ? <ReviewLoadError dark={false} onRetry={() => void reviewQuery.refetch()} />
+      : reviewQuery.isPending ? <ActivityIndicator color={rd.green} style={{ marginTop: 24 }} />
+      : <MascotEmptyState pose="search" size={96} title="No reviews yet" message="Reviews appear here after a completed trade." />}
   />
     {actionsOpen ? (
       <SheetShell
@@ -327,32 +349,9 @@ ${getApiBase().replace(/\/+$/, "")}/profile/${encodeURIComponent(data.user.id)}`
   </>;
 }
 
-function chunkItems(items: Item[]): Item[][] { const rows: Item[][] = []; for (let index = 0; index < items.length; index += 2) rows.push(items.slice(index, index + 2)); return rows; }
-function BackRow({ title, premium, insetsTop, dark, onPress, onMenu }: { title: string; premium?: boolean; insetsTop: number; dark: boolean; onPress: () => void; onMenu?: () => void }) {
-  const palette = dark ? darkColors : lightColors;
-  return (
-    <View style={[s.top, { borderBottomColor: palette.divider, paddingTop: insetsTop, height: insetsTop + 64 }]}>
-      <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel="Go back" style={s.back} pressedStyle={s.backPressed}>
-        <ChevronLeftIcon size={icon.back.size} stroke={icon.back.stroke} color={palette.ink} />
-      </Tappable>
-      <View style={s.headerTitleRow}>
-        <Text style={[s.headerTitle, { color: palette.ink }]} numberOfLines={1}>{title}</Text>
-        {premium ? <PremiumTag /> : null}
-      </View>
-      {/* One labelled menu (Report, Block) in the header, not beside the buttons. */}
-      {onMenu ? (
-        <Tappable onPress={onMenu} accessibilityRole="button" accessibilityLabel="More options" style={s.back} pressedStyle={s.backPressed}>
-          <KebabIcon size={icon.kebab.size} color={palette.ink} />
-        </Tappable>
-      ) : (
-        <View style={s.headerSpacer} />
-      )}
-    </View>
-  );
-}
-function Stat({ dark, label, value, onPress }: { dark: boolean; label: string; value: number; onPress?: () => void }) { const palette = dark ? darkColors : lightColors; const content = <><Text style={[s.statValue, { color: palette.ink }]}>{value}</Text><Text style={[s.statLabel, { color: palette.muted }]}>{label}</Text></>; return onPress ? <Pressable onPress={onPress} style={s.stat} accessibilityRole="button">{content}</Pressable> : <View style={s.stat}>{content}</View>; }
-
 const s = StyleSheet.create({
+  searchBar: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, marginTop: 12, paddingHorizontal: 12, height: 42, borderRadius: 12, backgroundColor: rd.field },
+  searchInput: { flex: 1, fontFamily: rf.regular, fontSize: 15, color: rd.ink, paddingVertical: 0 },
   badgeLine: { flexDirection: "row", alignItems: "center", gap: 8 },
   badgeLineThumb: { width: 40, height: 40, borderRadius: 10, overflow: "hidden", backgroundColor: "#DDE7EE" },
   badgeLineText: { flex: 1, fontSize: 13 },

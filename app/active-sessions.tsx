@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { MascotEmptyState } from "../src/components/MascotEmptyState";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import * as Device from "expo-device";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ApiError } from "../src/api/client";
@@ -10,15 +11,14 @@ import {
   useRevokeSession,
   type ActiveSession,
 } from "../src/api/sessions";
-import { BackHeader } from "../src/components/BackHeader";
 import { showDialog } from "../src/components/dialog";
-import { PhoneIcon } from "../src/components/icons";
+import { RdBack } from "../src/components/market/glyphs";
+import { RdPhone } from "../src/components/profile/glyphs";
 import { Tappable } from "../src/components/Tappable";
-import { TradeButton } from "../src/components/trades/trade-ui";
 import { relativeShort } from "../src/lib/format";
 import { shortDate } from "../src/lib/gap";
 import { goBack } from "../src/lib/go-back";
-import { border, color, size, space, textStyle, type } from "../src/theme/tokens";
+import { rd, rf } from "../src/theme/redesign";
 
 /**
  * Active sessions. Reached from Settings > Privacy and safety.
@@ -77,98 +77,70 @@ export default function ActiveSessionsScreen() {
     );
   }
 
+  const current = data?.find((x) => x.isCurrent) ?? null;
+  const thisPhone = [Device.manufacturer, Device.modelName].filter(Boolean).join(" ").trim() || "This phone";
+
   return (
-    <View style={[s.screen, { paddingTop: insets.top }]}>
-      <BackHeader title="Active sessions" onBack={() => goBack(router)} />
+    <View style={s.screen}>
+      <View style={[s.top, { paddingTop: insets.top + 8 }]}>
+        <Tappable onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Back" style={s.back}>
+          <RdBack size={22} color={rd.ink} />
+        </Tappable>
+        <Text style={s.title} accessibilityRole="header">Devices signed in</Text>
+      </View>
 
       <ScrollView
-        contentContainerStyle={{ paddingBottom: insets.bottom + space.home.sectionTop }}
-        refreshControl={
-          <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={color.green} />
-        }
+        contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 32 }]}
+        refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={rd.green} />}
       >
         {isPending ? (
-          <ActivityIndicator color={color.green} style={s.center} />
+          <ActivityIndicator color={rd.green} style={{ marginTop: 40 }} />
         ) : isError && !data ? (
-          <View style={s.center}>
-            <Text style={[textStyle(type.emptyBody), s.muted]}>Could not load your devices.</Text>
-            <Tappable onPress={() => void refetch()} accessibilityRole="button" style={s.retry}>
-              <Text style={[textStyle(type.secondaryButton), s.retryText]}>Try again</Text>
-            </Tappable>
-          </View>
+          <MascotEmptyState pose="worry" size={90} title="Could not load your devices" message="Check your connection and try again." action={{ label: "Try again", onPress: () => void refetch() }} />
         ) : data ? (
           <>
-            <Text style={[textStyle(type.sectionSubcopy), s.muted, s.intro]}>
-              Devices signed in to your account. If you don&apos;t recognise one, log it out and change your
-              password.
-            </Text>
-
-            {data.map((session) => (
-              <SessionRow
-                key={session.id}
-                session={session}
-                busy={revoke.isPending && revoke.variables === session.id}
-                onLogOut={() => confirmRevoke(session)}
-              />
-            ))}
+            <View style={s.here} accessible accessibilityLabel={`This device: ${thisPhone}`}>
+              <View style={s.hereIcon}><RdPhone size={22} color={rd.white} /></View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={s.hereEyebrow}>THIS DEVICE</Text>
+                <Text style={s.hereName} numberOfLines={1}>{thisPhone}</Text>
+                <Text style={s.hereSub}>{current ? `Active now · signed in ${shortDate(new Date(current.signedInAt))}` : "Active now"}</Text>
+              </View>
+            </View>
 
             {others.length === 0 ? (
               <MascotEmptyState pose="leaf" size={96} title="Just this phone" message="Only this device is signed in to your account." />
             ) : (
-              <View style={s.footer}>
-                <TradeButton
-                  label={revokeOthers.isPending ? "Logging out..." : "Log out all other devices"}
-                  tone="outline"
-                  disabled={revokeOthers.isPending}
-                  onPress={confirmRevokeOthers}
-                />
-              </View>
+              <>
+                <View style={s.section}>
+                  <Text style={s.sectionTitle}>{`Other devices · ${others.length}`}</Text>
+                  <View style={s.card}>
+                    {others.map((session, i) => {
+                      const busy = revoke.isPending && revoke.variables === session.id;
+                      return (
+                        <View key={session.id} style={[s.row, i < others.length - 1 && s.rowLine]}>
+                          <View style={s.rowIcon}><RdPhone size={22} color={rd.ink} /></View>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={s.rowTitle}>Another device</Text>
+                            <Text style={s.rowSub} numberOfLines={1}>{`Active ${relativeShort(session.lastActiveAt) || "recently"} · signed in ${shortDate(new Date(session.signedInAt))}`}</Text>
+                          </View>
+                          <Tappable onPress={() => confirmRevoke(session)} disabled={busy} accessibilityRole="button" accessibilityLabel={`Log out the device signed in ${shortDate(new Date(session.signedInAt))}`} style={s.logOut}>
+                            <Text style={s.logOutText}>{busy ? "…" : "Log out"}</Text>
+                          </Tappable>
+                        </View>
+                      );
+                    })}
+                  </View>
+                  <Text style={s.hint}>Don't recognise one? Log it out, then change your password.</Text>
+                </View>
+                <Tappable onPress={confirmRevokeOthers} disabled={revokeOthers.isPending} accessibilityRole="button" style={s.all}>
+                  <Text style={s.allText}>{revokeOthers.isPending ? "Logging out…" : "Log out all other devices"}</Text>
+                </Tappable>
+              </>
             )}
           </>
         ) : null}
       </ScrollView>
-    </View>
-  );
-}
-
-function SessionRow({
-  session,
-  busy,
-  onLogOut,
-}: {
-  session: ActiveSession;
-  busy: boolean;
-  onLogOut: () => void;
-}) {
-  const title = session.isCurrent ? "This device" : "Other device";
-  // This device is in use by definition; its lastActiveAt is only its last
-  // refresh, up to fifteen minutes old, and "Active 12m ago" would be wrong.
-  const active = session.isCurrent ? "now" : relativeShort(session.lastActiveAt);
-  const meta = `Signed in ${shortDate(new Date(session.signedInAt))} · Active ${active}`;
-
-  return (
-    <View style={s.row} accessible={session.isCurrent} accessibilityLabel={`${title}. ${meta}`}>
-      <View style={[s.badge, session.isCurrent && s.badgeCurrent]}>
-        <PhoneIcon size={20} color={session.isCurrent ? color.forest : color.inkSecondary} />
-      </View>
-      <View style={s.rowText}>
-        <Text style={[textStyle(type.username), s.ink]} numberOfLines={1}>
-          {title}
-        </Text>
-        <Text style={[textStyle(type.sectionSubcopy), s.muted]} numberOfLines={2}>
-          {meta}
-        </Text>
-      </View>
-      {session.isCurrent ? null : (
-        <TradeButton
-          label={busy ? "..." : "Log out"}
-          tone="quiet"
-          disabled={busy}
-          onPress={onLogOut}
-          accessibilityLabel={`Log out this other device, signed in ${shortDate(new Date(session.signedInAt))}`}
-          style={s.rowButton}
-        />
-      )}
     </View>
   );
 }
@@ -184,38 +156,28 @@ function failureMessage(e: unknown): string {
   return "Check your connection and try again.";
 }
 
-const BADGE = 40;
-
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.surface },
-  center: { marginTop: 48, alignItems: "center", gap: 12, textAlign: "center", paddingHorizontal: space.screenX },
-  muted: { color: color.inkSecondary },
-  ink: { color: color.ink },
-  intro: { paddingHorizontal: space.screenX, paddingTop: space.home.headingToContent, paddingBottom: space.home.tileBody },
-  retry: { minHeight: size.control.headerIcon, justifyContent: "center", paddingHorizontal: 12 },
-  retryText: { color: color.forest },
-  // Settings' row: on the canvas, a hairline underneath.
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.home.tileBody,
-    minHeight: size.control.tabItem,
-    paddingHorizontal: space.screenX,
-    paddingVertical: space.home.tileBody,
-    borderBottomWidth: border.hairline,
-    borderBottomColor: color.divider,
-  },
-  rowText: { flex: 1, minWidth: 0, gap: 2 },
-  badge: {
-    width: BADGE,
-    height: BADGE,
-    borderRadius: BADGE / 2,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: color.control,
-  },
-  badgeCurrent: { backgroundColor: color.greenWash },
-  // The trade flow's button, at row height: it sits beside text, not under it.
-  rowButton: { minHeight: 36, paddingHorizontal: 14, paddingVertical: 0 },
-  footer: { paddingHorizontal: space.screenX, paddingTop: space.home.sectionTop },
+  screen: { flex: 1, backgroundColor: rd.lineSoft },
+  top: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingBottom: 8, backgroundColor: rd.white, borderBottomWidth: 1, borderBottomColor: rd.line },
+  back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  title: { flex: 1, fontFamily: rf.bold, fontSize: 19, color: rd.ink },
+  content: { paddingTop: 12, paddingHorizontal: 12, gap: 14 },
+  here: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: rd.green, borderRadius: 16, padding: 14 },
+  hereIcon: { width: 44, height: 44, borderRadius: 12, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
+  hereEyebrow: { fontFamily: rf.regular, fontSize: 12, color: "rgba(255,255,255,0.85)" },
+  hereName: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
+  hereSub: { fontFamily: rf.regular, fontSize: 12.5, color: "rgba(255,255,255,0.85)" },
+  section: { gap: 6 },
+  sectionTitle: { marginHorizontal: 6, fontFamily: rf.bold, fontSize: 13, letterSpacing: 0.5, textTransform: "uppercase", color: rd.muted },
+  card: { backgroundColor: rd.white, borderRadius: 14, overflow: "hidden" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  rowLine: { borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
+  rowIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: rd.lineSoft, alignItems: "center", justifyContent: "center" },
+  rowTitle: { fontFamily: rf.semi, fontSize: 15, color: rd.ink },
+  rowSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  logOut: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 8, paddingVertical: 6, paddingHorizontal: 10 },
+  logOutText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
+  hint: { marginHorizontal: 6, fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  all: { backgroundColor: rd.white, borderWidth: 1, borderColor: rd.redLine, borderRadius: 12, paddingVertical: 13, alignItems: "center" },
+  allText: { fontFamily: rf.bold, fontSize: 15, color: "#a32d16" },
 });

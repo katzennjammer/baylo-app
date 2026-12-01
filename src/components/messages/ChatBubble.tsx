@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 
-import { color, type } from "../../theme/tokens";
+import { type } from "../../theme/tokens";
+import { rd } from "../../theme/redesign";
 
 /**
  * One chat message's row: the avatar (received only) and the bubble. Times are
@@ -53,6 +54,7 @@ export function ChatBubble({
   avatar,
   position = "single",
   footer,
+  footerFace,
   children,
 }: {
   mine: boolean;
@@ -63,6 +65,8 @@ export function ChatBubble({
   position?: GroupPosition;
   /** A line under the bubble: "Seen" / "Sent" on your newest message. */
   footer?: string | null;
+  /** Their tiny face beside "Seen". */
+  footerFace?: ReactNode;
   children: ReactNode;
 }) {
   const { width } = useWindowDimensions();
@@ -89,7 +93,12 @@ export function ChatBubble({
         ) : (
           <View style={[s.bubble, mine ? s.bubbleMine : s.bubbleTheir, cornerStyle(mine, position)]}>{children}</View>
         )}
-        {footer ? <Text style={s.footer}>{footer}</Text> : null}
+        {footer ? (
+          <View style={s.footerRow}>
+            {footerFace ?? null}
+            <Text style={s.footer}>{footer}</Text>
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -118,7 +127,7 @@ export function bubbleCaps(width: number): { bubble: number; card: number; statu
 const CARD_MIN = 260;
 const CARD_MAX = 360;
 
-export const AVATAR_SIZE = 28;
+export const AVATAR_SIZE = 24;
 const BUBBLE_PADDING = 12;
 /** No visible border any more (Messenger has none); kept so the content cap below stays one formula. */
 const BUBBLE_BORDER = 0;
@@ -167,15 +176,15 @@ const s = StyleSheet.create({
     borderWidth: BUBBLE_BORDER,
   },
   bubbleMine: {
-    backgroundColor: color.forest,
+    backgroundColor: rd.green,
   },
   bubbleTheir: {
-    backgroundColor: color.control,
+    backgroundColor: "#eef1ec",
   },
+  footerRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 3, marginRight: 2 },
   footer: {
     ...type.gridMeta,
-    color: color.inkSecondary,
-    marginTop: 3,
-    marginRight: 2,
+    fontSize: 11.5,
+    color: rd.muted,
   },
 });

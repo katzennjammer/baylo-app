@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { ApiError, apiV1 } from "../src/api/client";
-import { itemKey } from "../src/api/item";
+import { itemKey, useDeleteItem } from "../src/api/item";
 import {
   notificationTarget,
   useMarkAllNotificationsRead,
@@ -15,23 +15,25 @@ import type { ItemDetailPayload, NotificationItem } from "../src/api/types";
 import { showDialog } from "../src/components/dialog";
 import { startRelist } from "../src/post/relist";
 import { Splash } from "../src/components/Splash";
-import { Hairline, OfferScreenHost } from "../src/components/offer/chrome";
-import { PersonIcon, StoreIcon } from "../src/components/icons";
+import { Hairline } from "../src/components/offer/chrome";
+import { BellIcon, CommentIcon, MessageIcon, PersonIcon, PinIcon, StarIcon, SwapIcon } from "../src/components/icons";
 import { orgLogoUrl } from "../src/api/organizations";
-import { Gutter, TradesBackTitle } from "../src/components/trades/chrome";
-import { RowChevron, Thumb } from "../src/components/trades/rows";
 import { TradesErrorPanel } from "../src/components/trades/states";
 import { Tappable } from "../src/components/Tappable";
 import { MascotEmptyState } from "../src/components/MascotEmptyState";
-import { color } from "../src/theme/tokens";
+import { Image } from "expo-image";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { RdBack, RdClock } from "../src/components/market/glyphs";
+import { MASCOT } from "../src/media/mascots";
+import { sizedImage } from "../src/media/image-url";
+import { rd, rf } from "../src/theme/redesign";
 import { relativeShort } from "../src/lib/format";
 import {
   offerColor,
   offerSize,
   offerSpace,
-  offerType,
-  textStyle,
 } from "../src/theme/offer-tokens";
+import { useDockScroll, useDockSpace } from "../src/lib/dock";
 
 /**
  * The bell's destination.
@@ -74,8 +76,16 @@ import {
  * is lied about: the dot means "this was unread when you walked in", which is
  * exactly what it looks like it means.
  */
-export default function NotificationsScreen() {
+/**
+ * `embedded`: drawn as the Alerts tab, under the top bar and the tab row
+ * (like Facebook's bell), so no status-bar inset and no back arrow.
+ */
+export default function NotificationsScreen({ embedded = false }: { embedded?: boolean } = {}) {
+  // Under the floating dock when embedded as the Alerts tab (30 Nov 2026).
+  const dockSpace = useDockSpace();
+  const onDockScroll = useDockScroll();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<Filter>("all");
   const list = useNotifications();
   const markVisible = useMarkNotificationsRead();
@@ -138,150 +148,140 @@ export default function NotificationsScreen() {
   }
 
   const all = list.data?.notifications ?? [];
-  const rows = filter === "all" ? all : all.filter((n) => filterOf(n.type) === filter);
-  const groups = groupByAge(rows);
+  const isNew = (n: NotificationItem) => !allMarked && (unreadOnEntry.current?.has(n.id) ?? false);
+  const unreadCount = all.filter(isNew).length;
+  const rows = filter === "all" ? all : all.filter(isNew);
+  const fresh = rows.filter(isNew);
+  const earlier = rows.filter((n) => !isNew(n));
+  // Always shown, as on board 4d (it used to hide once nothing was unread,
+  // which on the bell tab was nearly always). Greyed when there's nothing left.
+  const anyUnread = !allMarked && ((unreadOnEntry.current?.size ?? 0) > 0 || (list.data?.unreadCount ?? 0) > 0);
+  const showMarkAll = all.length > 0;
 
   return (
-    <OfferScreenHost imeInset={0}>
-      <TradesBackTitle
-        title="Notifications"
-        onBack={() => router.back()}
-        trailing={
-          !allMarked && ((unreadOnEntry.current?.size ?? 0) > 0 || (list.data?.unreadCount ?? 0) > 0) ? (
-            <Tappable
-              onPress={markAll.isPending ? undefined : markAllRead}
-              accessibilityRole="button"
-              accessibilityLabel="Mark all notifications as read"
-              hitSlop={8}
-            >
-              <Text style={[textStyle(offerType.body), { color: markAll.isPending ? color.inkMuted : color.forest, fontWeight: "600" }]}>
-                {markAll.isPending ? "Marking…" : "Mark all as read"}
-              </Text>
-            </Tappable>
-          ) : null
-        }
-      />
+    <View style={[st.screen, { paddingTop: embedded ? 0 : insets.top }]}>
+      <View style={[st.head, embedded && { paddingLeft: 16, paddingTop: 12 }]}>
+        {embedded ? null : (
+          <Tappable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={st.back}>
+            <RdBack size={22} color={rd.ink} />
+          </Tappable>
+        )}
+        <Text style={st.h1} accessibilityRole="header">
+          Notifications
+        </Text>
+        {showMarkAll ? (
+          <Tappable
+            onPress={markAll.isPending || !anyUnread ? undefined : markAllRead}
+            disabled={!anyUnread}
+            accessibilityRole="button"
+            accessibilityLabel={anyUnread ? "Mark all notifications as read" : "All notifications are read"}
+            accessibilityState={{ disabled: !anyUnread }}
+            hitSlop={8}
+          >
+            <Text style={[st.markAll, (markAll.isPending || !anyUnread) && { color: rd.muted }]}>
+              {markAll.isPending ? "Marking…" : anyUnread ? "Mark all as read" : "All read"}
+            </Text>
+          </Tappable>
+        ) : null}
+      </View>
 
       {list.isError ? (
         <TradesErrorPanel onRetry={() => void list.refetch()} />
       ) : list.isPending ? (
         <NotificationSkeleton />
       ) : all.length === 0 ? (
-        // The duck, what is missing, what will appear, and the next step.
         <View style={{ flex: 1, justifyContent: "center", paddingBottom: 60 }}>
           <MascotEmptyState
             pose="search"
             title="No notifications yet"
             message="Offers on your items, accepted trades, meetup reminders and reviews will show up here."
-            action={{ label: "Browse the marketplace", onPress: () => router.push("/marketplace") }}
+            action={{ label: "Browse the Market", onPress: () => router.push("/marketplace") }}
           />
         </View>
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
-          {/* Filter chips: what kind of update. */}
-          <View style={chipStyles.row}>
-            {FILTERS.map((f) => (
-              <Tappable
-                key={f.key}
-                onPress={() => setFilter(f.key)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: filter === f.key }}
-                style={[chipStyles.chip, filter === f.key && chipStyles.chipOn]}
-              >
-                <Text style={[chipStyles.text, filter === f.key && chipStyles.textOn]}>{f.label}</Text>
-              </Tappable>
-            ))}
+        <ScrollView
+          contentContainerStyle={{ paddingBottom: embedded ? dockSpace : 30 }}
+          onScroll={embedded ? onDockScroll : undefined}
+          scrollEventThrottle={16}
+        >
+          <View style={st.chips}>
+            {(["all", "unread"] as const).map((f) => {
+              const on = filter === f;
+              return (
+                <Tappable
+                  key={f}
+                  onPress={() => setFilter(f)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  style={[st.chip, on && st.chipOn]}
+                  pressedStyle={{ opacity: 0.8 }}
+                >
+                  <Text style={[st.chipText, on && { color: rd.white }]}>
+                    {f === "all" ? "All" : unreadCount > 0 ? `Unread · ${unreadCount}` : "Unread"}
+                  </Text>
+                </Tappable>
+              );
+            })}
           </View>
           {rows.length === 0 ? (
             <View style={{ paddingTop: 40 }}>
-              <MascotEmptyState
-                pose="search"
-                size={110}
-                title={filter === "all" ? "You're all caught up" : "Nothing here yet"}
-                message={filter === "all" ? "Offers, trades and new followers show up here." : "Notifications of this kind will show up here."}
-              />
+              <MascotEmptyState pose="search" size={110} title="You're all caught up" message="New offers, trades and followers show up here." />
             </View>
           ) : null}
-          {groups.map((g) => (
-            <View key={g.label}>
-              <Text style={chipStyles.section}>{g.label}</Text>
-              <Hairline />
-              {g.items.map((n) => (
-                <View key={n.id}>
-                  <NotificationRow
-                    item={n}
-                    wasUnread={!allMarked && (unreadOnEntry.current?.has(n.id) ?? false)}
-                    onOpen={(path) => router.push(path as never)}
-                  />
-                  <Hairline />
-                </View>
-              ))}
-            </View>
+          {fresh.length > 0 ? <Text style={st.section}>New</Text> : null}
+          {fresh.map((n) => (
+            <NotificationRow key={n.id} item={n} wasUnread onOpen={(path) => router.push(path as never)} />
+          ))}
+          {earlier.length > 0 ? <Text style={[st.section, { paddingTop: 10 }]}>Earlier</Text> : null}
+          {earlier.map((n) => (
+            <NotificationRow key={n.id} item={n} wasUnread={false} onOpen={(path) => router.push(path as never)} />
           ))}
         </ScrollView>
       )}
-    </OfferScreenHost>
+    </View>
   );
 }
 
-type Filter = "all" | "offers" | "trades" | "people";
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "offers", label: "Offers" },
-  { key: "trades", label: "Trades" },
-  { key: "people", label: "People" },
-];
+type Filter = "all" | "unread";
 
-/** Which chip a notification type belongs to. Unknown types show under All only. */
-function filterOf(type: string): Filter | null {
-  if (type === "TRADE_REQUEST" || type.startsWith("OFFER_")) return "offers";
-  if (type.startsWith("TRADE_") || type.startsWith("MEETUP_")) return "trades";
-  if (type.startsWith("FOLLOW_") || type === "NEW_REVIEW") return "people";
-  return null;
+type Kind = "offer" | "meetup" | "review" | "comment" | "follow" | "expired" | "message" | "other";
+
+function kindOf(n: NotificationItem): Kind {
+  const ty = n.type;
+  if (ty === "LISTING_EXPIRED" || ty.includes("EXPIRED")) return "expired";
+  if (ty === "TRADE_REQUEST" || ty.includes("OFFER")) return "offer";
+  if (ty.startsWith("MEETUP_") || ty.startsWith("TRADE_")) return "meetup";
+  if (ty.includes("REVIEW")) return "review";
+  if (ty.startsWith("FOLLOW_")) return "follow";
+  if (ty === "NEW_MESSAGE") return "message";
+  if (n.entityType === "item" || ty.includes("COMMENT")) return "comment";
+  return "other";
 }
 
-/** Today / This week / Earlier, newest first within each, in the server's order. */
-function groupByAge<T extends { createdAt: string }>(rows: T[]): { label: string; items: T[] }[] {
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-  const today = startOfToday.getTime();
-  const week = today - 6 * 86_400_000;
-  const buckets: { label: string; items: T[] }[] = [
-    { label: "TODAY", items: [] },
-    { label: "THIS WEEK", items: [] },
-    { label: "EARLIER", items: [] },
-  ];
-  for (const r of rows) {
-    const t = Date.parse(r.createdAt);
-    buckets[t >= today ? 0 : t >= week ? 1 : 2].items.push(r);
-  }
-  return buckets.filter((b) => b.items.length > 0);
-}
+const BADGE: Record<Kind, string> = {
+  offer: rd.green,
+  meetup: rd.check,
+  review: "#e2a91b",
+  comment: rd.muted,
+  follow: "#7b4fc4",
+  expired: rd.red,
+  message: rd.green,
+  other: rd.muted,
+};
 
-const chipStyles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 6, paddingHorizontal: offerSpace.screenX, paddingTop: 8, paddingBottom: 4 },
-  chip: {
-    height: 32,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: color.controlLine,
-    backgroundColor: color.searchSurface,
-    justifyContent: "center",
-  },
-  chipOn: { backgroundColor: color.ink, borderColor: color.ink },
-  text: { fontSize: 13, fontWeight: "500", color: color.ink },
-  textOn: { color: "#FFFFFF", fontWeight: "600" },
-  section: {
-    paddingHorizontal: offerSpace.screenX,
-    paddingTop: 16,
-    paddingBottom: 6,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 0.6,
-    color: color.inkSecondary,
-  },
-});
+const TINTS = ["#e7d3f5", "#f6d35a", "#cfe3c8", "#fde2d4", "#f4efe4"];
+
+/** "2h", "Yesterday", "3 days ago". */
+function when(iso: string): string {
+  const then = Date.parse(iso);
+  const d = Math.floor((Date.now() - then) / 86_400_000);
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  if (then >= start.getTime()) return relativeShort(iso).replace(/ ago$/, "");
+  if (then >= start.getTime() - 86_400_000) return "Yesterday";
+  if (d < 28) return `${Math.max(2, d)} days ago`;
+  return relativeShort(iso);
+}
 
 function NotificationSkeleton() {
   return (
@@ -364,73 +364,46 @@ function NotificationRow({
 }) {
   const target = notificationTarget(item);
   const name = item.actor?.name?.trim() || null;
+  const kind = kindOf(item);
+  const [later, setLater] = useState(false);
+  const rest = name && item.message.startsWith(name) ? item.message.slice(name.length).trimStart() : item.message;
+  const line = name ? `${name} ${rest}` : rest;
 
-  // The actor's name is the sentence's subject; the server's `message` is its
-  // predicate. A system row is already whole and gets no prefix -- and so does
-  // a message that already names them (TRADE_CANCELLED: "Aj cancelled the
-  // trade for ..."), which read "Aj Aj cancelled ..." until 20 Oct 2026. The
-  // push uses the same rule (baylo-api @/lib/push).
-  const line = name && !item.message.startsWith(name) ? `${name} ${item.message}` : item.message;
+  const actions =
+    kind === "expired" && item.entityId ? (
+      <View style={st.actions}>
+        <RelistButton itemId={item.entityId} />
+        <RemoveButton itemId={item.entityId} />
+      </View>
+    ) : kind === "offer" && wasUnread && target && !later ? (
+      <View style={st.actions}>
+        <Tappable onPress={() => onOpen(target)} accessibilityRole="button" style={[st.btn, st.btnGreen]} pressedStyle={{ opacity: 0.85 }}>
+          <Text style={[st.btnText, { color: rd.white }]}>See offer</Text>
+        </Tappable>
+        <Tappable onPress={() => setLater(true)} accessibilityRole="button" style={st.btn} pressedStyle={{ opacity: 0.85 }}>
+          <Text style={st.btnText}>Later</Text>
+        </Tappable>
+      </View>
+    ) : null;
 
   const body = (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
-        paddingHorizontal: offerSpace.screenX,
-        paddingVertical: 14,
-      }}
-    >
-      <RowPicture item={item} />
-
-      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <Text
-          style={[
-            textStyle(offerType.body),
-            { color: wasUnread ? offerColor.ink : offerColor.inkSecondary },
-          ]}
-          // A row with nowhere to go is shown whole: this list is the only
-          // place its message exists, so cutting it at three lines loses the
-          // rest for good (a suspension notice runs to six or seven).
-          numberOfLines={target ? 3 : undefined}
-        >
-          {line}
+    <View style={[st.row, wasUnread && st.rowNew]}>
+      <RowPicture item={item} kind={kind} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text style={st.line} numberOfLines={target ? 3 : undefined}>
+          {name ? <Text style={st.b}>{name}</Text> : null}
+          {name ? ` ${rest}` : rest}
         </Text>
-        <Text style={[textStyle(offerType.helper), { color: offerColor.inkTertiary }]}>
-          {relativeShort(item.createdAt)}
-        </Text>
-        {item.type === "LISTING_EXPIRED" && item.entityId ? (
-          <RelistButton itemId={item.entityId} />
-        ) : null}
+        <Text style={[st.time, wasUnread && st.timeNew]}>{when(item.createdAt)}</Text>
+        {actions}
       </View>
-
-      {/* The unread mark: a plain dot, never a colour event on the whole row.
-          §1.10's rule holds here as much as anywhere — the row states what
-          happened and nothing celebrates it. */}
-      {wasUnread ? (
-        <View
-          style={{
-            width: 8,
-            height: 8,
-            borderRadius: 4,
-            backgroundColor: offerColor.green,
-          }}
-        />
-      ) : null}
-
-      {target ? <RowChevron /> : null}
+      {wasUnread ? <View style={st.dot} /> : null}
     </View>
   );
 
   if (!target) {
     return (
-      <View
-        accessible
-        accessibilityRole="text"
-        accessibilityLabel={line}
-        style={wasUnread ? { backgroundColor: color.greenWash } : undefined}
-      >
+      <View accessible={!actions} accessibilityRole="text" accessibilityLabel={wasUnread ? `Unread. ${line}` : line}>
         {body}
       </View>
     );
@@ -441,24 +414,67 @@ function NotificationRow({
       onPress={() => onOpen(target)}
       accessibilityRole="button"
       accessibilityLabel={wasUnread ? `Unread. ${line}` : line}
-      // Unread rows get a soft tint as well as the dot (4 Nov 2026).
-      style={wasUnread ? { backgroundColor: color.greenWash } : undefined}
-      pressedStyle={{ backgroundColor: offerColor.quiet }}
+      pressedStyle={{ opacity: 0.85 }}
     >
       {body}
     </Tappable>
   );
 }
 
-/**
- * The expiry notice's one-tap Relist. The row itself still opens the listing
- * screen; this skips it.
- *
- * The item is fetched at the tap, not trusted from the row: the notice can be
- * days old, and what the draft is built from has to be the listing as it is
- * now. It is relisted only while it is still the owner's and still EXPIRED --
- * anything else is said, not guessed at.
- */
+/** The face (or shop logo, or Chiggy for the system), and what kind of thing happened. */
+function RowPicture({ item, kind }: { item: NotificationItem; kind: Kind }) {
+  let image: string | null = null;
+  let letter: string | null = null;
+  if (item.org) {
+    image = orgLogoUrl(item.org.logoUrl);
+    letter = item.org.name.charAt(0);
+  } else if (item.actor) {
+    image = item.actor.avatar;
+    letter = (item.actor.name ?? "?").trim().charAt(0);
+  }
+  const tint = TINTS[(letter?.charCodeAt(0) ?? 0) % TINTS.length];
+  return (
+    <View style={st.pic}>
+      {image ? (
+        <Image source={{ uri: sizedImage(image, "thumb") }} contentFit="cover" style={st.face} />
+      ) : letter ? (
+        <View style={[st.face, { backgroundColor: tint }]}>
+          <Text style={st.faceText}>{letter.toUpperCase()}</Text>
+        </View>
+      ) : (
+        <View style={[st.face, { backgroundColor: "#f4f1e8", justifyContent: "flex-end" }]}>
+          <Image source={MASCOT.box} contentFit="contain" style={{ width: 50, height: 50 }} accessible={false} />
+        </View>
+      )}
+      <View style={[st.badge, { backgroundColor: BADGE[kind] }]}>
+        <BadgeGlyph kind={kind} />
+      </View>
+    </View>
+  );
+}
+
+function BadgeGlyph({ kind }: { kind: Kind }) {
+  const p = { size: 12, stroke: 2.4, color: rd.white } as const;
+  switch (kind) {
+    case "offer":
+      return <SwapIcon {...p} />;
+    case "meetup":
+      return <PinIcon {...p} />;
+    case "review":
+      return <StarIcon {...p} />;
+    case "comment":
+      return <CommentIcon {...p} />;
+    case "follow":
+      return <PersonIcon {...p} />;
+    case "expired":
+      return <RdClock size={12} color={rd.white} w={2.6} />;
+    case "message":
+      return <MessageIcon {...p} />;
+    default:
+      return <BellIcon {...p} />;
+  }
+}
+
 function RelistButton({ itemId }: { itemId: string }) {
   const router = useRouter();
   const qc = useQueryClient();
@@ -482,9 +498,7 @@ function RelistButton({ itemId }: { itemId: string }) {
     } catch (e) {
       showDialog(
         "Can't relist this",
-        e instanceof ApiError && e.status === 404
-          ? "This listing no longer exists."
-          : "Something went wrong. Please try again.",
+        e instanceof ApiError && e.status === 404 ? "This listing no longer exists." : "Something went wrong. Please try again.",
         [{ text: "Got it" }],
         { pose: "worry" },
       );
@@ -494,52 +508,72 @@ function RelistButton({ itemId }: { itemId: string }) {
   };
 
   return (
-    <Tappable
-      onPress={() => void relist()}
-      accessibilityRole="button"
-      accessibilityLabel="Relist"
-      hitSlop={8}
-      style={{ alignSelf: "flex-start", marginTop: 6 }}
-    >
-      <Text style={[textStyle(offerType.rowSubtitle), { color: busy ? offerColor.inkTertiary : offerColor.deep }]}>
-        {busy ? "Opening…" : "Relist"}
-      </Text>
+    <Tappable onPress={() => void relist()} accessibilityRole="button" accessibilityLabel="Relist" style={[st.btn, st.btnGreen]} pressedStyle={{ opacity: 0.85 }}>
+      <Text style={[st.btnText, { color: rd.white }]}>{busy ? "Opening…" : "Relist"}</Text>
     </Tappable>
   );
 }
 
-/**
- * The picture at the head of a row, most specific first:
- *
- *   an organisation row   the shop's logo, else the store glyph
- *   an actor              their photo, else a store glyph for a shop's
- *                         account and a person glyph for a person
- *   neither               the listing's photo, else the person glyph
- *
- * Every branch ends in a glyph rather than an empty grey square. The grey
- * square is what a MISSING PHOTO looks like elsewhere in the app, and a person
- * or shop with no picture is not a photo that failed to load.
- */
-function RowPicture({ item }: { item: NotificationItem }) {
-  const glyph = (kind: "store" | "person") =>
-    kind === "store" ? (
-      <StoreIcon size={20} stroke={1.6} color={offerColor.inkSecondary} />
-    ) : (
-      <PersonIcon size={20} stroke={1.5} color={offerColor.inkDisabled} />
-    );
-
-  let image: string | null;
-  let icon: React.ReactNode;
-  if (item.org) {
-    image = orgLogoUrl(item.org.logoUrl);
-    icon = glyph("store");
-  } else if (item.actor) {
-    image = item.actor.avatar;
-    icon = glyph(item.actor.isOrg ? "store" : "person");
-  } else {
-    image = item.itemImage;
-    icon = glyph("person");
-  }
-
-  return <Thumb image={image} size={offerSize.tradeRow.thumb} icon={icon} />;
+/** Board 4d's Remove: deletes the expired listing for good, after asking. */
+function RemoveButton({ itemId }: { itemId: string }) {
+  const del = useDeleteItem();
+  const [gone, setGone] = useState(false);
+  if (gone) return <Text style={[st.time, { alignSelf: "center" }]}>Removed</Text>;
+  const remove = () =>
+    showDialog("Remove this listing?", "It's deleted for good. You can still post it again later.", [
+      { text: "Keep it", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () =>
+          del.mutate(itemId, {
+            onSuccess: () => setGone(true),
+            onError: () => showDialog("Couldn't remove it", "Check your connection and try again.", [{ text: "Got it" }], { pose: "worry" }),
+          }),
+      },
+    ]);
+  return (
+    <Tappable onPress={del.isPending ? undefined : remove} accessibilityRole="button" accessibilityLabel="Remove listing" style={st.btn} pressedStyle={{ opacity: 0.85 }}>
+      <Text style={st.btnText}>{del.isPending ? "Removing…" : "Remove"}</Text>
+    </Tappable>
+  );
 }
+
+const st = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: rd.white },
+  head: { flexDirection: "row", alignItems: "center", gap: 4, paddingTop: 8, paddingBottom: 4, paddingLeft: 4, paddingRight: 16 },
+  back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  h1: { flex: 1, fontFamily: rf.display, fontSize: 24, color: rd.ink },
+  markAll: { fontFamily: rf.bold, fontSize: 14, color: rd.green },
+  chips: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
+  chip: { backgroundColor: rd.control, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 6 },
+  chipOn: { backgroundColor: rd.ink },
+  chipText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
+  section: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 4, fontFamily: rf.bold, fontSize: 16, color: rd.ink },
+  row: { flexDirection: "row", gap: 12, paddingVertical: 10, paddingHorizontal: 16, backgroundColor: rd.white },
+  rowNew: { backgroundColor: "#f3f5f1" },
+  pic: { width: 52, height: 52 },
+  face: { width: 52, height: 52, borderRadius: 26, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  faceText: { fontFamily: rf.bold, fontSize: 18, color: rd.ink },
+  badge: {
+    position: "absolute",
+    right: -3,
+    bottom: -3,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: rd.white,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  line: { fontFamily: rf.regular, fontSize: 14.5, lineHeight: 20, color: rd.ink },
+  b: { fontFamily: rf.bold },
+  time: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 2 },
+  timeNew: { fontFamily: rf.bold, color: rd.green },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: rd.green, alignSelf: "center" },
+  actions: { flexDirection: "row", gap: 8, marginTop: 8 },
+  btn: { backgroundColor: rd.control, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 7 },
+  btnGreen: { backgroundColor: rd.green },
+  btnText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
+});

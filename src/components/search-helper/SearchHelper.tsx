@@ -3,7 +3,9 @@ import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,176 +14,190 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CONDITIONS, useBrowse, type BrowseFilters } from "../../api/browse";
 import { useReach } from "../../api/offer";
 import { CATEGORY_LABELS } from "../../api/post";
 import type { Item } from "../../api/types";
 import { useSession } from "../../auth/session";
+import { bracketOf } from "../../lib/brackets";
 import { businessCategoryLabel } from "../../lib/business-category";
+import { bracketsBeyondReach } from "../../lib/gap";
+import { useListingPlace } from "../../lib/listing-distance";
 import { marketplaceWithFilters } from "../../lib/marketplace-link";
+import { MASCOT } from "../../media/mascots";
+import { sizedImage } from "../../media/image-url";
 import {
   chipsOf,
   matchSearch,
+  talkReply,
   toBrowseFilters,
   valueChipLabel,
   withoutChip,
   type HelperChip,
   type HelperFilters,
 } from "../../search-helper/match";
-import { setHelperState, useHelperState } from "../../search-helper/store";
-import {
-  border,
-  color,
-  dColor,
-  icon,
-  marketplaceUi,
-  radius,
-  size,
-  space,
-  textStyle,
-  type,
-} from "../../theme/tokens";
-import { ArrowRightIcon, ArrowUpRightIcon, CloseIcon, SearchIcon } from "../icons";
-import { bracketLabel, bracketOf } from "../../lib/brackets";
-import { bracketsBeyondReach } from "../../lib/gap";
-import { MASCOT } from "../../media/mascots";
-import { sizedImage } from "../../media/image-url";
-import { GridTile } from "../marketplace/GridTile";
-import { RemovableChip } from "../RemovableChip";
+import { addHelperTurn, clearHelperChat, updateHelperTurn, useHelperState, type HelperTurn } from "../../search-helper/store";
+import { rd, rf } from "../../theme/redesign";
+import { RdArrowRight, RdClose } from "../market/glyphs";
 import { Tappable } from "../Tappable";
 
 /**
- * The free "Search helper": a floating button and the sheet it opens.
+ * "Need help?" — the floating helper (board 1k, redesign phase 2).
  *
- * ── HONEST ABOUT WHAT IT IS ─────────────────────────────────────────────────
+ * A round white button with a green ring and Chiggy holding the magnifier,
+ * "Need help?" beside it, at the bottom right of Home and Market. Tapping it
+ * opens a floating chat-style panel over the page, and the button turns into
+ * a dark ×.
  *
- * A keyword matcher (src/search-helper/match.ts), not a conversation. So the
- * sheet has no chat bubbles and no "assistant" voice. It shows what was typed,
- * what the helper UNDERSTOOD AS as removable chips, and the words it did not
- * use -- the whole of its reasoning, on screen, with each piece undoable.
+ * ── IT LOOKS LIKE A CHAT; IT IS STILL THE KEYWORD HELPER ────────────────────
  *
- * When it understands nothing it says so and shows examples of what it does
- * understand. It does not suggest Premium (option A, decided 27 Sep 2026).
+ * Underneath it is the same free matcher as before (src/search-helper/
+ * match.ts): no model, no API credit, nothing made up. The "replies" are just
+ * what it understood, as chips you can remove with ×, and the listings that
+ * match, from the ordinary GET /api/v1/browse. "See all in Market" opens
+ * Market with the same filters.
  *
- * ── SEARCH ONLY ─────────────────────────────────────────────────────────────
- *
- * It sets browse filters and nothing else: the preview runs the ordinary
- * GET /api/v1/browse, and "See all" opens Marketplace with the same filters.
- *
- * ── WHERE IT LIVES ──────────────────────────────────────────────────────────
- *
- * Mounted by Home and by Marketplace's grid (not its map, whose bottom edge is
- * the nearby-hubs strip). Absolutely positioned inside the SCREEN, which ends
- * above the tab bar, so it never covers a tab.
+ * It holds one question at a time (the store keeps the last one), so
+ * reopening shows the last search instead of an empty panel.
  */
 export function SearchHelper({
   onSeeAll,
-  collapsed = false,
+  bottom,
 }: {
   /**
-   * What "See all" does. Marketplace passes its own setter so the grid under
-   * the sheet changes in place; elsewhere it navigates to Marketplace.
+   * How far up from the screen's bottom edge the button sits. Market passes
+   * the floating dock's height (30 Nov 2026) so the button floats just above
+   * it; omitted, it sits 22 above the edge as before.
+   */
+  bottom?: number;
+  /**
+   * What "See all" does. Market passes its own setter so the grid under the
+   * panel changes in place; elsewhere it navigates to Market.
    */
   onSeeAll?: (filters: BrowseFilters) => void;
+  /** Kept for older callers; the button is always the round one now. */
   collapsed?: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  // "HELP ME FIND", WITH A MAGNIFIER (1 Oct 2026). Deliberately modest: the
-  // sheet is the keyword matcher described above, not a conversation. It
-  // calls no model and needs no API credit; it turns words into /browse
-  // filters on the phone. A sparkle and "Ask Baylo" read as an AI assistant,
-  // which this is not. The Premium assistant (POST /api/v1/assistant) is a
-  // separate backend, not wired here; when it is, this label can grow up.
+  // Just Chiggy until tapped (29 Nov 2026): the first tap shows "Need
+  // help?", a second tap on either opens the chat. The label hides again
+  // after a few seconds so it never sits over the feed while you scroll.
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), ARMED_MS);
+    return () => clearTimeout(t);
+  }, [armed]);
+  const openPanel = useCallback(() => {
+    setArmed(false);
+    setOpen(true);
+  }, []);
   return (
     <>
-      <Tappable
-        onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel="Help me find"
-        accessibilityHint="Opens the search helper. Type what you're looking for in simple words"
-        style={[s.fab, collapsed && s.fabCollapsed]}
-        pressedStyle={s.fabPressed}
-      >
-        <SearchIcon size={FAB_ICON} stroke={2.1} color={dColor.primaryText} />
-        {!collapsed ? (
-          <Text
-            style={[textStyle(type.heroCta), { color: dColor.primaryText }]}
-            maxFontSizeMultiplier={size.home.headingMaxFontScale}
-            numberOfLines={1}
+      {/* Hidden while the panel is up: the panel draws its own × here. */}
+      {!open ? (
+        <View style={[s.fabWrap, bottom !== undefined && { bottom }]} pointerEvents="box-none">
+          {armed ? (
+            <Tappable
+              onPress={openPanel}
+              accessibilityRole="button"
+              accessibilityLabel="Need help? Open Help me find"
+              style={s.fabLabel}
+              pressedStyle={{ opacity: 0.85 }}
+            >
+              <Text style={s.fabLabelText}>Need help?</Text>
+            </Tappable>
+          ) : null}
+          <Tappable
+            onPress={() => (armed ? openPanel() : setArmed(true))}
+            onLongPress={openPanel}
+            accessibilityRole="button"
+            accessibilityLabel="Chiggy, help me find something"
+            accessibilityHint={armed ? "Opens Help me find" : "Tap again to open Help me find"}
+            style={s.fab}
+            pressedStyle={{ opacity: 0.85 }}
           >
-            Help me find
-          </Text>
-        ) : null}
-      </Tappable>
-      {open ? <HelperSheet onClose={() => setOpen(false)} onSeeAll={onSeeAll} /> : null}
+            <Image source={MASCOT.search} contentFit="contain" style={s.fabDuck} accessible={false} />
+          </Tappable>
+        </View>
+      ) : null}
+      {open ? <HelperPanel onClose={() => setOpen(false)} onSeeAll={onSeeAll} lift={bottom} /> : null}
     </>
   );
 }
 
-const EXAMPLES = ["bike", "books under bracket 2", "fresh food from shops", "like new phone"];
+const ARMED_MS = 4000;
 
-function HelperSheet({
+/**
+ * The keyboard's height, 0 when it is down. The panel is placed from this
+ * itself rather than through KeyboardAvoidingView: on Android a fixed-height
+ * panel inside a shrinking view was pushed up past the top of the screen.
+ */
+function useKeyboardHeight(): number {
+  const [h, setH] = useState(0);
+  useEffect(() => {
+    const showEvt = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvt = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const a = Keyboard.addListener(showEvt, (e) => setH(e.endCoordinates.height));
+    const b = Keyboard.addListener(hideEvt, () => setH(0));
+    return () => {
+      a.remove();
+      b.remove();
+    };
+  }, []);
+  return h;
+}
+
+const QUICK: readonly { label: string; query: string }[] = [
+  { label: "From shops", query: "from shops" },
+  { label: "Fresh food", query: "fresh food" },
+  { label: "Like new", query: "like new" },
+];
+
+function HelperPanel({
   onClose,
   onSeeAll,
+  lift,
 }: {
   onClose: () => void;
   onSeeAll?: (filters: BrowseFilters) => void;
+  /** See SearchHelper `bottom`. */
+  lift?: number;
 }) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
   const { session } = useSession();
   const viewerId = session?.user.id ?? null;
-  const last = useHelperState(viewerId);
-
-  const [draft, setDraft] = useState(last.text);
+  const chat = useHelperState(viewerId);
+  const [draft, setDraft] = useState("");
   const inputRef = useRef<TextInput>(null);
-  const peopleQuery = draft.trim();
-  const isPeopleSearch = peopleQuery.startsWith("@");
-  const canSearchPeople = peopleQuery.slice(1).trim().length >= 2;
+  const scroller = useRef<ScrollView>(null);
 
-  // Straight to the keyboard on a fresh sheet; a sheet reopened on an earlier
-  // search shows that search instead.
   useEffect(() => {
-    if (!last.match) {
-      const t = setTimeout(() => inputRef.current?.focus(), 250);
-      return () => clearTimeout(t);
-    }
+    if (chat.turns.length > 0) return;
+    const t = setTimeout(() => inputRef.current?.focus(), 250);
+    return () => clearTimeout(t);
     // Once, on open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const run = useCallback(
     (text: string) => {
-      const trimmed = text.trim();
-      setDraft(trimmed);
+      const trimmed = text.trim().slice(0, 200);
       if (!trimmed) return;
-      setHelperState({ owner: viewerId, text: trimmed, match: matchSearch(trimmed) });
+      setDraft("");
+      addHelperTurn(viewerId, trimmed, matchSearch(trimmed));
+      setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 120);
     },
     [viewerId],
   );
 
-  const searchPeople = useCallback(() => {
-    const query = draft.trim().slice(0, 101);
-    if (!query.startsWith("@") || query.slice(1).trim().length < 2) return;
-
-    onClose();
-    if (onSeeAll) {
-      onSeeAll({ q: query });
-    } else {
-      router.push({
-        pathname: "/(app)/marketplace",
-        params: { q: query, applyAt: String(Date.now()) },
-      });
-    }
-  }, [draft, onClose, onSeeAll, router]);
-
-  const setFilters = useCallback(
-    (filters: HelperFilters) => {
-      if (!last.match) return;
-      setHelperState({ ...last, match: { ...last.match, filters } });
-    },
-    [last],
-  );
+  const setFilters = useCallback((turn: HelperTurn, filters: HelperFilters) => {
+    updateHelperTurn(turn.id, { ...turn.match, filters });
+  }, []);
 
   const seeAll = useCallback(
     (filters: HelperFilters) => {
@@ -201,138 +217,214 @@ function HelperSheet({
     [onClose, router],
   );
 
-  const match = last.match;
-  const chips = match ? chipsOf(match.filters) : [];
-  // With results showing, the sheet is about the results (4 Nov 2026): no
-  // title row, the close button beside the field, See all pinned at the foot.
-  const showingResults = !isPeopleSearch && !!match && match.understood && chips.length > 0;
+  const turns = chat.turns;
+  const keyboard = useKeyboardHeight();
+  const bottom = lift ?? 22 + insets.bottom;
+  // Keyboard up: sit just above it and shrink to fit under the status bar.
+  // Keyboard down: sit above the × as on the board.
+  //
+  // Whether Android also shrinks the window for the keyboard differs by
+  // device and setting, so measure: whatever the window already gave up is
+  // not counted twice.
+  const [box, setBox] = useState({ h: height, full: height });
+  const overlap = Math.max(0, keyboard - (box.full - box.h));
+  const panelBottom = keyboard > 0 ? overlap + 8 : bottom + 58 + 16;
+  const panelHeight = Math.max(200, Math.min(560, box.h - insets.top - 12 - panelBottom));
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close search helper" />
-
-      <View style={s.sheet}>
-        <View style={s.handle} />
-
-        {/* The magnifier duck sets the tone; one short line instead of a paragraph. */}
-        {showingResults ? null : (
-        <View style={s.titleRow}>
-          <Image source={MASCOT.search} contentFit="contain" style={s.titleDuck} accessible={false} />
-          <View style={{ flex: 1 }}>
-            <Text style={[textStyle(type.sheetTitle), { color: color.ink }]}>Help me find</Text>
-            <Text style={[textStyle(type.gridMeta), s.muted]}>Say it the way you&apos;d say it to a friend.</Text>
-          </View>
-          <Tappable
-            onPress={onClose}
-            accessibilityRole="button"
-            accessibilityLabel="Close"
-            hitSlop={10}
-            style={s.close}
+    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close Help me find" />
+      <View
+        style={StyleSheet.absoluteFill}
+        pointerEvents="box-none"
+        onLayout={(e) => {
+          const h = e.nativeEvent.layout.height;
+          setBox((b) => ({ h, full: Math.max(b.full === height && b.h === height ? h : b.full, h) }));
+        }}
+      >
+        <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+          <View
+            style={[s.panel, { bottom: panelBottom, height: panelHeight }]}
+            accessibilityViewIsModal
+            accessibilityLabel="Help me find"
           >
-            <CloseIcon size={icon.clear.size + 2} stroke={icon.clear.stroke} color={color.inkSecondary} />
-          </Tappable>
-        </View>
-        )}
+            <View style={s.head}>
+              <Image source={MASCOT.search} contentFit="contain" style={s.headDuck} accessibilityLabel="Chiggy" />
+              <View style={{ flex: 1 }}>
+                <Text style={s.headTitle}>Help me find</Text>
+                <Text style={s.headSub}>Tell Chiggy what you need</Text>
+              </View>
+              {turns.length > 0 ? (
+                <Tappable
+                  onPress={() => clearHelperChat(viewerId)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Start a new chat"
+                  hitSlop={6}
+                  style={s.newChat}
+                  pressedStyle={{ opacity: 0.7 }}
+                >
+                  <Text style={s.newChatText}>New chat</Text>
+                </Tappable>
+              ) : null}
+              <Tappable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={s.headClose}>
+                <RdClose size={14} color={rd.ink} w={2.6} />
+              </Tappable>
+            </View>
 
-        {/* Input at the TOP, so the keyboard never covers what is being typed. */}
-        <View style={s.inputRow}>
-          <View style={s.field}>
-            <SearchIcon size={icon.search.size} stroke={icon.search.stroke} color={color.inkMuted} />
-            <TextInput
-              ref={inputRef}
-              value={draft}
-              onChangeText={setDraft}
-              onSubmitEditing={() => (isPeopleSearch ? searchPeople() : run(draft))}
-              returnKeyType="search"
-              autoCapitalize="none"
-              autoCorrect={false}
-              maxLength={200}
-              placeholder="e.g. bike or @name"
-              placeholderTextColor={color.inkMuted}
-              style={[textStyle(type.searchInput), s.input]}
-              accessibilityLabel="What are you looking for?"
-            />
-            {/* The search button sits inside the field, so the field gets the width. */}
-            <Tappable
-              onPress={() => (isPeopleSearch ? searchPeople() : run(draft))}
-              accessibilityRole="button"
-              accessibilityLabel={isPeopleSearch ? "Find people" : "Search"}
-              disabled={isPeopleSearch ? !canSearchPeople : !draft.trim()}
-              style={[
-                s.go,
-                (isPeopleSearch ? !canSearchPeople : !draft.trim()) && s.goDisabled,
-              ]}
-              pressedStyle={s.goPressed}
+            <ScrollView
+              ref={scroller}
+              style={s.body}
+              contentContainerStyle={s.bodyContent}
+              keyboardShouldPersistTaps="handled"
+              onContentSizeChange={() => (turns.length > 0 ? scroller.current?.scrollToEnd({ animated: false }) : undefined)}
             >
-              <ArrowRightIcon size={20} stroke={2.4} color={color.onGreen} />
-            </Tappable>
-          </View>
-          {showingResults ? (
-            <Tappable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={s.close}>
-              <CloseIcon size={icon.clear.size + 2} stroke={icon.clear.stroke} color={color.ink} />
-            </Tappable>
-          ) : null}
-        </View>
-
-        <ScrollView
-          style={s.body}
-          contentContainerStyle={s.bodyContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          {isPeopleSearch ? (
-            <Text style={[textStyle(type.emptyBody), s.muted]}>
-              {canSearchPeople
-                ? "Search public profiles by display name. Open a profile to see their listings and contact options."
-                : "Add at least two characters after @ to search for people."}
-            </Text>
-          ) : !match ? (
-            <Intro onExample={run} />
-          ) : !match.understood ? (
-            <NotUnderstood onExample={run} />
-          ) : (
-            <>
-              {chips.length > 0 ? (
-                <View style={[s.chips, { alignItems: "center", marginTop: 0 }]}>
-                  <Text style={[textStyle(type.gridMeta), s.muted]}>Showing</Text>
-                  {chips.map((chip) => (
-                    <RemovableChip
-                      key={chip.key}
-                      label={chipLabel(chip)}
-                      onRemove={() => setFilters(withoutChip(match.filters, chip))}
-                    />
-                  ))}
-                </View>
-              ) : (
-                <Text style={[textStyle(type.emptyBody), s.muted]}>
-                  Nothing left to search by. Type a new search above.
+              <Bot>
+                <Text style={s.botText}>
+                  Hi! What are you looking for? Try &quot;bike&quot; or &quot;cheap kitchen stuff&quot;.
                 </Text>
-              )}
-
-              {match.ignored.length > 0 ? (
-                <Text style={[textStyle(type.gridMeta), s.ignored]}>
-                  {`Didn't use: ${match.ignored.join(", ")}`}
-                </Text>
-              ) : null}
-              {match.notes.map((n) => (
-                <Text key={n} style={[textStyle(type.gridMeta), s.ignored]}>
-                  {n}
-                </Text>
-              ))}
-
-              {chips.length > 0 ? (
-                <Results
-                  filters={match.filters}
+              </Bot>
+              {turns.map((turn) => (
+                <Turn
+                  key={turn.id}
+                  turn={turn}
                   viewerId={viewerId}
+                  onSetFilters={(filters) => setFilters(turn, filters)}
                   onOpen={openItem}
+                  onSeeAll={() => seeAll(turn.match.filters)}
                 />
-              ) : null}
-            </>
-          )}
-        </ScrollView>
-        {showingResults && match ? <SeeAllBar filters={match.filters} onSeeAll={() => seeAll(match.filters)} /> : null}
+              ))}
+            </ScrollView>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.quick} style={{ flexGrow: 0 }}>
+              {QUICK.map((q) => (
+                <Tappable
+                  key={q.label}
+                  onPress={() => run(q.query)}
+                  accessibilityRole="button"
+                  style={s.quickChip}
+                  pressedStyle={{ opacity: 0.7 }}
+                >
+                  <Text style={s.quickText}>{q.label}</Text>
+                </Tappable>
+              ))}
+            </ScrollView>
+
+            <View style={s.inputRow}>
+              <TextInput
+                ref={inputRef}
+                value={draft}
+                onChangeText={setDraft}
+                onSubmitEditing={() => run(draft)}
+                returnKeyType="send"
+                autoCapitalize="none"
+                autoCorrect={false}
+                maxLength={200}
+                placeholder="Type what you need…"
+                placeholderTextColor={rd.muted}
+                style={s.input}
+                accessibilityLabel="What are you looking for?"
+              />
+              <Tappable
+                onPress={() => run(draft)}
+                disabled={!draft.trim()}
+                accessibilityRole="button"
+                accessibilityLabel="Send"
+                style={[s.send, !draft.trim() && { opacity: 0.5 }]}
+                pressedStyle={{ opacity: 0.8 }}
+              >
+                <RdArrowRight size={18} color={rd.white} />
+              </Tappable>
+            </View>
+          </View>
+        </View>
       </View>
+
+      {/* The button, now showing close. Under the keyboard it would be
+          hidden anyway; the panel's own × still closes. */}
+      {keyboard === 0 ? (
+        <Tappable
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close helper"
+          style={[s.closeFab, { bottom }]}
+          pressedStyle={{ opacity: 0.85 }}
+        >
+          <RdClose size={22} color={rd.white} w={2.6} />
+        </Tappable>
+      ) : null}
     </Modal>
   );
+}
+
+/** One question and Chiggy's answer, in the chat. */
+function Turn({
+  turn,
+  viewerId,
+  onSetFilters,
+  onOpen,
+  onSeeAll,
+}: {
+  turn: HelperTurn;
+  viewerId: string | null;
+  onSetFilters: (filters: HelperFilters) => void;
+  onOpen: (item: Item) => void;
+  onSeeAll: () => void;
+}) {
+  const match = turn.match;
+  const chips = chipsOf(match.filters);
+  return (
+    <>
+      <View style={s.me}>
+        <Text style={s.meText}>{turn.text}</Text>
+      </View>
+      {match.talk ? (
+        <Bot>
+          <Text style={s.botText}>{talkReply(match.talk)}</Text>
+        </Bot>
+      ) : !match.understood ? (
+        <Bot>
+          <Text style={s.botText}>
+            Hmm, I&apos;m not sure what to look for there. Try the name of a thing, like &quot;bike&quot; or &quot;rice
+            cooker&quot;, or add &quot;cheap&quot;, &quot;like new&quot; or &quot;from shops&quot;. Or tap a chip below.
+          </Text>
+        </Bot>
+      ) : chips.length === 0 ? (
+        <Bot>
+          <Text style={s.botText}>Nothing left to search by. Type a new search below.</Text>
+        </Bot>
+      ) : (
+        <Bot wide>
+          <Text style={s.botText}>Here&apos;s what I looked for. Tap × to drop one:</Text>
+          <View style={s.chips}>
+            {chips.map((chip) => (
+              <Tappable
+                key={chip.key}
+                onPress={() => onSetFilters(withoutChip(match.filters, chip))}
+                accessibilityRole="button"
+                accessibilityLabel={`Remove ${chipLabel(chip)}`}
+                style={s.chip}
+                pressedStyle={{ opacity: 0.8 }}
+              >
+                <Text style={s.chipText}>{chipLabel(chip)}</Text>
+                <RdClose size={11} color={rd.white} w={3} />
+              </Tappable>
+            ))}
+          </View>
+          {match.ignored.length > 0 ? <Text style={s.note}>{`Didn't use: ${match.ignored.join(", ")}`}</Text> : null}
+          {match.notes.map((n) => (
+            <Text key={n} style={s.note}>
+              {n}
+            </Text>
+          ))}
+          <Results filters={match.filters} viewerId={viewerId} onOpen={onOpen} onSeeAll={onSeeAll} />
+        </Bot>
+      )}
+    </>
+  );
+}
+
+function Bot({ children, wide }: { children: React.ReactNode; wide?: boolean }) {
+  return <View style={[s.bot, wide && s.botWide]}>{children}</View>;
 }
 
 function chipLabel(chip: HelperChip): string {
@@ -348,401 +440,272 @@ function chipLabel(chip: HelperChip): string {
     case "shopType":
       return businessCategoryLabel(chip.value);
     case "perishable":
-      return "Perishables only";
+      return "Fresh food";
     case "q":
       return `"${chip.value}"`;
   }
 }
 
-/** Tappable example searches, as rows. */
-function Examples({ onExample }: { onExample: (text: string) => void }) {
-  return (
-    <View style={s.exampleList}>
-      {EXAMPLES.map((e, i) => (
-        <Tappable
-          key={e}
-          onPress={() => onExample(e)}
-          accessibilityRole="button"
-          accessibilityLabel={`Try: ${e}`}
-          style={[s.exampleRow, i > 0 && s.exampleRowLine]}
-          pressedStyle={s.examplePressed}
-        >
-          <View style={s.exampleIcon}>
-            <SearchIcon size={16} stroke={2} color={color.ink} />
-          </View>
-          <Text style={[textStyle(type.emptyBody), { flex: 1, color: color.ink }]}>{e}</Text>
-          <ArrowUpRightIcon size={16} stroke={2} color={color.inkMuted} />
-        </Tappable>
-      ))}
-    </View>
-  );
-}
-
-/** What the matcher picks up on, shown as the chips it would make. */
-const PICKS_UP = ["Item type", "Bracket", "Condition", "Shops", "Fresh food", "@username"];
-
-function Intro({ onExample }: { onExample: (text: string) => void }) {
-  return (
-    <View>
-      <Text style={[textStyle(type.sheetLabel), s.label]}>Try one</Text>
-      <Examples onExample={onExample} />
-      <Text style={[textStyle(type.sheetLabel), s.label, { marginTop: space.sheet.groupGap }]}>
-        I pick up on
-      </Text>
-      <View style={[s.chips, { marginTop: 8 }]}>
-        {PICKS_UP.map((tag) => (
-          <View key={tag} style={s.pickTag}>
-            <Text style={[textStyle(type.chip), { color: color.forest }]}>{tag}</Text>
-          </View>
-        ))}
-      </View>
-      <Text style={[textStyle(type.gridMeta), s.muted, { marginTop: 8 }]}>
-        You&apos;ll see exactly what I picked up, and can remove any of it.
-      </Text>
-    </View>
-  );
-}
-
-/** Option A: say plainly what went wrong and what does work. No upsell. */
-function NotUnderstood({ onExample }: { onExample: (text: string) => void }) {
-  return (
-    <View>
-      <Text style={[textStyle(type.emptyBody), { color: color.ink }]}>
-        I couldn&apos;t pick out anything to search by.
-      </Text>
-      <Text style={[textStyle(type.emptyBody), s.muted, { marginTop: 6 }]}>
-        I only understand simple words: a kind of item, a bracket, a condition, &quot;from shops&quot;
-        or &quot;fresh&quot;. Try something like:
-      </Text>
-      <View style={{ marginTop: space.sheet.labelToOptions }}>
-        <Examples onExample={onExample} />
-      </View>
-    </View>
-  );
-}
-
-/** How many results the preview shows before "See all". */
-const PREVIEW_COUNT = 4;
-/** Out-of-reach rows shown under the preview. */
-const BEYOND_COUNT = 3;
+/** How many result cards the reply shows before "See all". */
+const PREVIEW_COUNT = 6;
 
 /**
- * The first few results, from the same query Marketplace would run.
- *
- * Mounted only once there is something to search by, so opening the sheet
- * costs no request. The count is the first page and whether there is more:
- * /browse has no total, so "20+" is as exact as it gets, and it is what
- * Marketplace's own result line says.
+ * The reply's results: "3 you can offer on", a row of small cards, and
+ * "See all 3 in Market ›". From the same query Market would run.
  */
 function Results({
   filters,
   viewerId,
   onOpen,
+  onSeeAll,
 }: {
   filters: HelperFilters;
   viewerId: string | null;
   onOpen: (item: Item) => void;
+  onSeeAll: () => void;
 }) {
   const browseFilters = useMemo(() => toBrowseFilters(filters), [filters]);
   const { items, hasNextPage, isPending, isError, refetch } = useBrowse(browseFilters);
   const { gridReach } = useReach();
-  const { width } = useWindowDimensions();
-  const tileWidth = Math.floor((width - space.sheet.x * 2 - space.browse.gridGap) / 2);
 
-  if (isPending && items.length === 0) {
-    return <ActivityIndicator color={color.green} style={s.loading} />;
-  }
+  if (isPending && items.length === 0) return <ActivityIndicator color={rd.green} style={{ alignSelf: "flex-start" }} />;
   if (isError && items.length === 0) {
     return (
-      <View style={s.resultsState}>
-        <Text style={[textStyle(type.emptyBody), s.muted]}>Couldn&apos;t load results.</Text>
-        <Tappable onPress={() => void refetch()} accessibilityRole="button" style={s.retry}>
-          <Text style={[textStyle(type.homeSeeAll), { color: color.forest }]}>Try again</Text>
-        </Tappable>
-      </View>
+      <Tappable onPress={() => void refetch()} accessibilityRole="button">
+        <Text style={s.note}>Couldn&apos;t load results. Tap to try again.</Text>
+      </Tappable>
     );
   }
   if (items.length === 0) {
+    const onlyWord = filters.q !== null && chipsOf(filters).length === 1;
     return (
-      <View style={s.resultsState}>
-        <Text style={[textStyle(type.emptyBody), { color: color.ink }]}>Nothing matches that yet.</Text>
-        <Text style={[textStyle(type.emptyBody), s.muted, { marginTop: 4 }]}>
-          Remove a chip above to widen the search.
-        </Text>
-      </View>
+      <Text style={s.botText}>
+        {onlyWord
+          ? `No listings mention "${filters.q}" yet. Try a broader word, like "shoes" or "kitchen", or a chip below.`
+          : "Nothing matches all of that yet. Tap × on a chip to widen it."}
+      </Text>
     );
   }
-
-  const count = `${items.length}${hasNextPage ? "+" : ""}`;
-  // What you can offer on first; what is beyond your reach after, compact.
-  // An unknown reach counts as reachable: never grey on a guess.
-  const isBeyond = (item: Item) =>
-    gridReach != null && item.valueLeaves !== null && item.owner.id !== viewerId
-      ? bracketsBeyondReach(item.valueLeaves, gridReach) > 0
+  const beyond = (i: Item) =>
+    gridReach != null && i.valueLeaves !== null && i.owner.id !== viewerId
+      ? bracketsBeyondReach(i.valueLeaves, gridReach) > 0
       : false;
-  const reachable = items.filter((i) => !isBeyond(i));
-  const beyond = items.filter(isBeyond);
+  const reachable = items.filter((i) => !beyond(i));
+  const shown = (reachable.length > 0 ? reachable : items).slice(0, PREVIEW_COUNT);
+  const total = `${items.length}${hasNextPage ? "+" : ""}`;
+  const heading =
+    gridReach != null && reachable.length > 0
+      ? `${reachable.length}${hasNextPage ? "+" : ""} you can offer on`
+      : `${total} ${items.length === 1 && !hasNextPage ? "result" : "results"}`;
   return (
-    <View style={s.results}>
-      {reachable.length > 0 ? (
-        <>
-          <Text style={[textStyle(type.sheetLabel), s.label]}>
-            {gridReach != null ? "You can offer on these" : "Results"}
-          </Text>
-          <View style={s.grid}>
-            {reachable.slice(0, PREVIEW_COUNT).map((item) => (
-              <GridTile
-                key={item.id}
-                item={item}
-                width={tileWidth}
-                onPress={onOpen}
-                reach={gridReach}
-                viewerId={viewerId}
-              />
-            ))}
-          </View>
-        </>
-      ) : null}
-      {beyond.length > 0 ? (
-        <>
-          <Text style={[textStyle(type.sheetLabel), s.label, { marginTop: space.sheet.groupGap }]}>
-            Above your reach for now
-          </Text>
-          <Text style={[textStyle(type.gridMeta), s.muted]}>Post a higher-bracket item to offer on these.</Text>
-          <View style={s.beyondList}>
-            {beyond.slice(0, BEYOND_COUNT).map((item, i) => (
-              <Tappable
-                key={item.id}
-                onPress={() => onOpen(item)}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.title}, ${bracketLabel(bracketOf(item.valueLeaves as number))}, above your reach`}
-                style={[s.beyondRow, i > 0 && s.exampleRowLine]}
-                pressedStyle={s.examplePressed}
-              >
-                <View style={s.beyondThumb}>
-                  {item.images[0] ? (
-                    <Image source={{ uri: sizedImage(item.images[0], "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} />
-                  ) : null}
-                </View>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={[textStyle(type.emptyBody), { color: color.ink, fontWeight: "600" }]} numberOfLines={1}>
-                    {item.title}
-                  </Text>
-                  <Text style={[textStyle(type.gridMeta), s.muted]} numberOfLines={1}>
-                    {item.conditionLabel}
-                  </Text>
-                </View>
-                <Text style={[textStyle(type.gridMeta), { color: color.inkSecondary, fontWeight: "700" }]}>
-                  {bracketLabel(bracketOf(item.valueLeaves as number))}
-                </Text>
-              </Tappable>
-            ))}
-          </View>
-        </>
-      ) : null}
-    </View>
-  );
-}
-
-/** "See all N in Marketplace", pinned under the results. Same query, so no extra request. */
-function SeeAllBar({ filters, onSeeAll }: { filters: HelperFilters; onSeeAll: () => void }) {
-  const browseFilters = useMemo(() => toBrowseFilters(filters), [filters]);
-  const { items, hasNextPage } = useBrowse(browseFilters);
-  if (items.length === 0) return null;
-  const count = `${items.length}${hasNextPage ? "+" : ""}`;
-  return (
-    <View style={s.seeAllBar}>
-      <Tappable
-        onPress={onSeeAll}
-        accessibilityRole="button"
-        accessibilityLabel={`See all ${count} results in Marketplace`}
-        style={[s.seeAll, { marginTop: 0 }]}
-        pressedStyle={s.goPressed}
-      >
-        <Text style={[textStyle(type.primaryButton), { color: color.onGreen }]}>
-          {`See all ${count} in Marketplace`}
-        </Text>
+    <>
+      <Text style={s.resultsHead}>{heading}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {shown.map((item) => (
+          <ResultCard key={item.id} item={item} onPress={onOpen} />
+        ))}
+      </ScrollView>
+      <Tappable onPress={onSeeAll} accessibilityRole="button" hitSlop={6} style={{ alignSelf: "flex-start" }}>
+        <Text style={s.seeAll}>{`See all ${total} in Market ›`}</Text>
       </Tappable>
-    </View>
+    </>
   );
 }
 
-/** The extended pill's height, and its magnifier. */
-const FAB = marketplaceUi.size.helperExpanded;
-const COLLAPSED_FAB = marketplaceUi.size.helperCollapsed;
-const FAB_ICON = 18;
+function ResultCard({ item, onPress }: { item: Item; onPress: (item: Item) => void }) {
+  const cover = item.images[0];
+  const bracket = item.valueLeaves !== null ? bracketOf(item.valueLeaves) : null;
+  const area = useListingPlace(item);
+  return (
+    <Tappable onPress={() => onPress(item)} accessibilityRole="button" accessibilityLabel={item.title} style={s.card}>
+      <View style={s.cardPhoto}>
+        {cover ? <Image source={{ uri: sizedImage(cover, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+        {bracket !== null ? (
+          <View style={s.cardBadge}>
+            <Text style={s.cardBadgeText}>{`B${bracket}`}</Text>
+          </View>
+        ) : null}
+      </View>
+      <Text style={s.cardTitle} numberOfLines={1}>
+        {item.title}
+      </Text>
+      {area ? (
+        <Text style={s.cardMeta} numberOfLines={1}>
+          {area}
+        </Text>
+      ) : null}
+    </Tappable>
+  );
+}
 
 /**
  * Bottom padding a scrolling screen adds so its last row is never under the
- * button: the pill (48), its margin from the screen's bottom edge (16), and
- * the same again as clear space above it, so a card's title in the last row
- * ends above the pill rather than just touching it. Home and Marketplace both
- * read this, so the two screens stay in step with the button.
+ * button: the 60 circle, its 22 margin, and room above it.
  */
-export const SEARCH_HELPER_CLEARANCE = FAB + space.screenX * 2;
+export const SEARCH_HELPER_CLEARANCE = 60 + 22 + 16;
 
 const s = StyleSheet.create({
-  fab: {
+  fabWrap: {
     position: "absolute",
-    right: space.screenX,
-    bottom: space.screenX,
-    height: FAB,
-    paddingHorizontal: 18,
-    flexDirection: "row",
-    gap: 8,
-    borderRadius: FAB / 2,
-    backgroundColor: dColor.primary,
-    alignItems: "center",
-    justifyContent: "center",
+    right: 14,
+    bottom: 22,
     zIndex: 5,
-    elevation: 6,
-    shadowColor: dColor.text,
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-  },
-  fabCollapsed: {
-    width: COLLAPSED_FAB,
-    height: COLLAPSED_FAB,
-    paddingHorizontal: 0,
-    borderRadius: marketplaceUi.radius.helperCollapsed,
-  },
-  fabPressed: { opacity: 0.85 },
-
-  scrim: { flex: 1, backgroundColor: color.captionFill },
-  sheet: {
-    backgroundColor: color.surface,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    paddingTop: space.sheet.top,
-    paddingBottom: space.sheet.bottom,
-    height: "85%",
-  },
-  handle: {
-    alignSelf: "center",
-    width: size.sheet.handleW,
-    height: size.sheet.handleH,
-    borderRadius: size.sheet.handleH / 2,
-    backgroundColor: color.controlLineStrong,
-  },
-  titleRow: {
-    marginTop: space.sheet.top,
-    paddingHorizontal: space.sheet.x,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 8,
   },
-  titleDuck: { width: 44, height: 60 },
-  close: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: color.control,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-
-  inputRow: {
-    marginTop: space.sheet.titleToBody,
-    paddingHorizontal: space.sheet.x,
-    flexDirection: "row",
-    gap: space.sheet.actionGap,
-  },
-  field: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.browse.searchGap,
-    height: 54,
-    paddingLeft: 16,
-    paddingRight: 5,
-    borderRadius: 27,
-    borderWidth: 2,
-    borderColor: color.green,
-    backgroundColor: color.searchSurface,
-  },
-  input: { flex: 1, color: color.ink, paddingVertical: 0 },
-  go: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: color.green,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  goDisabled: { opacity: 0.45 },
-  goPressed: { opacity: 0.85 },
-
-  body: { flex: 1, marginTop: space.sheet.groupGap },
-  bodyContent: { paddingHorizontal: space.sheet.x, paddingBottom: space.sheet.actionsTop },
-
-  label: { color: color.ink },
-  muted: { color: color.inkSecondary },
-  chips: {
-    marginTop: space.sheet.labelToOptions,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: space.sheet.optionGap,
-  },
-  ignored: { marginTop: 10, color: color.inkMuted },
-  example: {
-    height: 32,
+  fabLabel: {
+    backgroundColor: rd.white,
+    borderRadius: 999,
     paddingHorizontal: 12,
+    paddingVertical: 7,
+    elevation: 4,
+    shadowColor: rd.ink,
+    shadowOpacity: 0.18,
+    shadowRadius: 7,
+    shadowOffset: { width: 0, height: 4 },
+  },
+  fabLabelText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
+  fab: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: rd.white,
+    borderWidth: 3,
+    borderColor: rd.green,
+    alignItems: "center",
     justifyContent: "center",
-    borderRadius: radius.sheetOption,
-    borderWidth: border.chip,
-    borderColor: color.controlLine,
-    backgroundColor: color.control,
-  },
-  examplePressed: { opacity: 0.75 },
-  seeAllBar: { paddingHorizontal: space.sheet.x, paddingTop: 12, paddingBottom: 28, borderTopWidth: border.hairline, borderTopColor: color.divider, backgroundColor: color.surface },
-  exampleList: {
-    marginTop: 8,
-    borderRadius: 16,
-    borderWidth: border.hairline,
-    borderColor: color.controlLine,
-    backgroundColor: color.searchSurface,
     overflow: "hidden",
+    elevation: 6,
+    shadowColor: rd.green,
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 6 },
   },
-  exampleRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52, paddingHorizontal: 12 },
-  exampleRowLine: { borderTopWidth: border.hairline, borderTopColor: color.divider },
-  exampleIcon: {
+  fabDuck: { width: 50, height: 50 },
+  scrim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(18,20,15,0.12)" },
+  panel: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    backgroundColor: rd.white,
+    borderRadius: 22,
+    overflow: "hidden",
+    elevation: 12,
+    shadowColor: "#000",
+    shadowOpacity: 0.28,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 16 },
+  },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: rd.lineSoft,
+  },
+  headDuck: { width: 40, height: 40 },
+  headTitle: { fontFamily: rf.bold, fontSize: 15.5, color: rd.ink },
+  headSub: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
+  headClose: {
     width: 32,
     height: 32,
-    borderRadius: 10,
-    backgroundColor: color.control,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  pickTag: {
-    height: 30,
-    paddingHorizontal: 12,
-    borderRadius: 15,
-    backgroundColor: color.greenWash,
-    justifyContent: "center",
-  },
-  beyondList: {
-    marginTop: 8,
     borderRadius: 16,
-    borderWidth: border.hairline,
-    borderColor: color.controlLine,
-    backgroundColor: color.searchSurface,
-    overflow: "hidden",
-  },
-  beyondRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 12, paddingVertical: 10 },
-  beyondThumb: { width: 52, height: 52, borderRadius: 10, overflow: "hidden", backgroundColor: color.control },
-
-  loading: { marginTop: space.sheet.groupGap },
-  resultsState: { marginTop: space.sheet.groupGap },
-  retry: { marginTop: 8, alignSelf: "flex-start" },
-  results: { marginTop: space.sheet.groupGap },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: space.browse.gridGap },
-  seeAll: {
-    marginTop: space.sheet.groupGap,
-    height: size.sheet.action,
-    borderRadius: radius.primaryButton,
-    backgroundColor: color.green,
+    backgroundColor: rd.field,
     alignItems: "center",
     justifyContent: "center",
+  },
+  body: { flex: 1, backgroundColor: rd.canvas },
+  bodyContent: { paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
+  bot: {
+    alignSelf: "flex-start",
+    maxWidth: "85%",
+    backgroundColor: rd.white,
+    borderWidth: 1,
+    borderColor: rd.line,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderBottomRightRadius: 16,
+    borderBottomLeftRadius: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  botWide: { maxWidth: "92%", paddingVertical: 10 },
+  botText: { fontFamily: rf.regular, fontSize: 14, lineHeight: 19, color: rd.ink },
+  me: {
+    alignSelf: "flex-end",
+    maxWidth: "80%",
+    backgroundColor: rd.green,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  meText: { fontFamily: rf.regular, fontSize: 14, lineHeight: 19, color: rd.white },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
+  newChat: { borderRadius: 999, borderWidth: 1, borderColor: rd.chipLine, paddingHorizontal: 10, paddingVertical: 5, marginRight: 8 },
+  newChatText: { fontFamily: rf.semi, fontSize: 12.5, color: rd.ink },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: rd.ink,
+    borderRadius: 999,
+    paddingLeft: 10,
+    paddingRight: 8,
+    paddingVertical: 4,
+  },
+  chipText: { fontFamily: rf.semi, fontSize: 12.5, color: rd.white },
+  note: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
+  resultsHead: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
+  seeAll: { fontFamily: rf.bold, fontSize: 13.5, color: rd.green },
+  card: { width: 104 },
+  cardPhoto: { width: 104, height: 86, borderRadius: 10, overflow: "hidden", backgroundColor: rd.control },
+  cardBadge: {
+    position: "absolute",
+    left: 5,
+    bottom: 5,
+    backgroundColor: rd.scrimBadge,
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  cardBadgeText: { fontFamily: rf.bold, fontSize: 10.5, color: rd.white },
+  cardTitle: { fontFamily: rf.bold, fontSize: 12, color: rd.ink, marginTop: 3 },
+  cardMeta: { fontFamily: rf.regular, fontSize: 11, color: rd.muted },
+  quick: { gap: 6, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 },
+  quickChip: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  quickText: { fontFamily: rf.semi, fontSize: 12.5, color: rd.ink },
+  inputRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingTop: 6, paddingBottom: 12 },
+  input: {
+    flex: 1,
+    backgroundColor: rd.field,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontFamily: rf.regular,
+    fontSize: 14,
+    color: rd.ink,
+  },
+  send: { width: 40, height: 40, borderRadius: 20, backgroundColor: rd.green, alignItems: "center", justifyContent: "center" },
+  closeFab: {
+    position: "absolute",
+    right: 14,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
+    backgroundColor: rd.ink,
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 8,
+    shadowColor: "#000",
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 6 },
   },
 });

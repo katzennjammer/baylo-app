@@ -5,7 +5,12 @@ import { ReportReasonRows } from "../ReportSheet";
 import { SheetRow, SheetRows, SheetShell } from "../sheet-ui";
 import { ApiError } from "../../api/client";
 import { useBlockUser, useDeleteItem, useReport } from "../../api/item";
-import { color, icon } from "../../theme/tokens";
+import { icon } from "../../theme/tokens";
+import { rd, rf } from "../../theme/redesign";
+import { bracketLabel, bracketOf } from "../../lib/brackets";
+import { sizedImage } from "../../media/image-url";
+import { Image } from "expo-image";
+import { StyleSheet, Text, View } from "react-native";
 import type { Item } from "../../api/types";
 import { showDialog } from "../dialog";
 
@@ -193,11 +198,25 @@ export function ListingMenu({
       title={
         reporting
           ? `Why are you reporting ${panel === "report-user" ? item.owner.name : "this listing"}?`
-          : item.title
+          : undefined
       }
       onBack={reporting ? () => setPanel("menu") : undefined}
       onClose={onClose}
       busy={busy}
+      hideClose={!reporting}
+      header={
+        reporting ? undefined : (
+          <View style={m.head}>
+            {item.images[0] ? <Image source={{ uri: sizedImage(item.images[0], "thumb") }} contentFit="cover" style={m.thumb} /> : <View style={m.thumb} />}
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={m.title} numberOfLines={1}>{item.title}</Text>
+              <Text style={m.meta} numberOfLines={1}>
+                {[isMine ? "Your listing" : item.owner.name, item.valueLeaves !== null ? bracketLabel(bracketOf(item.valueLeaves)) : null].filter(Boolean).join(" · ")}
+              </Text>
+            </View>
+          </View>
+        )
+      }
     >
       {reporting ? (
         <ReportReasonRows onPick={sendReport} disabled={busy} />
@@ -208,10 +227,11 @@ export function ListingMenu({
               <PencilIcon
                 size={icon.menuRow.size}
                 stroke={icon.menuRow.stroke}
-                color={color.inkSecondary}
+                color={rd.ink}
               />
             }
             label="Edit listing"
+            sub="Change photos, details, or value"
             disabled={busy}
             onPress={() => onEdit(item)}
           />
@@ -220,10 +240,11 @@ export function ListingMenu({
               <PinIcon
                 size={icon.menuRow.size}
                 stroke={icon.menuRow.stroke}
-                color={color.inkSecondary}
+                color={rd.ink}
               />
             }
             label="Where you can meet"
+            sub="Change your Safe Hubs"
             disabled={busy}
             onPress={() => onEditHubs(item)}
           />
@@ -232,10 +253,11 @@ export function ListingMenu({
               <TrashIcon
                 size={icon.menuRow.size}
                 stroke={icon.menuRow.stroke}
-                color={color.urgent}
+                color={rd.red}
               />
             }
             label="Remove listing"
+            sub="Leaves the feed and Market straight away"
             destructive
             disabled={busy}
             onPress={confirmDelete}
@@ -248,10 +270,11 @@ export function ListingMenu({
               <FlagIcon
                 size={icon.menuRow.size}
                 stroke={icon.menuRow.stroke}
-                color={color.inkSecondary}
+                color={rd.ink}
               />
             }
             label="Report this listing"
+            sub="Fake, unsafe, or not allowed on Baylo"
             disabled={busy}
             onPress={() => setPanel("report-listing")}
           />
@@ -260,10 +283,11 @@ export function ListingMenu({
               <FlagIcon
                 size={icon.menuRow.size}
                 stroke={icon.menuRow.stroke}
-                color={color.inkSecondary}
+                color={rd.ink}
               />
             }
             label={`Report ${item.owner.name}`}
+            sub="Scam, harassment, or a fake account"
             disabled={busy}
             onPress={() => setPanel("report-user")}
           />
@@ -272,10 +296,11 @@ export function ListingMenu({
               <BlockIcon
                 size={icon.menuRow.size}
                 stroke={icon.menuRow.stroke}
-                color={color.urgent}
+                color={rd.red}
               />
             }
             label={`Block ${item.owner.name}`}
+            sub="You won't see each other's listings or messages"
             destructive
             disabled={busy}
             onPress={confirmBlock}
@@ -285,3 +310,10 @@ export function ListingMenu({
     </SheetShell>
   );
 }
+
+const m = StyleSheet.create({
+  head: { flexDirection: "row", alignItems: "center", gap: 10 },
+  thumb: { width: 44, height: 44, borderRadius: 8, backgroundColor: rd.control },
+  title: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  meta: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+});

@@ -135,7 +135,7 @@ export function notificationTarget(n: NotificationItem): string | null {
         ? `/messages?partner=${encodeURIComponent(n.actor.id)}`
         : `/user?id=${encodeURIComponent(n.actor.id)}`;
     }
-    if (n.type === "NEW_REVIEW") return "/(app)/profile";
+    if (n.type === "NEW_REVIEW") return "/(app)/me";
     if (n.type === "TRADE_REQUEST") return "/trades";
   }
 
@@ -185,11 +185,11 @@ export function notificationTarget(n: NotificationItem): string | null {
      * the message says to look.
      */
     case "organization":
-      return "/(app)/profile";
+      return "/(app)/me";
     case "follow_request":
       return n.actor ? `/user?id=${encodeURIComponent(n.actor.id)}` : null;
     case "review":
-      return "/(app)/profile";
+      return "/(app)/me";
     /*
      * NOT IN THE SCHEMA'S DOCUMENTED LIST, and in the data anyway — three rows,
      * written by the ID review flow after that note was last edited. Found by
@@ -297,4 +297,16 @@ async function patchNotificationRead(id: string): Promise<unknown> {
   });
   if (!res.ok) return legacyFailure(res, "We could not mark that as read.");
   return (await res.json()) as unknown;
+}
+
+/**
+ * New followers you have not looked at yet (30 Nov 2026): the unread
+ * FOLLOW_REQUEST rows. Following is immediate on the server, so that type now
+ * means "started following you". Drives the red dot on your photo in the dock
+ * and the count on the People row; opening People marks them read.
+ */
+export function useNewFollowers(): { count: number; ids: string[] } {
+  const { data } = useNotifications();
+  const ids = (data?.notifications ?? []).filter((n) => n.type === "FOLLOW_REQUEST" && !n.read).map((n) => n.id);
+  return { count: ids.length, ids };
 }

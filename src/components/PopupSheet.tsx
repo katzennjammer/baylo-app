@@ -17,7 +17,7 @@ import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MASCOT, type MascotPose } from "../media/mascots";
-import { border, color, popup, radius, space, textStyle, type } from "../theme/tokens";
+import { rd, rf } from "../theme/redesign";
 import { Tappable } from "./Tappable";
 
 type PopupSheetProps = {
@@ -146,57 +146,43 @@ export function PopupSheet({
       >
         <Animated.View pointerEvents="none" style={[s.scrimFill, { opacity: scrimOpacity }]} />
         <Animated.View style={[s.sheetFrame, { transform: [{ translateY: sheetY }] }]}>
-          <View pointerEvents="none" style={s.sheetShadow} />
           <Pressable
             onPress={() => {}}
             style={s.sheet}
             accessible={false}
             accessibilityViewIsModal
           >
-            {pose || hero ? (
-              <Animated.View
-                pointerEvents="none"
-                accessible={false}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                style={[s.mascot, { transform: [{ scale: mascotScale }] }]}
-              >
-                <View style={s.mascotStage}>
-                  <View
-                    style={[
-                      s.mascotWash,
-                      hero
-                        ? s.heroWash
-                        : { backgroundColor: errorPose ? color.urgentWash : color.homeYellow },
-                    ]}
-                  />
-                  {hero ? <View style={s.heroFrame}>{hero}</View> : pose ? <Image source={MASCOT[pose]} contentFit="contain" style={s.mascotImage} /> : null}
-                  {liveSticker ? (
-                    <View style={s.liveSticker} accessibilityElementsHidden importantForAccessibility="no">
-                      <Text style={[textStyle(type.primaryButton), s.liveStickerText]}>LIVE!</Text>
-                    </View>
-                  ) : null}
-                </View>
-              </Animated.View>
-            ) : null}
-
+            <View style={s.grab} />
             <ScrollView
               bounces={false}
               showsVerticalScrollIndicator={false}
-              style={[s.scroll, { maxHeight: height - insets.top }]}
-              contentContainerStyle={[
-                s.content,
-                {
-                  paddingTop: posed ? popup.contentTop : space.sheet.top,
-                  paddingBottom: insets.bottom + space.sheet.bottom,
-                },
-              ]}
+              style={[s.scroll, { maxHeight: height - insets.top - 24 }]}
+              contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 18 }]}
             >
-              {icon && !pose && !hero ? <View style={s.iconBadge}>{icon}</View> : null}
-              <Text style={[textStyle(type.errorHeadline), s.title]} accessibilityRole="header">
+              {posed ? (
+                <Animated.View
+                  pointerEvents="none"
+                  accessible={false}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={[s.mascot, { transform: [{ scale: mascotScale }] }]}
+                >
+                  <View style={[s.mascotDisc, hero ? s.heroDisc : errorPose ? s.worryDisc : null]}>
+                    {hero ? <View style={s.heroFrame}>{hero}</View> : pose ? <Image source={MASCOT[pose]} contentFit="contain" style={s.mascotImage} /> : null}
+                  </View>
+                  {liveSticker ? (
+                    <View style={s.liveSticker} accessibilityElementsHidden importantForAccessibility="no">
+                      <View style={s.liveDot} />
+                      <Text style={s.liveStickerText}>Live</Text>
+                    </View>
+                  ) : null}
+                </Animated.View>
+              ) : null}
+              {icon && !posed ? <View style={s.iconBadge}>{icon}</View> : null}
+              <Text style={s.title} accessibilityRole="header">
                 {title}
               </Text>
-              {message ? <Text style={[textStyle(type.emptyBody), s.message]}>{message}</Text> : null}
+              {message ? <Text style={s.message}>{message}</Text> : null}
               {children}
             </ScrollView>
           </Pressable>
@@ -231,7 +217,6 @@ export function PopupButton({
 }) {
   return (
     <View style={[s.actionSlot, containerStyle]}>
-      <View pointerEvents="none" style={s.buttonShadow} />
       <Tappable
         onPress={onPress}
         accessibilityRole="button"
@@ -239,13 +224,7 @@ export function PopupButton({
         style={[s.button, tone === "secondary" ? s.secondaryButton : tone === "destructive" ? s.destructiveButton : s.primaryButton]}
         pressedStyle={s.buttonPressed}
       >
-        <Text
-          style={[
-            textStyle(type.primaryButton),
-            tone === "secondary" ? s.secondaryText : s.primaryText,
-          ]}
-          numberOfLines={1}
-        >
+        <Text style={[s.buttonText, tone === "secondary" ? s.secondaryText : s.primaryText]} numberOfLines={1}>
           {label}
         </Text>
       </Tappable>
@@ -253,156 +232,93 @@ export function PopupButton({
   );
 }
 
+/**
+ * The redesign's sheet (30 Nov 2026): white, a grab handle, Chiggy in a soft
+ * disc, flat buttons. The old cream sheet with a dark outline and an offset
+ * shadow under every button is gone; this is the one look every dialog,
+ * notice and failure popup now shares.
+ */
 const s = StyleSheet.create({
-  scrim: {
-    flex: 1,
-    justifyContent: "flex-end",
-  },
-  scrimFill: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: color.captionFill,
-  },
-  sheetFrame: {
-    width: "100%",
-    maxWidth: popup.sheetMaxWidth,
-    alignSelf: "center",
-    position: "relative",
-    marginBottom: popup.shadowOffset,
-    overflow: "visible",
-  },
-  sheetShadow: {
-    position: "absolute",
-    left: popup.shadowOffset,
-    right: -popup.shadowOffset,
-    top: popup.shadowOffset,
-    bottom: -popup.shadowOffset,
-    backgroundColor: color.homeOutline,
-    borderTopLeftRadius: popup.sheetRadius,
-    borderTopRightRadius: popup.sheetRadius,
-  },
+  scrim: { flex: 1, justifyContent: "flex-end" },
+  scrimFill: { ...StyleSheet.absoluteFill, backgroundColor: rd.sheetScrim },
+  sheetFrame: { width: "100%", maxWidth: 520, alignSelf: "center" },
   sheet: {
     width: "100%",
-    backgroundColor: color.homeCream,
-    borderWidth: popup.outlineWidth,
-    borderColor: color.homeOutline,
-    borderTopLeftRadius: popup.sheetRadius,
-    borderTopRightRadius: popup.sheetRadius,
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
-    overflow: "visible",
+    backgroundColor: rd.white,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: 8,
   },
+  grab: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: rd.chipLine },
   scroll: { flexGrow: 0 },
-  content: {
-    paddingHorizontal: space.sheet.x,
-    alignItems: "stretch",
-  },
-  mascot: {
-    position: "absolute",
-    top: popup.mascotTop,
-    left: 0,
-    right: 0,
-    height: popup.mascotDiameter,
+  content: { paddingHorizontal: 20, paddingTop: 18, alignItems: "stretch" },
+  mascot: { alignSelf: "center", marginBottom: 14 },
+  mascotDisc: {
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    backgroundColor: "#f4f1e8",
     alignItems: "center",
     justifyContent: "center",
-    zIndex: 1,
-  },
-  mascotStage: {
-    width: popup.mascotDiameter,
-    height: popup.mascotDiameter,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  mascotWash: {
-    position: "absolute",
-    width: popup.mascotDiameter,
-    height: popup.mascotOvalHeight,
-    borderRadius: popup.mascotDiameter / 2,
-  },
-  mascotImage: {
-    width: popup.mascotImageSize,
-    height: popup.mascotImageSize,
-  },
-  /** A badge (or any hero art): a surface disc with the brand's green ring. */
-  heroWash: {
-    height: popup.mascotDiameter,
-    backgroundColor: color.surface,
-    borderWidth: 5,
-    borderColor: color.green,
-  },
-  heroFrame: {
-    width: popup.mascotDiameter - 22,
-    height: popup.mascotDiameter - 22,
-    borderRadius: (popup.mascotDiameter - 22) / 2,
     overflow: "hidden",
   },
+  worryDisc: { backgroundColor: rd.redTrack },
+  /** A badge (or any hero art): a white disc with the brand's green ring. */
+  heroDisc: { backgroundColor: rd.white, borderWidth: 3, borderColor: rd.green },
+  mascotImage: { width: 92, height: 92 },
+  heroFrame: { width: 84, height: 84, borderRadius: 42, overflow: "hidden" },
   liveSticker: {
     position: "absolute",
-    top: popup.stickerY,
-    right: -popup.stickerX,
-    paddingHorizontal: popup.stickerX,
-    paddingVertical: popup.stickerY,
-    backgroundColor: color.homeBadge,
-    borderWidth: border.d,
-    borderColor: color.homeOutline,
-    borderRadius: radius.trendingChip,
-    transform: [{ rotate: "10deg" }],
+    top: 4,
+    right: -22,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    backgroundColor: rd.green,
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: rd.white,
   },
-  liveStickerText: {
-    color: color.homeOnGreen,
-    fontSize: 12,
-  },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: rd.white },
+  liveStickerText: { fontFamily: rf.bold, fontSize: 12, color: rd.white },
   iconBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.dCategoryCircle,
-    backgroundColor: color.urgentWash,
-    borderWidth: border.d,
-    borderColor: color.homeOutline,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: rd.control,
     alignItems: "center",
     justifyContent: "center",
     alignSelf: "center",
-    marginBottom: space.sheet.menuTop,
+    marginBottom: 12,
   },
-  title: { color: color.homeOutline, textAlign: "center" },
+  title: { fontFamily: rf.bold, fontSize: 19, lineHeight: 25, color: rd.ink, textAlign: "center" },
   message: {
-    color: color.inkSecondary,
+    fontFamily: rf.regular,
+    fontSize: 14.5,
+    lineHeight: 21,
+    color: rd.ink2,
     textAlign: "center",
-    marginTop: space.sheet.titleToBody,
+    marginTop: 6,
   },
-  actions: { marginTop: space.sheet.actionsTop, gap: popup.buttonGap },
+  actions: { marginTop: 20, gap: 8 },
   actionsRow: { flexDirection: "row" },
   actionsStacked: { flexDirection: "column", alignItems: "stretch" },
-  actionSlot: {
-    position: "relative",
-    height: popup.buttonHeight,
-    overflow: "visible",
-  },
-  buttonShadow: {
-    position: "absolute",
-    left: popup.shadowOffset,
-    right: -popup.shadowOffset,
-    top: popup.shadowOffset,
-    bottom: -popup.shadowOffset,
-    borderRadius: popup.buttonRadius,
-    backgroundColor: color.homeOutline,
-  },
+  actionSlot: { height: 48 },
   button: {
     width: "100%",
-    height: popup.buttonHeight,
-    borderRadius: popup.buttonRadius,
-    borderWidth: popup.outlineWidth,
-    borderColor: color.homeOutline,
+    height: 48,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: space.chip.x,
+    paddingHorizontal: 14,
   },
-  primaryButton: { backgroundColor: color.homeTop },
-  secondaryButton: { backgroundColor: color.homeCream },
-  destructiveButton: { backgroundColor: color.urgent },
-  primaryText: { color: color.homeOnGreen },
-  secondaryText: { color: color.homeOutline },
-  buttonPressed: {
-    transform: [{ translateY: popup.shadowOffset / 2 }],
-    opacity: 0.92,
-  },
+  buttonText: { fontFamily: rf.bold, fontSize: 15 },
+  primaryButton: { backgroundColor: rd.green },
+  secondaryButton: { backgroundColor: rd.control },
+  destructiveButton: { backgroundColor: rd.red },
+  primaryText: { color: rd.white },
+  secondaryText: { color: rd.ink },
+  buttonPressed: { opacity: 0.85 },
 });

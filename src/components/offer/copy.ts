@@ -341,6 +341,8 @@ export const premium = {
     `This listing is in ${bracketLabel(bracket)}. Nothing here is hidden — ${owner}'s listing ` +
     `stays in view; only proposing on it needs Premium.`,
   see: "See what Premium includes",
+  /** The listing page's bottom bar, which shares its row with Message and Save. */
+  seeShort: "See Premium",
   a11y: (bracket: number) =>
     `Offer locked. Trading at bracket ${PREMIUM_MIN_BRACKET} and above needs Premium. ` +
     `This listing is in ${bracketLabel(bracket)}. Opens the Premium screen.`,
@@ -353,6 +355,7 @@ export const vip = {
     `This listing is in ${bracketLabel(bracket)}. VIP isn't part of Premium and isn't available ` +
     `yet. ${owner}'s listing stays in view; only proposing on it is locked.`,
   see: "See membership details",
+  seeShort: "See VIP details",
   a11y: (bracket: number) =>
     `Offer locked. Trading at bracket ${VIP_MIN_BRACKET} and above needs VIP, which isn't ` +
     `available yet. This listing is in ${bracketLabel(bracket)}. Opens the Premium screen.`,

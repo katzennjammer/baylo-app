@@ -16,6 +16,7 @@ import {
   reduce,
   valuationTicket,
   type PostState,
+  VALUE_STEP,
 } from "../src/post/state";
 
 let failures = 0
@@ -78,7 +79,7 @@ function atValueStep(): PostState {
   let s = initialState()
   s = reduce(s, { type: "field/category", value: "ELECTRONICS" })
   s = reduce(s, { type: "field/title", value: "iPhone 13 128GB" })
-  s = reduce(s, { type: "goto", step: 3 })
+  s = reduce(s, { type: "goto", step: VALUE_STEP })
   s = reduce(s, { type: "valuation/done", payload: standard })
   return s
 }

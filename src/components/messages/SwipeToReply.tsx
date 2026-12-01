@@ -4,6 +4,7 @@ import { useRef, type ReactNode } from "react";
 import { Animated, Keyboard, PanResponder, StyleSheet, Text, View } from "react-native";
 
 import { color } from "../../theme/tokens";
+import { rd, rf } from "../../theme/redesign";
 import { Tappable } from "../Tappable";
 
 /** How far a bubble must travel to count as "reply". */
@@ -143,11 +144,13 @@ const s = StyleSheet.create({
     bottom: 0,
     justifyContent: "center",
   },
-  quoteWrap: { maxWidth: "72%", gap: 2, marginBottom: -10 },
+  // Redesign (Nov 2026): a short grey quote with a bar on its left, not a
+  // second bubble peeking out behind the reply.
+  quoteWrap: { maxWidth: "72%", gap: 2, marginTop: 6, marginBottom: 3 },
   quoteMine: { alignSelf: "flex-end", alignItems: "flex-end", marginRight: 12 },
-  quoteTheirs: { alignSelf: "flex-start", alignItems: "flex-start", marginLeft: 46 },
+  quoteTheirs: { alignSelf: "flex-start", alignItems: "flex-start", marginLeft: 44 },
   quoteLabelRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  quoteLabel: { fontSize: 11, color: color.inkSecondary },
-  quote: { paddingHorizontal: 12, paddingTop: 7, paddingBottom: 14, borderRadius: 14, backgroundColor: "#ECEAE2" },
-  quoteText: { fontSize: 13, color: color.inkSecondary },
+  quoteLabel: { fontFamily: rf.regular, fontSize: 11.5, color: rd.muted },
+  quote: { borderLeftWidth: 3, borderLeftColor: rd.chipLine, paddingLeft: 8, paddingVertical: 2 },
+  quoteText: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
 });

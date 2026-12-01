@@ -5,6 +5,8 @@ import { AccessibilityInfo, Linking, StyleSheet, Text, View } from "react-native
 import { ApiError } from "../../api/client";
 import { REPORT_REASONS, useReport } from "../../api/item";
 import { useCancelTrade } from "../../api/trades";
+import { askCancelReason } from "../../lib/cancel-reasons";
+import { firstName } from "../offer/copy";
 import type { ActiveTrade } from "../../api/types";
 import { ReportReasonRows } from "../ReportSheet";
 import { showDialog } from "../dialog";
@@ -133,15 +135,24 @@ export function MeetupHelpSheet({
         // useCancelTrade() invalidates the trade lists when it settles, which
         // is what moves the trade screen on to the cancelled trade (and puts it
         // right if an error arrived after the cancel was saved).
-        onPress: () =>
-          cancelTrade.mutate(trade.id, {
+        // The reason picked on the first panel says why (1 Dec 2026); "other"
+        // asks, and the answer travels with the cancel.
+        onPress: async () => {
+          const picked = panel.kind === "actions" ? panel.reason : null;
+          const reason =
+            picked === "noShow" ? "NO_SHOW"
+              : picked === "notAsDescribed" ? "NOT_AS_DESCRIBED"
+              : picked === "unsafe" ? "OTHER"
+              : await askCancelReason(firstName(trade.counterparty.name));
+          cancelTrade.mutate({ tradeId: trade.id, reason }, {
             onSuccess: onClose,
             onError: (e) =>
               showDialog(
                 copy.help.cancelFailed,
                 e instanceof ApiError ? e.message : "Nothing has changed. Try again.",
               ),
-          }),
+          });
+        },
       },
     ]);
 

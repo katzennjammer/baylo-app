@@ -6,16 +6,12 @@ import { sizedImage } from "../../media/image-url";
 import type { ActiveTrade, LiveOffer } from "../../api/types";
 import { Tappable } from "../Tappable";
 import { ChevronRightIcon } from "../icons";
-import { SwapSplit } from "../trades/TradeCard";
 import * as copy from "../trades/copy";
 import * as present from "../trades/present";
 import type { CardSide } from "../trades/present";
-import { StatusChip, TradeButton } from "../trades/trade-ui";
 import { useOfferDecisionFlow } from "../trades/useOfferDecisionFlow";
-import { grouped } from "../../lib/gap";
-import { color, radius, size, space, textStyle, type } from "../../theme/tokens";
-import { offerBorder } from "../../theme/offer-tokens";
 import { FailurePopup } from "../FailurePopup";
+import { rd, rf } from "../../theme/redesign";
 
 /**
  * A trade offer in a chat thread, in the Trades tab's design (Round 2).
@@ -106,86 +102,52 @@ export function ChatOfferCard({
   const pendingDecision = canDecide && !flow.decided;
   const settled = !!tradeChip || effective !== "PENDING";
 
+  const short = (t: string) => t.split(/[,(]/)[0]!.trim();
+  const tone = flow.unavailable ? rd.muted : chip.tone === "green" ? rd.green : chip.tone === "amber" ? "#b8860b" : rd.muted;
+
+  /*
+   * Redesign (Nov 2026): a deal card, like the trade room's strip. Both
+   * photos, "X for Y", where it stands, the note; and when it is yours to
+   * answer, one green "Review offer" that opens the compare screen, where
+   * Accept and Decline live with the full facts.
+   */
   return (
     <View style={s.card}>
       <Tappable
         onPress={toTrade ? () => onOpenTrade(toTrade) : onOpen}
         accessibilityRole="button"
         accessibilityLabel={`${mine ? copy.chatOffer.fromYou : copy.chatOffer.from(partner)}. ${chip.label}. Open`}
-        pressedStyle={{ backgroundColor: color.inset }}
-        style={s.body}
+        pressedStyle={{ opacity: 0.85 }}
+        style={s.head}
       >
-        {/* A compact row (4 Nov 2026): who sent it, where it stands, and
-            the note -- the full trade is one tap away. */}
-        <View style={s.row}>
-          <View style={s.stack}>
-            <View style={[s.thumb, { left: 0 }]}>
-              {sides.give.image ? <Image source={{ uri: sizedImage(sides.give.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
-            </View>
-            <View style={[s.thumb, s.thumbFront]}>
-              {sides.get.image ? <Image source={{ uri: sizedImage(sides.get.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
-            </View>
-          </View>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.title} numberOfLines={1}>
-              {mine ? "You sent an offer" : `${partner} sent you an offer`}
-            </Text>
-            <Text style={s.sub} numberOfLines={2}>
-              {message ? `“${message}”` : `${sides.give.title} for ${sides.get.title}`}
-            </Text>
-            <Text style={[s.state, flow.unavailable ? { color: color.inkMuted } : chip.tone === "green" ? { color: color.forest } : chip.tone === "amber" ? { color: color.accentGold } : null]} numberOfLines={1}>
-              {flow.unavailable ? "Item no longer available" : chip.label}
-            </Text>
-          </View>
+        <View style={s.thumb}>
+          {sides.give.image ? <Image source={{ uri: sizedImage(sides.give.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+        </View>
+        <View style={s.thumb}>
+          {sides.get.image ? <Image source={{ uri: sizedImage(sides.get.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={s.title} numberOfLines={2}>{`${short(sides.give.title)} for ${short(sides.get.title)}`}</Text>
+          <Text style={[s.state, { color: tone }]} numberOfLines={1}>
+            {flow.unavailable ? "Item no longer available" : chip.label}
+          </Text>
         </View>
       </Tappable>
 
-      {pendingDecision ? (
-        <View style={s.footer}>
-          {flow.receiverPays ? (
-            <Text style={[textStyle(type.metadata), { color: color.inkSecondary }]}>
-              {copy.waiting.youWouldPay(flow.fee)}
-            </Text>
-          ) : null}
+      {message ? <Text style={s.note} numberOfLines={3}>{`“${message}”`}</Text> : null}
+
+      {pendingDecision && !flow.unavailable ? (
+        <View style={s.actions}>
+          {flow.receiverPays ? <Text style={s.fee}>{copy.waiting.youWouldPay(flow.fee)}</Text> : null}
           <FailurePopup message={flow.failure} title="Could not finish that" />
-          <View style={s.pair}>
-            <TradeButton
-              label={copy.waiting.decline}
-              tone="quiet"
-              onPress={flow.decline}
-              disabled={flow.busy}
-              style={{ flex: 1 }}
-            />
-            {flow.unavailable ? null : (
-            <TradeButton
-              label={flow.receiverPays ? `${copy.waiting.accept} · ${grouped(flow.fee)}` : copy.waiting.accept}
-              onPress={flow.accept}
-              disabled={flow.busy}
-              accessibilityLabel={
-                flow.receiverPays
-                  ? `Accept, with a ${grouped(flow.fee)}-point bridging fee`
-                  : `Accept ${partner}'s offer`
-              }
-              style={{ flex: 1 }}
-            />
-            )}
-          </View>
+          <Tappable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Review ${partner}'s offer`} style={s.btn} pressedStyle={{ opacity: 0.85 }}>
+            <Text style={s.btnText}>Review offer</Text>
+          </Tappable>
         </View>
       ) : settled && toTrade ? (
-        <Tappable
-          onPress={() => onOpenTrade(toTrade)}
-          accessibilityRole="button"
-          accessibilityLabel={copy.chatOffer.openTrade}
-          pressedStyle={{ backgroundColor: color.inset }}
-          style={s.openRow}
-        >
-          <Text
-            style={[textStyle(type.homeSeeAll), { color: color.forest, flex: 1 }]}
-            maxFontSizeMultiplier={size.home.headingMaxFontScale}
-          >
-            {copy.chatOffer.openTrade}
-          </Text>
-          <ChevronRightIcon size={16} stroke={1.8} color={color.forest} />
+        <Tappable onPress={() => onOpenTrade(toTrade)} accessibilityRole="button" accessibilityLabel={copy.chatOffer.openTrade} style={s.openRow} pressedStyle={{ backgroundColor: rd.lineSoft }}>
+          <Text style={s.openText}>{copy.chatOffer.openTrade}</Text>
+          <ChevronRightIcon size={16} stroke={1.8} color={rd.green} />
         </Tappable>
       ) : null}
 
@@ -200,38 +162,16 @@ function sentenceCase(raw: string): string {
 }
 
 const s = StyleSheet.create({
-  card: {
-    width: 280,
-    maxWidth: "100%",
-    borderRadius: 16,
-    borderWidth: offerBorder.rule,
-    borderColor: color.controlLine,
-    backgroundColor: color.searchSurface,
-    overflow: "hidden",
-  },
-  body: { padding: 10 },
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  stack: { width: 52, height: 34 },
-  thumb: { position: "absolute", width: 34, height: 34, borderRadius: 8, overflow: "hidden", backgroundColor: color.control },
-  thumbFront: { left: 18, borderWidth: 2, borderColor: color.searchSurface },
-  title: { fontSize: 13, fontWeight: "700", color: color.ink },
-  sub: { fontSize: 12, color: color.inkSecondary },
-  state: { marginTop: 2, fontSize: 11, fontWeight: "700", color: color.inkSecondary },
-  footer: {
-    gap: space.browse.searchGap,
-    paddingHorizontal: space.home.tileBody,
-    paddingVertical: space.home.tileBody - 2,
-    borderTopWidth: offerBorder.rule,
-    borderTopColor: color.divider,
-  },
-  pair: { flexDirection: "row", gap: space.browse.searchGap },
-  openRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.browse.searchGap,
-    minHeight: 44,
-    paddingHorizontal: space.home.tileBody,
-    borderTopWidth: offerBorder.rule,
-    borderTopColor: color.divider,
-  },
+  card: { width: 262, maxWidth: "100%", borderRadius: 16, borderWidth: 1, borderColor: rd.line, backgroundColor: rd.white, overflow: "hidden" },
+  head: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: "#f7f9f5" },
+  thumb: { width: 40, height: 40, borderRadius: 8, overflow: "hidden", backgroundColor: rd.field },
+  title: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
+  state: { fontFamily: rf.semi, fontSize: 12, marginTop: 1 },
+  note: { paddingHorizontal: 12, paddingTop: 8, fontFamily: rf.regular, fontSize: 13, color: rd.ink2 },
+  actions: { gap: 6, padding: 12, borderTopWidth: 1, borderTopColor: rd.line },
+  fee: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  btn: { backgroundColor: rd.green, borderRadius: 10, paddingVertical: 9, alignItems: "center" },
+  btnText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.white },
+  openRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: rd.line },
+  openText: { flex: 1, fontFamily: rf.bold, fontSize: 13.5, color: rd.green },
 });

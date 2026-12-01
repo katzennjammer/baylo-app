@@ -83,6 +83,13 @@ export interface BrowseFilters {
    * first. Home's Exclusive rail is the one caller.
    */
   sort?: "expiring";
+  /**
+   * Only listings within `km` of this point (30 Nov 2026, the Distance row in
+   * the filter sheet). Sent as lat, lng and radiusKm, which the server's browse
+   * route already accepts: radiusKm without lat and lng is a 400 there, so the
+   * three travel together or not at all.
+   */
+  near?: { lat: number; lng: number; km: number } | null;
 }
 
 /** Mirrors MAX_CATEGORIES in the server's browse route. */
@@ -125,6 +132,7 @@ export function activeFilterCount(f: BrowseFilters): number {
   if ((f.categories?.length ?? 0) > 0) n += 1;
   if (f.condition) n += 1;
   if (f.minLeaves != null || f.maxLeaves != null) n += 1;
+  if (f.near) n += 1;
   return n;
 }
 
@@ -161,6 +169,13 @@ function toQueryString(filters: BrowseFilters, cursor: string | null, limit?: nu
   // filter change elsewhere (the sheet, the helper, a removed chip) must not be
   // able to turn a sort into an error. Dropped rather than sent.
   if (filters.sort === "expiring" && filters.perishable === true) p.set("sort", filters.sort);
+
+  // All three or none: the server refuses radiusKm without a point.
+  if (filters.near) {
+    p.set("lat", filters.near.lat.toFixed(4));
+    p.set("lng", filters.near.lng.toFixed(4));
+    p.set("radiusKm", String(filters.near.km));
+  }
 
   if (cursor) p.set("cursor", cursor);
 
@@ -209,6 +224,8 @@ function browseKey(f: BrowseFilters) {
       perishable: f.perishable ?? undefined,
       // Keyed as sent: an `expiring` that toQueryString() drops is no sort.
       sort: f.sort === "expiring" && f.perishable === true ? f.sort : undefined,
+      // Rounded as sent, so a phone that moves a few metres is the same query.
+      near: f.near ? `${f.near.lat.toFixed(4)},${f.near.lng.toFixed(4)},${f.near.km}` : undefined,
     },
   ] as const;
 }

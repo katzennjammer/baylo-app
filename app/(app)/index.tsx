@@ -13,6 +13,10 @@ import { FeedError } from "../../src/components/home/FeedError";
 import { FeedSkeleton } from "../../src/components/home/FeedSkeleton";
 import { ListingMenu } from "../../src/components/home/ListingMenu";
 import { StoriesRow } from "../../src/components/home/StoriesRow";
+import { HomeHeader } from "../../src/components/home/HomeHeader";
+import { HomeFood } from "../../src/components/home/HomeFood";
+import { useDockSpace } from "../../src/lib/dock";
+import { useTutorialAutoStart } from "../../src/tutorial/store";
 import { VerifyEmailBar } from "../../src/components/home/VerifyEmailBar";
 import { color, space } from "../../src/theme/tokens";
 import { useHome } from "../../src/api/home";
@@ -21,7 +25,8 @@ import { useLike } from "../../src/api/social";
 import { usePullToRefresh } from "../../src/lib/pull-to-refresh";
 import { useRefetchOnFocus } from "../../src/lib/refetch-on-focus";
 import { useTabReselect } from "../../src/lib/tab-reselect";
-import { shareListing } from "../../src/lib/share";
+import { useSession } from "../../src/auth/session";
+import { ShareListingSheet } from "../../src/components/messages/ShareListingSheet";
 import type { Item } from "../../src/api/types";
 
 /**
@@ -113,6 +118,7 @@ export default function HomeScreen() {
    */
   const [menuId, setMenuId] = useState<string | null>(null);
   const [commentsId, setCommentsId] = useState<string | null>(null);
+  const [sharingId, setSharingId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   // `mutate`, not the whole mutation object. useMutation() returns a NEW object
   // on every render — it carries isPending and friends — so depending on it
@@ -133,6 +139,11 @@ export default function HomeScreen() {
     hasNextPage,
     isFetchingNextPage,
   } = useHome();
+  const sessionUserId = useSession().session?.user.id ?? null;
+
+  // The first-time tour starts on this feed since the top chrome (29 Nov
+  // 2026): the composer it points at is here. Once the first load settled.
+  useTutorialAutoStart(viewer?.id ?? null, !isPending);
 
   // Another device's post shows up here when this tab is returned to. Ours is
   // already here — the post mutation invalidated this query before it closed.
@@ -147,6 +158,7 @@ export default function HomeScreen() {
   const { refreshing, onRefresh } = usePullToRefresh(refetchAll);
   // Tapping Community while on it: back to the top, or refresh when already there.
   const list = useRef<FlatList<Row>>(null);
+  const dockSpace = useDockSpace();
   const onScroll = useTabReselect(() => list.current?.scrollToOffset({ offset: 0, animated: true }), onRefresh);
 
   const rows = useMemo<Row[]>(() => feed.map((item) => ({ kind: "item", item })), [feed]);
@@ -175,10 +187,8 @@ export default function HomeScreen() {
     [like],
   );
 
-  /** The OS share sheet, with a link to the listing's public web page. */
-  const onShare = useCallback((item: Item) => {
-    void shareListing(item);
-  }, []);
+  /** Board 3c: Send in Messages, or share outside Baylo. */
+  const onShare = useCallback((item: Item) => setSharingId(item.id), []);
 
   const openMenu = useCallback((item: Item) => setMenuId(item.id), []);
   const openComments = useCallback((item: Item) => setCommentsId(item.id), []);
@@ -216,6 +226,7 @@ export default function HomeScreen() {
           <FeedCard
             item={row.item}
             viewerId={viewer?.id ?? null}
+            otherOwnId={acting?.orgUserId ?? sessionUserId}
             onOffer={openItem}
             onOpen={openItem}
             onLike={onLike}
@@ -228,7 +239,7 @@ export default function HomeScreen() {
         </View>
       );
     },
-    [openItem, onLike, onShare, openComments, openMenu],
+    [openItem, onLike, onShare, openComments, openMenu, viewer?.id, acting?.orgUserId, sessionUserId],
   );
 
   // Resolved fresh on every render. `?? null` because the sheets take null for
@@ -236,13 +247,14 @@ export default function HomeScreen() {
   const byId = (id: string | null) => (id ? (feed.find((i) => i.id === id) ?? null) : null);
   const menuItem = byId(menuId);
   const commentsItem = byId(commentsId);
+  const sharingItem = byId(sharingId);
   const editingItem = byId(editingId);
 
   const hasCache = viewer !== undefined;
 
   if (isPending && !hasCache) {
     return (
-      <View style={{ flex: 1, backgroundColor: color.surface }}>
+      <View style={{ flex: 1, backgroundColor: "#ffffff" }}>
         <FeedSkeleton />
       </View>
     );
@@ -283,7 +295,7 @@ export default function HomeScreen() {
         ref={list}
         onScroll={onScroll}
         scrollEventThrottle={16}
-        style={{ flex: 1, backgroundColor: color.surface }}
+        style={{ flex: 1, backgroundColor: "#ffffff" }}
         data={rows}
         keyExtractor={keyOf}
         renderItem={renderItem}
@@ -296,7 +308,14 @@ export default function HomeScreen() {
               the offline bar — see VerifyEmailBar for why.
             */}
             {viewer && !viewer.isVerified ? <VerifyEmailBar viewerId={viewer.id} /> : null}
-            <StoriesRow viewer={viewer} actingAsShop={acting !== null} />
+            {/* The green header (30 Nov 2026): date, greeting, points, and
+                Chiggy waving. The composer and the Chiggy card it replaces
+                are gone -- posting is the dock's yellow + now. */}
+            {/* Design H3: the stories sit inside the green header. */}
+            <HomeHeader>
+              <StoriesRow viewer={viewer} actingAsShop={acting !== null} onDark />
+            </HomeHeader>
+            <HomeFood />
           </>
         }
         ListEmptyComponent={
@@ -307,11 +326,11 @@ export default function HomeScreen() {
         }
         ListFooterComponent={
           isFetchingNextPage ? (
-            <View style={{ paddingVertical: space.trending.y }}>
+            <View style={{ paddingTop: space.trending.y, paddingBottom: space.trending.y + dockSpace }}>
               <ActivityIndicator color={color.green} />
             </View>
           ) : (
-            <View style={{ height: space.trending.y }} />
+            <View style={{ height: space.trending.y + dockSpace }} />
           )
         }
         onEndReached={onEndReached}
@@ -351,9 +370,14 @@ export default function HomeScreen() {
           setEditingId(null);
           router.push({ pathname: "/edit-hubs", params: { itemId: item.id } });
         }}
+        onPreview={(item) => {
+          setEditingId(null);
+          router.push({ pathname: "/item", params: { id: item.id } });
+        }}
       />
 
       <CommentsSheet item={commentsItem} onClose={() => setCommentsId(null)} />
+      {sharingItem ? <ShareListingSheet item={sharingItem} onClose={() => setSharingId(null)} /> : null}
     </>
   );
 }

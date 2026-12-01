@@ -1,7 +1,6 @@
-import { usePathname, useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "expo-router";
+import { useEffect } from "react";
 import {
-  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -10,17 +9,15 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "../api/client";
 import { getActingOrgId } from "../api/org-context";
-import { BellIcon, LeafIcon, MessageIcon, QuestIcon } from "./icons";
+import { BellIcon, LeafIcon, MessageIcon, QuestIcon, SearchIcon } from "./icons";
 import { Divider } from "./Divider";
 import { OfflineBar } from "./home/OfflineBar";
 import { formatBadge, formatLeaves } from "../lib/format";
-import { openPremium } from "../lib/premium";
 import {
   border,
   breakpoint,
@@ -36,7 +33,16 @@ import { useHome } from "../api/home";
 import { useQuests } from "../api/quests";
 import { subscribeToUserChannel } from "../api/pusher";
 import { useSession } from "../auth/session";
-import { showDialog } from "./dialog";
+import { tourTarget } from "../tutorial/store";
+
+/**
+ * The tab screens' bar (topTabs) is a little taller with bigger icons: with
+ * the tab row gone it is the only thing at the top, and at 56 / 21 it read as
+ * small on a phone (john, 30 Nov 2026). A bit bigger again in round 2
+ * (icons 25, wordmark 26), still well under the wordmark.
+ */
+const TOP_ROW = 62;
+const TOP_ICON = { size: 25, stroke: 2 } as const;
 
 /**
  * The header on every tab: wordmark, Leaves balance, notifications, messages
@@ -78,18 +84,24 @@ import { showDialog } from "./dialog";
  * finishing quests does. It comes from the server per person, so every
  * account shows its own number.
  */
-export function AppHeader({ showQuests = false }: { showQuests?: boolean } = {}) {
+export function AppHeader({
+  showQuests = false,
+  topTabs = false,
+}: {
+  showQuests?: boolean;
+  /**
+   * Drawn as part of the top chrome (redesign phase 1, 29 Nov 2026): the bell
+   * moves to the Alerts tab in the row under this bar, and a Search button
+   * takes its place.
+   */
+  topTabs?: boolean;
+} = {}) {
   const insets = useSafeAreaInsets();
-  const pathname = usePathname();
   const router = useRouter();
   const { width } = useWindowDimensions();
   const { viewer, acting, unread, isPending, isFetching, isError, error, dataUpdatedAt } = useHome();
   const queryClient = useQueryClient();
   const { session } = useSession();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [menuAt, setMenuAt] = useState({ top: 100, right: 16 });
-  const menuAnchor = useRef<View>(null);
-  const { width: windowWidth } = useWindowDimensions();
 
   const quests = useQuests({ enabled: showQuests });
   const questBadge = quests.data ? quests.data.quests.filter((q) => !q.completed).length : 0;
@@ -179,7 +191,7 @@ export function AppHeader({ showQuests = false }: { showQuests?: boolean } = {})
           style={[
             s.row,
             {
-              height: space.header.row,
+              height: topTabs ? TOP_ROW : space.header.row,
               marginBottom: space.header.bottom,
               paddingHorizontal: tight ? space.screenXTight : space.screenX,
             },
@@ -199,6 +211,7 @@ export function AppHeader({ showQuests = false }: { showQuests?: boolean } = {})
               // this the wordmark refuses to give ground and the row overflows
               // instead of eliding — which is the opposite of the rule above.
               { color: color.ink, flexShrink: 1 },
+              topTabs ? { fontSize: tight ? 23 : 26, letterSpacing: -0.5 } : null,
             ]}
             numberOfLines={1}
             accessibilityLabel="Baylo"
@@ -206,7 +219,12 @@ export function AppHeader({ showQuests = false }: { showQuests?: boolean } = {})
             Baylo<Text style={s.wordmarkDot}>.</Text>
           </Text>
 
-          <View style={[s.actions, { gap: tight ? space.header.gapTight : space.header.gap }]}>
+          {/* Four icons sit here since the bell came back (floating dock, 30
+              Nov 2026), so in that bar they pack closer: the wordmark is what
+              yields when space runs out, and "Bay…" on a 360 phone was the
+              result. */}
+          <View style={[s.actions, { gap: topTabs ? (tight ? 0 : 2) : tight ? space.header.gapTight : space.header.gap }]}>
+            <View ref={topTabs ? tourTarget("leaves") : undefined} collapsable={false}>
             <LeavesPill
               // A dash, not 0. Before the first response lands the balance is
               // unknown, and 0 is a number someone might act on. The same dash
@@ -216,84 +234,85 @@ export function AppHeader({ showQuests = false }: { showQuests?: boolean } = {})
               stale={offline}
               tight={tight}
             />
+            </View>
 
-            {showQuests ? (
+            {/* In the tab screens' bar (topTabs) Quests is a dock tab now
+                (30 Nov 2026); the query above still runs to keep its count fresh. */}
+            {showQuests && !topTabs ? (
+              <View collapsable={false}>
               <HeaderIconButton
                 label="Quests"
                 count={questBadge}
                 tight={tight}
+                compact={topTabs}
                 onPress={() => router.push("/quests")}
               >
                 <QuestIcon
-                  size={icon.headerAction.size}
-                  stroke={icon.headerAction.stroke}
+                  size={topTabs ? TOP_ICON.size : icon.headerAction.size}
+                  stroke={topTabs ? TOP_ICON.stroke : icon.headerAction.stroke}
                   color={color.ink}
                 />
               </HeaderIconButton>
+              </View>
             ) : null}
 
+            {topTabs ? (
+              <View ref={tourTarget("headerSearch")} collapsable={false}>
+              <HeaderIconButton
+                label="Search"
+                count={0}
+                tight={tight}
+                compact={topTabs}
+                // The full search page (boards 1c/1d/1j, phase 2): listings,
+                // people, shops and hubs in one box.
+                onPress={() => router.push("/search")}
+              >
+                <SearchIcon
+                  size={topTabs ? TOP_ICON.size : icon.headerAction.size}
+                  stroke={topTabs ? TOP_ICON.stroke : icon.headerAction.stroke}
+                  color={color.ink}
+                />
+              </HeaderIconButton>
+              </View>
+            ) : null}
+
+            {/* The bell is back in the top bar on every screen (floating dock,
+                30 Nov 2026): the Alerts tab left with the six-icon row. */}
+            <View ref={topTabs ? tourTarget("bell") : undefined} collapsable={false}>
             <HeaderIconButton
               label="Notifications"
               count={unread?.notifications ?? 0}
               tight={tight}
+              compact={topTabs}
               // It opens something now. This was `() => {}` for the life of the
               // client while the badge beside it reported a real, accurate,
               // unreachable number — see the note at the top of
               // `app/notifications.tsx`.
-              onPress={() => router.push("/notifications")}
+              onPress={() => router.navigate("/(app)/alerts")}
             >
               <BellIcon
-                size={icon.headerAction.size}
-                stroke={icon.headerAction.stroke}
+                size={topTabs ? TOP_ICON.size : icon.headerAction.size}
+                stroke={topTabs ? TOP_ICON.stroke : icon.headerAction.stroke}
                 color={color.ink}
               />
             </HeaderIconButton>
+            </View>
 
             <HeaderIconButton
               label="Messages"
               count={unread?.messageConversations ?? 0}
               tight={tight}
+              compact={topTabs}
               onPress={() => router.push("/messages")}
             >
               <MessageIcon
-                size={icon.headerAction.size}
-                stroke={icon.headerAction.stroke}
+                size={topTabs ? TOP_ICON.size : icon.headerAction.size}
+                stroke={topTabs ? TOP_ICON.stroke : icon.headerAction.stroke}
                 color={color.ink}
               />
             </HeaderIconButton>
-            {pathname.endsWith("/profile") ? (
-              <View style={s.menuAnchor} ref={menuAnchor} collapsable={false}>
-                <HeaderIconButton
-                  label={menuOpen ? "Close account menu" : "Open account menu"}
-                  count={0}
-                  tight={tight}
-                  onPress={() => {
-                    if (menuOpen) {
-                      setMenuOpen(false);
-                      return;
-                    }
-                    // Where the button is on screen, so the menu opens under
-                    // it inside a full-screen layer.
-                    menuAnchor.current?.measureInWindow((x, y, w, h) => {
-                      setMenuAt({ top: y + h + 4, right: Math.max(8, windowWidth - (x + w)) });
-                      setMenuOpen(true);
-                    });
-                  }}
-                >
-                  <Ionicons name="menu" size={24} color={color.ink} />
-                </HeaderIconButton>
-                {/*
-                  A transparent full-screen Modal, so a tap ANYWHERE outside the
-                  menu closes it (and Android back does too). Drawn inside the
-                  header before, it only covered the header: taps on the page
-                  below went to the page and the menu stayed open.
-                */}
-                <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)} statusBarTranslucent>
-                  <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenuOpen(false)} accessibilityLabel="Close account menu" />
-                  <AccountMenu style={{ top: menuAt.top, right: menuAt.right }} onClose={() => setMenuOpen(false)} />
-                </Modal>
-              </View>
-            ) : null}
+            {/* The account dropdown that sat here on the profile went with
+                the Menu tab (board 6, phase 5): its items are on that page. */}
           </View>
         </View>
       </View>
@@ -306,85 +325,6 @@ export function AppHeader({ showQuests = false }: { showQuests?: boolean } = {})
       */}
       {offline ? <OfflineBar lastSyncedAt={dataUpdatedAt || null} /> : null}
       <Divider />
-    </View>
-  );
-}
-
-function AccountMenu({ onClose, style }: { onClose: () => void; style?: object }) {
-  const router = useRouter();
-  const { signOut } = useSession();
-  // No Quests item. It used to open a "coming soon" dialog from here; Quests
-  // is now a header icon on Home, Community and Marketplace that opens the
-  // Quests screen, and a second entrance was redundant.
-
-  const confirmSignOut = () => {
-    showDialog(
-      "Sign out?",
-      "This device will forget your tokens, and the session is revoked on the server so it cannot be resumed.",
-      [
-        { text: "Cancel", style: "cancel" },
-        { text: "Sign out", style: "destructive", onPress: () => void signOut() },
-      ],
-    );
-  };
-
-  return (
-    <View style={[s.accountMenu, style]} accessibilityRole="menu">
-      <Pressable
-        onPress={() => {
-          onClose();
-          router.push("/settings");
-        }}
-        accessibilityRole="menuitem"
-        style={s.accountMenuItem}
-      >
-        <Ionicons name="settings-outline" size={19} color={color.ink} />
-        <Text style={s.accountMenuText}>Settings</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => {
-          onClose();
-          openPremium(router);
-        }}
-        accessibilityRole="menuitem"
-        style={s.accountMenuItem}
-      >
-        <Ionicons name="star-outline" size={19} color={color.ink} />
-        <Text style={s.accountMenuText}>Premium</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => {
-          onClose();
-          router.push("/activity");
-        }}
-        accessibilityRole="menuitem"
-        style={s.accountMenuItem}
-      >
-        <Ionicons name="heart-outline" size={19} color={color.ink} />
-        <Text style={s.accountMenuText}>Your activity</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => {
-          onClose();
-          router.push("/achievements");
-        }}
-        accessibilityRole="menuitem"
-        style={s.accountMenuItem}
-      >
-        <Ionicons name="trophy-outline" size={19} color={color.ink} />
-        <Text style={s.accountMenuText}>Achievements</Text>
-      </Pressable>
-      <Pressable
-        onPress={() => {
-          onClose();
-          confirmSignOut();
-        }}
-        accessibilityRole="menuitem"
-        style={[s.accountMenuItem, s.accountMenuItemLast]}
-      >
-        <Ionicons name="log-out-outline" size={19} color={color.urgent} />
-        <Text style={[s.accountMenuText, { color: color.urgent }]}>Sign out</Text>
-      </Pressable>
     </View>
   );
 }
@@ -464,12 +404,15 @@ function HeaderIconButton({
   label,
   count,
   tight,
+  compact = false,
   onPress,
   children,
 }: {
   label: string;
   count: number;
   tight: boolean;
+  /** Narrower, for the four-icon top bar. Height (the thumb's axis) is kept. */
+  compact?: boolean;
   onPress: () => void;
   children: React.ReactNode;
 }) {
@@ -479,7 +422,7 @@ function HeaderIconButton({
       accessibilityRole="button"
       accessibilityLabel={count > 0 ? `${label}, ${count} unread` : label}
       style={{
-        width: tight ? size.control.headerIconTight : size.control.headerIcon,
+        width: compact ? (tight ? 34 : 38) : tight ? size.control.headerIconTight : size.control.headerIcon,
         height: size.control.headerIcon,
         alignItems: "center",
         justifyContent: "center",
@@ -535,29 +478,6 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   actions: { flexShrink: 0, flexDirection: "row", alignItems: "center" },
   menuAnchor: { position: "relative" },
-  accountMenu: {
-    position: "absolute",
-    minWidth: 190,
-    backgroundColor: color.surface,
-    borderColor: color.divider,
-    borderWidth: 1,
-    borderRadius: 16,
-    shadowColor: "#000",
-    shadowOpacity: 0.16,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 7 },
-    elevation: 8,
-    zIndex: 20,
-  },
-  accountMenuItem: {
-    minHeight: 48,
-    paddingHorizontal: 14,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  accountMenuItemLast: { borderTopWidth: 1, borderTopColor: color.divider },
-  accountMenuText: { color: color.ink, fontSize: 14, fontWeight: "600" },
   pill: {
     flexShrink: 0,
     flexDirection: "row",

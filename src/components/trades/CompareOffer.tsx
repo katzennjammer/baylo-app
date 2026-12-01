@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -6,17 +6,18 @@ import { useRouter } from "expo-router";
 import type { OfferDecided } from "../../api/trades";
 import type { LiveOffer } from "../../api/types";
 import { bracketOf } from "../../lib/brackets";
-import { color, font, space } from "../../theme/tokens";
+import { Image } from "expo-image";
+import { sizedImage } from "../../media/image-url";
+import { rd, rf } from "../../theme/redesign";
 import { showDialog } from "../dialog";
-import { ChevronLeftIcon, ChevronRightIcon, LeafIcon, MessageIcon, SwapIcon } from "../icons";
+import { MessageIcon, SwapIcon } from "../icons";
+import { RdBack } from "../market/glyphs";
 import { MascotEmptyState } from "../MascotEmptyState";
 import { Tappable } from "../Tappable";
 import { Face, firstName, offerRelation } from "./listing-ui";
-import { RatingLine, TierChip } from "../profile/PersonHeader";
-import { BracketChip } from "../BracketChip";
-import { Thumb } from "./rows";
 import { FailurePopup } from "../FailurePopup";
 import { PremiumName } from "../PremiumName";
+import { CounterSheet } from "./CounterSheet";
 
 /**
  * The received-offer view of /trade (Nov 2026): one offer, compared side by
@@ -46,7 +47,6 @@ export interface DecisionFlow {
   fee: number;
 }
 
-const BRACKETS = 10;
 
 export function CompareOffer({
   offer,
@@ -79,6 +79,7 @@ export function CompareOffer({
   const myBracket = offer.targetBracket ?? (myValue != null ? bracketOf(myValue) : null);
   const theirBracket = offer.offeredBracket ?? (theirValue != null ? bracketOf(theirValue) : null);
   const rel = offerRelation(offer);
+  const [countering, setCountering] = useState(false);
 
   // A decline goes straight back to the list: there is nothing left to look at.
   useEffect(() => {
@@ -116,7 +117,7 @@ export function CompareOffer({
     return (
       <View style={[s.screen, { paddingTop: insets.top }]}>
         <Header title="Trade accepted" subtitle={mine.title} onBack={onBack} />
-        <ScrollView contentContainerStyle={{ padding: space.screenX, paddingTop: 32 }}>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 32 }}>
           <MascotEmptyState
             pose="celebrate"
             title={`You're trading with ${partner}`}
@@ -130,15 +131,28 @@ export function CompareOffer({
 
   const title = `${partner}'s offer`;
   const subtitle = position ? `Offer ${position.index + 1} of ${position.total} · ${mine.title}` : mine.title;
-
-  const feeLine =
+  const who = offer.counterparty;
+  const reviews = who.reviewCount ?? 0;
+  const whoLine = [
+    who.idVerified ? "ID verified" : null,
+    reviews > 0 && (who.rating ?? 0) > 0 ? (who.rating ?? 0).toFixed(1) : null,
+    who.tradeCount ? `${who.tradeCount} ${who.tradeCount === 1 ? "trade" : "trades"}` : null,
+    reviews > 0 ? `${reviews} ${reviews === 1 ? "review" : "reviews"}` : who.tradeCount ? null : "New trader",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const brackets =
+    myBracket != null && theirBracket != null
+      ? myBracket === theirBracket
+        ? `Both Bracket ${myBracket}`
+        : `Yours ${myBracket} · theirs ${theirBracket}`
+      : "Not known yet";
+  const fee =
     rel.kind === "same"
-      ? `Both items are in Bracket ${myBracket ?? "?"}, so neither of you pays anything.`
+      ? "None"
       : rel.kind === "below"
-        ? `${partner} moves up a bracket, so ${partner} pays the ${rel.fee ?? ""}-point bridging fee. It's already held, and it comes to you when the trade is done.`
-        : `You move up a bracket, so you pay a ${rel.fee ?? ""}-point bridging fee when you accept. It goes to ${partner} when the trade is done.`;
-  const headline =
-    rel.kind === "same" ? "Same bracket" : rel.kind === "below" ? "One bracket below yours" : "One bracket above yours";
+        ? `${partner} pays ${rel.fee ?? "the"} points`
+        : `You pay ${rel.fee ?? "the"} points`;
 
   return (
     <View style={[s.screen, { paddingTop: insets.top }]}>
@@ -152,118 +166,69 @@ export function CompareOffer({
               onPress={onNext}
               accessibilityRole="button"
               accessibilityLabel={position ? `Next offer, ${((position.index + 1) % position.total) + 1} of ${position.total}` : "Next offer"}
+              hitSlop={6}
               style={s.next}
             >
-              <Text style={{ fontFamily: font.sansSemi, fontSize: 13, color: color.ink }}>Next offer</Text>
-              <ChevronRightIcon size={18} stroke={2} color={color.ink} />
+              <Text style={s.nextText}>Next offer ›</Text>
             </Tappable>
           ) : null
         }
       />
 
       <ScrollView contentContainerStyle={s.body}>
-        {/* The trade, as two equal tickets. */}
+        {/* A counter to an offer you sent (1 Dec 2026). */}
+        {offer.counterOf ? (
+          <View style={s.counterNote} accessibilityRole="text">
+            {offer.counterOf.offeredItem ? (
+              <View style={s.counterRow}>
+                <Text style={s.counterKey}>You offered</Text>
+                <Text style={s.counterWas} numberOfLines={2}>{offer.counterOf.offeredItem.title}</Text>
+              </View>
+            ) : null}
+            <View style={[s.counterRow, offer.counterOf.offeredItem ? s.counterRowNext : null]}>
+              <Text style={s.counterKey}>{`${partner} asked for`}</Text>
+              <Text style={s.counterNow} numberOfLines={2}>{mine.title}</Text>
+            </View>
+          </View>
+        ) : null}
+        {/* The trade, as two equal tickets: what you give, what you get. */}
         <View style={s.tickets}>
           <Ticket label="YOU GIVE" title={mine.title} image={mine.image ?? null} bracket={myBracket} />
+          <View style={s.disc} importantForAccessibility="no-hide-descendants">
+            <SwapIcon size={16} stroke={2.2} color={rd.ink} />
+          </View>
           <Ticket label="YOU GET" title={theirs?.title ?? "An item"} image={theirs?.image ?? null} bracket={theirBracket} highlight />
-          <View style={s.disc} pointerEvents="none" importantForAccessibility="no-hide-descendants">
-            <SwapIcon size={16} stroke={2.2} color={color.surface} />
-          </View>
         </View>
 
-        {/* The bracket rule, drawn. */}
-        <View style={s.box}>
-          <Text style={s.boxTitle}>{headline}</Text>
-          <View
-            style={s.ladder}
-            accessible
-            accessibilityLabel={
-              myBracket && theirBracket
-                ? myBracket === theirBracket
-                  ? `Both items in Bracket ${myBracket}`
-                  : `Your item Bracket ${myBracket}, theirs Bracket ${theirBracket}`
-                : "Brackets not known"
-            }
-          >
-            {Array.from({ length: BRACKETS }, (_, i) => {
-              const n = i + 1;
-              const isMine = n === myBracket;
-              const isTheirs = n === theirBracket;
-              return (
-                <View key={n} style={{ flex: 1, alignItems: "center", gap: 6 }}>
-                  <View
-                    style={[
-                      s.rung,
-                      isMine || isTheirs ? { height: 26 } : null,
-                      { backgroundColor: isMine ? color.ink : isTheirs ? color.green : "#ECEAE2" },
-                    ]}
-                  >
-                    {isMine && isTheirs ? <View style={s.rungHalf} /> : null}
-                  </View>
-                  <Text style={[s.rungNum, isMine || isTheirs ? { fontFamily: font.sansBold, color: color.ink } : null]}>{n}</Text>
-                </View>
-              );
-            })}
-          </View>
-          <View style={{ flexDirection: "row", gap: 14 }}>
-            <Legend swatch={color.ink} label={`Yours · Bracket ${myBracket ?? "?"}`} />
-            <Legend swatch={color.green} label={`Theirs · Bracket ${theirBracket ?? "?"}`} />
-          </View>
-          <View style={[s.fee, rel.kind === "above" ? s.feeWarm : null]}>
-            <LeafIcon size={18} stroke={2} color={rel.kind === "above" ? "#7A3F0E" : color.inkSecondary} />
-            <Text style={[s.feeText, rel.kind === "above" ? { color: "#7A3F0E" } : null]}>{feeLine}</Text>
-          </View>
+        <View style={s.facts}>
+          <Fact label="Brackets" value={brackets} />
+          <Fact label="Bridging fee" value={fee} last={!offer.message} />
+          {offer.message ? <Fact label="Message" value={`"${offer.message}"`} last /> : null}
         </View>
 
-        {/* Who you would be meeting. */}
-        <View style={s.box}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            {/* Photo and name open their profile (13 Nov 2026); the chat
-                button beside them stays its own target. */}
-            <Tappable
-              onPress={() => router.push({ pathname: "/user", params: { id: offer.counterparty.id } })}
-              accessibilityRole="button"
-              accessibilityLabel={`View ${offer.counterparty.name}'s profile`}
-              style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 }}
-            >
-            <Face name={offer.counterparty.name} avatar={offer.counterparty.avatar} size={48} />
-            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-              <PremiumName premium={offer.counterparty.premium} style={{ fontFamily: font.sansBold, fontSize: 16, color: color.ink }}>
-                {offer.counterparty.name}
-              </PremiumName>
-              {/* The same rating line and tier chip as their profile header. */}
-              <RatingLine
-                rating={offer.counterparty.rating ?? 0}
-                // An older server sends no count: show the stars alone.
-                reviews={offer.counterparty.reviewCount ?? null}
-                palette={{ ink: color.ink, secondary: color.inkSecondary }}
-                size={15}
-              />
-              <TierChip
-                tier={offer.counterparty.trustTier}
-                idVerified={offer.counterparty.idVerified}
-                palette={{ ink: color.ink, control: color.control }}
-              />
-            </View>
-            </Tappable>
-            <Tappable
-              onPress={onChat}
-              accessibilityRole="button"
-              accessibilityLabel={`Message ${offer.counterparty.name}`}
-              style={s.chat}
-            >
-              <MessageIcon size={20} stroke={1.9} color={color.ink} />
-            </Tappable>
+        <Tappable
+          onPress={() => router.push({ pathname: "/user", params: { id: who.id } })}
+          accessibilityRole="button"
+          accessibilityLabel={`View ${who.name}'s profile. ${whoLine}`}
+          style={s.person}
+          pressedStyle={{ backgroundColor: rd.canvas }}
+        >
+          <Face name={who.name} avatar={who.avatar} size={40} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <PremiumName premium={who.premium} style={s.personName}>
+              {who.name}
+            </PremiumName>
+            <Text style={s.personSub} numberOfLines={1}>
+              {whoLine}
+            </Text>
           </View>
-          {offer.message ? (
-            <View style={s.bubble}>
-              <Text style={{ fontFamily: font.sans, fontSize: 14, lineHeight: 20, color: color.ink }}>{offer.message}</Text>
-            </View>
-          ) : null}
-        </View>
+          <Tappable onPress={onChat} accessibilityRole="button" accessibilityLabel={`Message ${who.name}`} style={s.chat}>
+            <MessageIcon size={18} stroke={1.9} color={rd.ink} />
+          </Tappable>
+        </Tappable>
 
         {others > 0 ? (
-          <Text style={[s.meta, { textAlign: "center" }]}>
+          <Text style={s.meta}>
             {`Accepting this declines the other ${others} offer${others === 1 ? "" : "s"} on your ${mine.title}.`}
           </Text>
         ) : null}
@@ -277,28 +242,36 @@ export function CompareOffer({
           disabled={flow.busy}
           accessibilityRole="button"
           accessibilityLabel={`Decline ${partner}'s offer`}
-          style={s.decline}
+          style={[s.decline, flow.unavailable && { flex: 1 }]}
+          pressedStyle={{ opacity: 0.8 }}
         >
-          <Text style={{ fontFamily: font.sansSemi, fontSize: 15, color: color.ink }}>Decline</Text>
+          <Text style={s.declineText}>Decline</Text>
         </Tappable>
+        {/* Counter (1 Dec 2026): ask for a different listing of theirs. */}
+        {flow.unavailable ? null : (
+          <Tappable
+            onPress={() => setCountering(true)}
+            disabled={flow.busy}
+            accessibilityRole="button"
+            accessibilityLabel={`Counter ${partner}'s offer`}
+            style={s.decline}
+            pressedStyle={{ opacity: 0.8 }}
+          >
+            <Text style={s.declineText}>Counter</Text>
+          </Tappable>
+        )}
         {/* The item went away: Decline is the only thing left to do. */}
         {flow.unavailable ? null : (
-        <Tappable
-          onPress={confirmAccept}
-          disabled={flow.busy}
-          accessibilityRole="button"
-          style={s.accept}
-        >
-          {flow.busy ? (
-            <ActivityIndicator color={color.onGreen} />
-          ) : (
-            <Text style={{ fontFamily: font.sansBold, fontSize: 16, color: color.onGreen }}>
-              {flow.receiverPays ? `Accept · pay ${flow.fee} points` : "Accept trade"}
-            </Text>
-          )}
-        </Tappable>
+          <Tappable onPress={confirmAccept} disabled={flow.busy} accessibilityRole="button" style={s.accept} pressedStyle={{ opacity: 0.85 }}>
+            {flow.busy ? (
+              <ActivityIndicator color={rd.white} />
+            ) : (
+              <Text style={s.acceptText}>{flow.receiverPays ? `Accept · pay ${flow.fee} points` : "Accept trade"}</Text>
+            )}
+          </Tappable>
         )}
       </View>
+      <CounterSheet offer={offer} open={countering} onClose={() => setCountering(false)} onSent={() => { setCountering(false); onBack(); }} />
     </View>
   );
 }
@@ -316,14 +289,8 @@ function Header({
 }) {
   return (
     <View style={s.header}>
-      <Tappable
-        onPress={onBack}
-        accessibilityRole="button"
-        accessibilityLabel="Go back"
-        style={s.back}
-        pressedStyle={{ backgroundColor: color.control }}
-      >
-        <ChevronLeftIcon size={22} stroke={1.8} color={color.ink} />
+      <Tappable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back" style={s.back}>
+        <RdBack size={22} color={rd.ink} />
       </Tappable>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={s.headerTitle} numberOfLines={1} accessibilityRole="header">
@@ -343,151 +310,111 @@ function Ticket({
   title,
   image,
   bracket,
-  highlight = false,
+  highlight,
 }: {
   label: string;
   title: string;
   image: string | null;
-  /** The item's BRACKET. The exact Leaf value is not shown on a trade card. */
   bracket: number | null;
   highlight?: boolean;
 }) {
   return (
-    <View style={[s.ticket, highlight ? { borderColor: color.green, borderWidth: 1.5 } : null]}>
-      <Thumb image={image} size={104} fill />
-      <View style={{ gap: 3, paddingHorizontal: 4 }}>
-        <Text style={[s.ticketLabel, highlight ? { color: color.forest } : null]}>{label}</Text>
-        <Text style={s.ticketTitle} numberOfLines={2}>
-          {title}
-        </Text>
-        {/* The bracket, with the leaf -- not "574 L". Same chip as item detail. */}
-        <View style={{ marginTop: 6 }}>
-          <BracketChip bracket={bracket} />
-        </View>
+    <View style={[s.ticket, highlight && s.ticketGet]} accessible accessibilityLabel={`${label.toLowerCase()}: ${title}${bracket ? `, Bracket ${bracket}` : ""}`}>
+      <Text style={s.ticketLabel}>{label}</Text>
+      <View style={s.ticketPhoto}>
+        {image ? <Image source={{ uri: sizedImage(image, "card") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
       </View>
+      <Text style={s.ticketTitle} numberOfLines={2}>
+        {title}
+      </Text>
+      <Text style={s.ticketSub}>{bracket ? `Bracket ${bracket}` : "No value yet"}</Text>
     </View>
   );
 }
 
-function Legend({ swatch, label }: { swatch: string; label: string }) {
+function Fact({ label, value, last }: { label: string; value: string; last?: boolean }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: swatch }} />
-      <Text style={{ fontFamily: font.sans, fontSize: 12, color: color.inkSecondary }}>{label}</Text>
+    <View style={[s.fact, !last && s.factRule]}>
+      <Text style={s.factLabel}>{label}</Text>
+      <Text style={s.factValue} numberOfLines={3}>
+        {value}
+      </Text>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.surface },
+  screen: { flex: 1, backgroundColor: rd.white },
   header: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    minHeight: 52,
-    paddingLeft: space.screenXTight,
-    paddingRight: space.screenXTight,
-    paddingBottom: 6,
+    paddingVertical: 8,
+    paddingLeft: 4,
+    paddingRight: 12,
     borderBottomWidth: 1,
-    borderBottomColor: color.divider,
+    borderBottomColor: rd.line,
   },
-  back: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontFamily: font.displaySemi, fontSize: 18, color: color.ink },
-  headerSub: { fontFamily: font.sans, fontSize: 12, color: color.inkSecondary, marginTop: 1 },
-  next: {
-    height: 40,
-    paddingLeft: 14,
-    paddingRight: 10,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: color.controlLine,
-    backgroundColor: "#FFFFFF",
+  back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  headerTitle: { fontFamily: rf.bold, fontSize: 17, color: rd.ink },
+  headerSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  next: { padding: 8 },
+  nextText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  body: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24, gap: 12 },
+  tickets: { flexDirection: "row", gap: 10, alignItems: "stretch" },
+  ticket: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: rd.line, borderRadius: 14, padding: 8, gap: 6 },
+  ticketGet: { borderWidth: 2, borderColor: rd.green },
+  ticketLabel: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 0.6, color: rd.muted },
+  ticketPhoto: { height: 118, borderRadius: 10, overflow: "hidden", backgroundColor: rd.field },
+  ticketTitle: { fontFamily: rf.bold, fontSize: 14, lineHeight: 18, color: rd.ink },
+  ticketSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.ink2 },
+  disc: {
+    alignSelf: "center",
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: rd.field,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  facts: { borderWidth: 1, borderColor: rd.line, borderRadius: 12, paddingVertical: 2, paddingHorizontal: 12 },
+  fact: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 9 },
+  factRule: { borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
+  factLabel: { fontFamily: rf.regular, fontSize: 13.5, color: rd.muted },
+  factValue: { flexShrink: 1, textAlign: "right", fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
+  person: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 2,
-  },
-  body: { padding: space.screenX, paddingTop: 16, gap: 14, paddingBottom: 24 },
-  tickets: { flexDirection: "row", gap: 10 },
-  ticket: {
-    flex: 1,
-    minWidth: 0,
     gap: 10,
-    padding: 10,
-    paddingBottom: 14,
-    borderRadius: 20,
     borderWidth: 1,
-    borderColor: color.controlLine,
-    backgroundColor: "#FFFFFF",
+    borderColor: rd.line,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
   },
-  ticketLabel: { fontFamily: font.sansBold, fontSize: 11, letterSpacing: 0.6, color: color.inkSecondary },
-  ticketTitle: { fontFamily: font.sansSemi, fontSize: 14, lineHeight: 18, color: color.ink, minHeight: 36 },
-  disc: {
-    position: "absolute",
-    left: "50%",
-    top: 62,
-    width: 36,
-    height: 36,
-    marginLeft: -18,
-    marginTop: -18,
-    borderRadius: 18,
-    backgroundColor: color.ink,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 4,
-    borderColor: color.surface,
-  },
-  box: {
-    gap: 12,
-    padding: 16,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: color.controlLine,
-    backgroundColor: "#FFFFFF",
-  },
-  boxTitle: { fontFamily: font.sansBold, fontSize: 15, color: color.ink },
-  ladder: { flexDirection: "row", gap: 3, alignItems: "flex-end" },
-  rung: { width: "100%", height: 10, borderRadius: 5, overflow: "hidden", flexDirection: "row" },
-  rungHalf: { position: "absolute", right: 0, top: 0, bottom: 0, width: "50%", backgroundColor: color.green },
-  rungNum: { fontFamily: font.sans, fontSize: 11, color: color.inkMuted },
-  fee: { flexDirection: "row", gap: 10, padding: 12, borderRadius: 12, backgroundColor: "#F4F3EE" },
-  feeWarm: { backgroundColor: "#FDF0E3" },
-  feeText: { flex: 1, fontFamily: font.sansMedium, fontSize: 13, lineHeight: 18, color: color.inkSecondary },
-  meta: { fontFamily: font.sans, fontSize: 13, color: color.inkSecondary },
-  chat: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: color.controlLine,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  bubble: { padding: 12, borderRadius: 16, borderTopLeftRadius: 4, backgroundColor: "#F4F3EE" },
+  personName: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
+  personSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  chat: { width: 38, height: 38, borderRadius: 19, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
+  meta: { fontFamily: rf.regular, fontSize: 12.5, lineHeight: 18, color: rd.muted },
   bar: {
     flexDirection: "row",
-    gap: 10,
-    paddingHorizontal: space.screenX,
-    paddingTop: 12,
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingTop: 10,
     borderTopWidth: 1,
-    borderTopColor: color.divider,
-    backgroundColor: color.surface,
+    borderTopColor: rd.line,
+    backgroundColor: rd.white,
   },
-  decline: {
-    width: 112,
-    height: 54,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: color.controlLineStrong,
-    backgroundColor: "#FFFFFF",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  accept: {
-    flex: 1,
-    height: 54,
-    borderRadius: 16,
-    backgroundColor: color.green,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  decline: { backgroundColor: rd.control, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 18, alignItems: "center", justifyContent: "center" },
+  declineText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  // A counter, said plainly (1 Dec 2026): what was offered, struck, and what
+  // they asked for instead. A rule on the left, no tinted box.
+  counterNote: { borderLeftWidth: 3, borderLeftColor: rd.ink, paddingLeft: 12, paddingVertical: 2 },
+  counterRow: { flexDirection: "row", alignItems: "baseline", gap: 10, paddingVertical: 5 },
+  counterRowNext: { borderTopWidth: 1, borderTopColor: rd.line },
+  counterKey: { width: 104, fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  counterWas: { flex: 1, fontFamily: rf.medium, fontSize: 14, color: "#8a8f84", textDecorationLine: "line-through" },
+  counterNow: { flex: 1, fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  accept: { flex: 1, backgroundColor: rd.green, borderRadius: 10, paddingVertical: 13, alignItems: "center", justifyContent: "center" },
+  acceptText: { fontFamily: rf.bold, fontSize: 15, color: rd.white },
 });

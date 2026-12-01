@@ -1,16 +1,10 @@
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ChevronLeftIcon } from "./icons";
 import { Tappable } from "./Tappable";
-import {
-  color,
-  icon,
-  radius,
-  size,
-  space,
-  textStyle,
-  type,
-} from "../theme/tokens";
+import { color, icon } from "../theme/tokens";
+import { rd, rf } from "../theme/redesign";
+import { useDragToClose } from "../lib/drag-to-close";
 
 /**
  * The bottom-sheet chrome and its rows, in one place.
@@ -50,8 +44,14 @@ export function SheetShell({
   busy = false,
   closeLabel = "Cancel",
   colors,
+  header,
+  hideClose = false,
   children,
 }: {
+  /** Board 1e: what the sheet is about (a listing's photo and title), above the rows. */
+  header?: React.ReactNode;
+  /** No Cancel button: the scrim and back close it (board 1e draws none). */
+  hideClose?: boolean;
   /** Omitted (or empty): no title row, for a sheet whose first content
    *  already says what it is about (the listing menu's item row). */
   title?: string;
@@ -64,6 +64,7 @@ export function SheetShell({
   colors?: { surface: string; ink: string; inkSecondary: string; divider: string; controlLine: string };
   children: React.ReactNode;
 }) {
+  const drag = useDragToClose(onClose);
   return (
     <Modal
       visible
@@ -76,8 +77,8 @@ export function SheetShell({
           ceremony. Tapping it is the same as Cancel. */}
       <Pressable style={s.scrim} onPress={onClose} accessibilityLabel="Close" />
 
-      <View style={[s.sheet, colors ? { backgroundColor: colors.surface } : null]}>
-        <View style={s.handle} />
+      <Animated.View style={[s.sheet, colors ? { backgroundColor: colors.surface } : null, drag.style]}>
+        <View style={s.grab} {...drag.panHandlers} accessibilityLabel="Drag down to close"><View style={s.handle} /></View>
 
         {title || onBack ? <View style={s.titleRow}>
           {onBack ? (
@@ -93,15 +94,17 @@ export function SheetShell({
           ) : null}
 
           {title ? (
-            <Text style={[textStyle(type.sheetTitle), s.title]} numberOfLines={2}>
+            <Text style={[s.title, colors ? { color: colors.ink } : null]} numberOfLines={2}>
               {title}
             </Text>
           ) : null}
         </View> : <View style={{ height: 12 }} />}
 
+        {header ? <View style={s.header}>{header}</View> : null}
+
         {children}
 
-        <View style={s.footer}>
+        {hideClose && !busy ? <View style={{ height: 8 }} /> : <View style={s.footer}>
           {busy ? (
             <ActivityIndicator color={color.green} />
           ) : (
@@ -111,13 +114,13 @@ export function SheetShell({
               style={s.cancel}
               pressedStyle={s.cancelPressed}
             >
-              <Text style={[textStyle(type.secondaryButton), { color: colors?.ink ?? color.ink }]}>
+              <Text style={[s.cancelText, { color: colors?.ink ?? rd.ink }]}>
                 {closeLabel}
               </Text>
             </Tappable>
           )}
-        </View>
-      </View>
+        </View>}
+      </Animated.View>
     </Modal>
   );
 }
@@ -138,6 +141,7 @@ export function SheetRows({ children }: { children: React.ReactNode }) {
 export function SheetRow({
   glyph = null,
   label,
+  sub,
   destructive = false,
   disabled = false,
   colors,
@@ -145,6 +149,8 @@ export function SheetRow({
 }: {
   glyph?: React.ReactNode;
   label: string;
+  /** Board 1e's second line: what the action does. */
+  sub?: string;
   destructive?: boolean;
   disabled?: boolean;
   colors?: { ink: string; urgent: string };
@@ -156,97 +162,61 @@ export function SheetRow({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
-      style={[s.row, disabled && s.rowDisabled]}
+      accessibilityHint={sub}
+      style={[s.row, sub ? s.rowTall : null, disabled && s.rowDisabled]}
       pressedStyle={s.rowPressed}
     >
-      <View style={s.glyph}>{glyph}</View>
-      <Text
-        style={[
-          textStyle(type.dangerAction),
-            { color: destructive ? colors?.urgent ?? color.urgent : colors?.ink ?? color.ink },
-        ]}
-        numberOfLines={1}
-      >
-        {label}
-      </Text>
+      {glyph ? <View style={s.glyphWell}>{glyph}</View> : <View style={s.glyph} />}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Text
+          style={[s.rowLabel, { color: destructive ? colors?.urgent ?? rd.red : colors?.ink ?? rd.ink }]}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+        {sub ? <Text style={s.rowSub} numberOfLines={2}>{sub}</Text> : null}
+      </View>
     </Tappable>
   );
 }
 
 /** An explanatory line under a group of rows. */
 export function SheetNote({ children }: { children: React.ReactNode }) {
-  return <Text style={[textStyle(type.gridMeta), s.note]}>{children}</Text>;
+  return <Text style={s.note}>{children}</Text>;
 }
 
 const s = StyleSheet.create({
-  scrim: { flex: 1, backgroundColor: color.captionFill },
+  scrim: { flex: 1, backgroundColor: rd.sheetScrim },
   sheet: {
-    backgroundColor: color.surface,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    paddingTop: space.sheet.top,
-    paddingBottom: space.sheet.bottom,
+    backgroundColor: rd.white,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    paddingTop: 8,
+    paddingBottom: 20,
   },
-  handle: {
-    alignSelf: "center",
-    width: size.sheet.handleW,
-    height: size.sheet.handleH,
-    borderRadius: size.sheet.handleH / 2,
-    backgroundColor: color.controlLineStrong,
-  },
+  grab: { alignSelf: "stretch", alignItems: "center", paddingVertical: 10, marginVertical: -10 },
+  handle: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: rd.chipLine },
 
-  titleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sheet.menuTop,
-    marginTop: space.sheet.top,
-    paddingHorizontal: space.sheet.x,
-  },
-  // Pulled left by its own padding so the chevron lands on the sheet's gutter
-  // while keeping a real target — the same trick the card's kebab uses.
-  back: {
-    width: size.sheet.menuIcon + space.sheet.menuTop,
-    height: size.sheet.menuRow,
-    marginLeft: -space.sheet.menuTop,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  title: { flex: 1, color: color.ink },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, paddingHorizontal: 20 },
+  back: { width: 44, height: 44, marginLeft: -12, alignItems: "center", justifyContent: "center" },
+  title: { flex: 1, fontFamily: rf.bold, fontSize: 18, color: rd.ink },
 
-  rows: { marginTop: space.sheet.menuTop, paddingHorizontal: space.sheet.x },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sheet.menuGap,
-    height: size.sheet.menuRow,
-  },
+  header: { marginHorizontal: 16, marginTop: 6, paddingHorizontal: 4, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: rd.line },
+
+  rows: { marginTop: 4, paddingHorizontal: 16 },
+  row: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 52, paddingHorizontal: 4 },
+  rowTall: { minHeight: 62, paddingVertical: 10 },
   rowPressed: { opacity: 0.6 },
   rowDisabled: { opacity: 0.45 },
-  glyph: { width: size.sheet.menuIcon, alignItems: "center" },
+  glyph: { width: 0 },
+  glyphWell: { width: 40, height: 40, borderRadius: 20, backgroundColor: rd.lineSoft, alignItems: "center", justifyContent: "center" },
+  rowLabel: { fontFamily: rf.semi, fontSize: 15.5 },
+  rowSub: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
 
-  note: {
-    marginTop: space.sheet.menuTop,
-    paddingHorizontal: space.sheet.x,
-    color: color.inkMuted,
-  },
+  note: { marginTop: 8, paddingHorizontal: 20, fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
 
-  // A soft filled button with no rule above it (5 Nov 2026): the outlined
-  // box under a divider read as a second, heavier sheet stuck to the first.
-  footer: {
-    marginTop: 8,
-    paddingHorizontal: space.sheet.x,
-    paddingTop: 8,
-    alignItems: "center",
-    justifyContent: "center",
-    minHeight: size.sheet.action,
-  },
-  cancel: {
-    alignSelf: "stretch",
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: color.control,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cancelPressed: { backgroundColor: color.controlLine },
+  footer: { marginTop: 8, paddingHorizontal: 16, paddingTop: 8, alignItems: "center", justifyContent: "center", minHeight: 56 },
+  cancel: { alignSelf: "stretch", height: 48, borderRadius: 10, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
+  cancelText: { fontFamily: rf.bold, fontSize: 15 },
+  cancelPressed: { opacity: 0.8 },
 });
