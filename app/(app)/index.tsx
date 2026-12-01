@@ -13,8 +13,7 @@ import { FeedError } from "../../src/components/home/FeedError";
 import { FeedSkeleton } from "../../src/components/home/FeedSkeleton";
 import { ListingMenu } from "../../src/components/home/ListingMenu";
 import { StoriesRow } from "../../src/components/home/StoriesRow";
-import { HomeHeader } from "../../src/components/home/HomeHeader";
-import { HomeFood } from "../../src/components/home/HomeFood";
+import { PaperDots, ScrapbookFast, ScrapbookTop } from "../../src/components/home/Scrapbook";
 import { useDockSpace } from "../../src/lib/dock";
 import { useTutorialAutoStart } from "../../src/tutorial/store";
 import { VerifyEmailBar } from "../../src/components/home/VerifyEmailBar";
@@ -223,6 +222,8 @@ export default function HomeScreen() {
             buttons — FeedCard renders each one as inert text when its handler
             is absent, so this list is the whole difference.
           */}
+          <View style={card}>
+          <View style={cardClip}>
           <FeedCard
             item={row.item}
             viewerId={viewer?.id ?? null}
@@ -235,7 +236,8 @@ export default function HomeScreen() {
             onMenu={openMenu}
             onOwnerPress={(item) => router.push({ pathname: "/user", params: { id: item.owner.id } })}
           />
-          <Divider />
+          </View>
+          </View>
         </View>
       );
     },
@@ -291,11 +293,12 @@ export default function HomeScreen() {
 
   return (
     <>
+      <PaperDots />
       <FlatList
         ref={list}
         onScroll={onScroll}
         scrollEventThrottle={16}
-        style={{ flex: 1, backgroundColor: "#ffffff" }}
+        style={{ flex: 1, backgroundColor: "transparent" }}
         data={rows}
         keyExtractor={keyOf}
         renderItem={renderItem}
@@ -312,10 +315,15 @@ export default function HomeScreen() {
                 Chiggy waving. The composer and the Chiggy card it replaces
                 are gone -- posting is the dock's yellow + now. */}
             {/* Design H3: the stories sit inside the green header. */}
-            <HomeHeader>
-              <StoriesRow viewer={viewer} actingAsShop={acting !== null} onDark />
-            </HomeHeader>
-            <HomeFood />
+            {/* The scrapbook Home (john, 1 Dec 2026): a dotted journal page,
+                the greeting with the name highlighted, Chiggy as a sticker,
+                Stories as round stickers, and Going fast as taped polaroids
+                with a "+N more" stack. The feed cards sit on the paper. */}
+            <ScrapbookTop>
+              <StoriesRow viewer={viewer} actingAsShop={acting !== null} sticker />
+            </ScrapbookTop>
+            <ScrapbookFast />
+            <View style={{ height: 6 }} />
           </>
         }
         ListEmptyComponent={
@@ -383,6 +391,21 @@ export default function HomeScreen() {
 }
 
 /** Stable keys across a refetch. */
+/** A feed card on the paper: white, rounded, a soft shadow (board "Scrapbook"). */
+const card = {
+  marginHorizontal: 12,
+  marginBottom: 12,
+  borderRadius: 18,
+  backgroundColor: "#ffffff",
+  shadowColor: "#000",
+  shadowOpacity: 0.06,
+  shadowRadius: 10,
+  shadowOffset: { width: 0, height: 3 },
+  elevation: 2,
+};
+
+const cardClip = { borderRadius: 18, overflow: "hidden" as const };
+
 function keyOf(row: Row): string {
   return `item:${row.item.id}`;
 }

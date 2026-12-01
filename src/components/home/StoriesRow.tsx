@@ -38,10 +38,13 @@ export function StoriesRow({
   viewer,
   actingAsShop,
   onDark = false,
+  sticker = false,
 }: {
   viewer: { id: string; name: string; avatar: string | null } | undefined;
   actingAsShop: boolean;
   onDark?: boolean;
+  /** The scrapbook Home (1 Dec 2026): round stickers on the paper, a NEW tag on unseen. */
+  sticker?: boolean;
 }) {
   const router = useRouter();
   const { data: authors = [] } = useStories();
@@ -63,8 +66,8 @@ export function StoriesRow({
   if (!me && others.length === 0) return null;
 
   return (
-    <View style={onDark ? s.onDarkWrap : { backgroundColor: rd.white }}>
-      {onDark ? null : (
+    <View style={onDark ? s.onDarkWrap : sticker ? null : { backgroundColor: rd.white }}>
+      {onDark || sticker ? null : (
         <View style={s.head}>
           <Text style={s.label} accessibilityRole="header">Stories</Text>
           <Text style={s.labelSub}>What traders are sharing today</Text>
@@ -83,13 +86,14 @@ export function StoriesRow({
             onOpen={own && own.stories.length > 0 ? () => openViewer(own.user.id) : openShare}
             onAdd={openShare}
             dark={onDark}
+            sticker={sticker}
           />
         ) : null}
         {others.map((a) => (
-          <AuthorCard key={a.user.id} author={a} onPress={() => openViewer(a.user.id)} dark={onDark} />
+          <AuthorCard key={a.user.id} author={a} onPress={() => openViewer(a.user.id)} dark={onDark} sticker={sticker} />
         ))}
       </ScrollView>
-      {onDark ? null : <Divider />}
+      {onDark || sticker ? null : <Divider />}
     </View>
   );
 }
@@ -107,12 +111,14 @@ function OwnCard({
   onOpen,
   onAdd,
   dark,
+  sticker,
 }: {
   me: { name: string; avatar: string | null };
   own: StoryAuthor | null;
   onOpen: () => void;
   onAdd: () => void;
   dark: boolean;
+  sticker: boolean;
 }) {
   const count = own?.stories.length ?? 0;
   const pic = me.avatar ?? coverOf(own);
@@ -122,9 +128,9 @@ function OwnCard({
         onPress={onOpen}
         accessibilityRole="button"
         accessibilityLabel={count > 0 ? `Your story, ${count} shared. Open` : "Create a story: share a listing"}
-        style={[s.ring, { borderColor: count > 0 ? (dark ? rd.yellow : GREEN) : dark ? SEEN_DARK : rd.chipLine }]}
+        style={sticker ? s.sticker : [s.ring, { borderColor: count > 0 ? (dark ? rd.yellow : GREEN) : dark ? SEEN_DARK : rd.chipLine }]}
       >
-        <Face uri={pic} name={me.name} />
+        <Face uri={pic} name={me.name} round={sticker} />
       </Pressable>
       <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel="Share a listing to your story" hitSlop={8} style={[s.addBadge, dark && s.addBadgeDark]}>
         <Text style={[s.plusText, dark && { color: rd.ink }]}>+</Text>
@@ -135,7 +141,7 @@ function OwnCard({
 }
 
 /** An author's circle: their face in a ring (green = something new), their first name. */
-function AuthorCard({ author, onPress, dark }: { author: StoryAuthor; onPress: () => void; dark: boolean }) {
+function AuthorCard({ author, onPress, dark, sticker }: { author: StoryAuthor; onPress: () => void; dark: boolean; sticker: boolean }) {
   const seen = author.allSeen;
   const pic = storyAvatar(author) ?? coverOf(author);
   return (
@@ -145,19 +151,30 @@ function AuthorCard({ author, onPress, dark }: { author: StoryAuthor; onPress: (
       accessibilityLabel={`${author.user.name}'s story${seen ? "" : ", new"}. Open`}
       style={s.item}
     >
-      <View style={[s.ring, { borderColor: seen ? (dark ? SEEN_DARK : rd.chipLine) : dark ? rd.yellow : GREEN }]}>
-        <Face uri={pic} name={author.user.name} />
-      </View>
+      {sticker ? (
+        <View style={s.sticker}>
+          <Face uri={pic} name={author.user.name} round />
+          {seen ? null : (
+            <View style={s.newTag}>
+              <Text style={s.newText}>NEW</Text>
+            </View>
+          )}
+        </View>
+      ) : (
+        <View style={[s.ring, { borderColor: seen ? (dark ? SEEN_DARK : rd.chipLine) : dark ? rd.yellow : GREEN }]}>
+          <Face uri={pic} name={author.user.name} />
+        </View>
+      )}
       <Text style={[s.name, dark && s.nameDark]} numberOfLines={1}>{author.user.org ? author.user.name : author.user.name.trim().split(/\s+/)[0]}</Text>
     </Pressable>
   );
 }
 
-function Face({ uri, name }: { uri: string | null; name: string }) {
+function Face({ uri, name, round }: { uri: string | null; name: string; round?: boolean }) {
   return uri ? (
-    <Image source={{ uri: sizedImage(uri, "thumb") }} contentFit="cover" style={s.face} />
+    <Image source={{ uri: sizedImage(uri, "thumb") }} contentFit="cover" style={[s.face, round && s.faceRound]} />
   ) : (
-    <View style={[s.face, s.faceFallback]}>
+    <View style={[s.face, s.faceFallback, round && s.faceRound]}>
       <Text style={s.faceInitial}>{name.trim().charAt(0).toUpperCase() || "?"}</Text>
     </View>
   );
@@ -189,5 +206,33 @@ const s = StyleSheet.create({
   railDark: { paddingTop: 0, paddingBottom: 4, paddingHorizontal: 18 },
   plusText: { fontFamily: rf.bold, fontSize: 16, lineHeight: 18, color: rd.white },
   addBadge: { position: "absolute", top: 46, right: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: GREEN, borderWidth: 2, borderColor: rd.white, alignItems: "center", justifyContent: "center" },
+  // Board "Scrapbook": a 66 sticker with a 4 px white edge and a soft shadow.
+  sticker: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    borderWidth: 4,
+    borderColor: rd.white,
+    backgroundColor: rd.white,
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
+  },
+  faceRound: { borderRadius: 29 },
+  newTag: {
+    position: "absolute",
+    right: -8,
+    top: -6,
+    backgroundColor: "#ff7a59",
+    borderRadius: 999,
+    borderWidth: 2,
+    borderColor: rd.white,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    transform: [{ rotate: "12deg" }],
+  },
+  newText: { fontFamily: rf.bold, fontSize: 8.5, lineHeight: 11, color: rd.white, letterSpacing: 0.3 },
   addBadgeDark: { backgroundColor: rd.yellow, borderColor: "#25603f" },
 });

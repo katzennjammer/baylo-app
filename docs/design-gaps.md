@@ -442,3 +442,14 @@ Owner-approved additive column `Item.included` (migration `20261201500000_item_i
 - Trades > Sent: an offer declined by a counter reads "Countered · your move" with See counter, not "didn't pick this one".
 - Pending approval: counter sheet greys out items outside ±1 bracket of your listing (visual sent 1 Dec).
 - Counter sheet (built 1 Dec, approved visual): a strip says your listing's bracket and the range you can ask for; in-range items first with who pays any fee and a green Ask button; out-of-range and unvalued items greyed with a Locked pill and the reason. Titles wrap to two lines. Compare screen's counter note is now two plain rows ("You offered" struck, "X asked for").
+
+## Scrapbook Home (1 Dec 2026, night)
+
+Chosen from "Home: scrapbook and six more paper ideas" (option 1) and "Scrapbook Home with lots of listings" (option A, the stack).
+- Home is a dotted journal page (`#fbf7ee`, `#e3dccb` dots every 18 px), fixed behind the feed.
+- Top: date, "Evening," and the first name on its own line with a yellow highlighter bar, the points in a green chip, and Chiggy holding the leaf as a die-cut sticker (white outline from tinted copies, tilted 8°). The green band and the waving Chiggy are no longer on Home (HomeHeader.tsx is kept, unused).
+- Stories: round 66 px stickers with a 4 px white edge and a soft shadow, an orange "NEW" tag on anyone with something unseen. The tag goes when all their stories are seen and comes back on a new one (same `allSeen` as the old ring). No "Stories" heading.
+- Going fast: same heading style, sub-line now "Listings that close soon" (Food, Plants, Other with a trade-by time). A red hand-written "grab these before they go!" with an arrow. Taped polaroids with the same red/yellow clock pill: 1 = one big polaroid, 2 = two big, 3 = three, 4+ = the three closest plus a "+N more" stack (two tilted backs, a front card with the next 4 photos). Stack and See all open Market with the perishable filter. None = a taped note "Nothing's closing soon" with Post something and Chiggy holding a box. The board scales with screen width from the 360 px design.
+- Feed cards are white rounded cards (18 px, soft shadow, 12 px margins) on the paper, with no divider.
+- Top bar counts (bell, messages) on every tab are red `#c8361d` with white numbers. The live Home uses AppHeader; the earlier red change was only in the unused HomeTopSection.
+- Not checked on a device yet: no web build in this repo, so the first look is on the phone.
