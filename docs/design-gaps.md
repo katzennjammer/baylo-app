@@ -441,3 +441,4 @@ Owner-approved additive column `Item.included` (migration `20261201500000_item_i
 - Home header counts (notifications, messages, quests) are red, like the dock's counts.
 - Trades > Sent: an offer declined by a counter reads "Countered · your move" with See counter, not "didn't pick this one".
 - Pending approval: counter sheet greys out items outside ±1 bracket of your listing (visual sent 1 Dec).
+- Counter sheet (built 1 Dec, approved visual): a strip says your listing's bracket and the range you can ask for; in-range items first with who pays any fee and a green Ask button; out-of-range and unvalued items greyed with a Locked pill and the reason. Titles wrap to two lines. Compare screen's counter note is now two plain rows ("You offered" struck, "X asked for").
