@@ -21,7 +21,6 @@ import { Tappable } from "../src/components/Tappable";
 import {
   CheckIcon,
   CloseIcon,
-  MessageIcon,
   PersonIcon,
   SwapIcon,
   WarningIcon,
@@ -521,16 +520,6 @@ export default function TradeScreen() {
         glyph={rowIcon(WarningIcon)}
         label={copy.code.somethingWrong}
         onPress={close(() => setHelpOpen(true))}
-      />,
-    );
-  }
-  if (!trade || !ENDED.has(trade.status)) {
-    menuRows.push(
-      <SheetRow
-        key="message"
-        glyph={rowIcon(MessageIcon)}
-        label={copy.tradeScreen.message(partner)}
-        onPress={close(() => router.push(`/(app)/messages?partner=${encodeURIComponent(counterparty.id)}`))}
       />,
     );
   }
