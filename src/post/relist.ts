@@ -68,6 +68,7 @@ export function relistState(item: Item): PostState {
     quantity: p?.quantity != null ? String(p.quantity) : "",
     quantityUnit: unit,
     tradeWithinHours: hours,
+    included: item.included ?? [],
   };
 }
 

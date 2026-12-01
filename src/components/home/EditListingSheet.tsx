@@ -27,6 +27,9 @@ import type { Item } from "../../api/types";
 import { relookingFor } from "../../post/wanted-keywords";
 import { rules } from "../../theme/post-tokens";
 import { showDialog } from "../dialog";
+import { CATEGORIES, type Category } from "../../api/post";
+import { cleanIncluded, includedIcon, includedSuggestions, MAX_INCLUDED } from "../../lib/included";
+import { RdChip } from "../post/rd-post";
 
 function normalizeListingText(value: string): string {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
@@ -79,6 +82,7 @@ export function EditListingSheet({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [wanted, setWanted] = useState("");
+  const [included, setIncluded] = useState<string[]>([]);
 
   const update = useUpdateItem(item?.id ?? null);
   const remove = useDeleteItem();
@@ -102,6 +106,7 @@ export function EditListingSheet({
     // empty box here would read as "no description" and Save would clear it.
     setDescription(item.description);
     setWanted(item.wanted ?? "");
+    setIncluded(item.included ?? []);
   }, [item?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!item) return null;
@@ -112,7 +117,8 @@ export function EditListingSheet({
   const dirty =
     trimmedTitle !== item.title ||
     description.trim() !== item.description ||
-    wanted.trim() !== (item.wanted ?? "");
+    wanted.trim() !== (item.wanted ?? "") ||
+    included.join("|") !== (item.included ?? []).join("|");
 
   // A listing with no title is not a listing. Everything else may be empty:
   // `wanted` is optional, and the server fills an empty description from the
@@ -163,6 +169,8 @@ export function EditListingSheet({
         description:
           trimmedTitle !== item.title && descriptionIsUnchangedTitle ? "" : description.trim(),
         wantedItems: wanted.trim(),
+        // Only when it changed, restated in full.
+        ...(included.join("|") !== (item.included ?? []).join("|") && { included }),
         // The matcher reads the categories, not this text, so a rewritten want
         // has to move them too or the listing keeps matching its ORIGINAL
         // categories. Sent only when the text changed: an edit to the title
@@ -287,6 +295,12 @@ export function EditListingSheet({
               placeholder="Optional. Leave empty and you are open to offers."
               multiline
             />
+            <EditComesWith
+              category={item.category}
+              perishable={!!item.perishable}
+              value={included}
+              onChange={setIncluded}
+            />
           </View>
 
           <View style={s.band} />
@@ -382,6 +396,30 @@ function Field({
         multiline={multiline}
         style={[s.input, multiline && s.inputMulti]}
       />
+    </View>
+  );
+}
+
+/** "Comes with" on Edit listing: the same chips and icons as posting. */
+function EditComesWith({ category, perishable, value, onChange }: {
+  category: string;
+  perishable: boolean;
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const known = (CATEGORIES as readonly string[]).includes(category) ? (category as Category) : null;
+  const suggestions = includedSuggestions(known, perishable);
+  const own = value.filter((l) => !suggestions.some((x) => x.toLowerCase() === l.toLowerCase()));
+  const isOn = (l: string) => value.some((v) => v.toLowerCase() === l.toLowerCase());
+  const toggle = (l: string) => onChange(isOn(l) ? value.filter((v) => v.toLowerCase() !== l.toLowerCase()) : cleanIncluded([...value, l]));
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={s.boxLabel}>Comes with</Text>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {[...suggestions, ...own].map((l) => (
+          <RdChip key={l} label={l} small icon={includedIcon(l)} on={isOn(l)} disabled={value.length >= MAX_INCLUDED && !isOn(l)} onPress={() => toggle(l)} />
+        ))}
+      </View>
     </View>
   );
 }

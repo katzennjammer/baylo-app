@@ -424,3 +424,12 @@ API branch `feat/profile-counts` (off integration/defense):
 - Chat: a decline that was part of a counter-offer reads "You sent a counter-offer" / "X countered your offer" (card chip "Countered"). Withdrawing an offer posts "You withdrew your offer" / "X withdrew their offer". "X declined your offer" now shows for the partner (it always said "You declined").
 - Chat speed: sending is optimistic (bubble and cleared box at once, words come back on failure), the same text cannot be sent twice while in flight, and the pull spinner only shows on a pull. Server POST /api/messages runs the notification rows and the realtime event side by side.
 - Meetups: a new or counter suggestion posts a chat line to both sides ("John suggested meeting at Mactan Newtown, tomorrow, 13:00 · Check it"). The trade screen has no "Message" bar any more. The ⋯ menu dropped "Meet now and get codes" and "Change place or time"; codes start only after both tap "I'm here". Trades tab "Meet now and get codes" now reads "I'm here".
+
+## Listing checklist: "Comes with" (1 Dec 2026, afternoon)
+
+Owner-approved additive column `Item.included` (migration `20261201500000_item_included`).
+- Posting (Details step, under Condition or under "Trade it within" for food): optional "Comes with" chips suggested from the category, each with an icon, plus "+ Add your own". Nothing is pre-ticked. Up to 8. Edit listing has the same chips.
+- Listing page: a "Comes with" section under Details with the icon chips. Hidden when empty.
+- Swap codes, "Before you type": the other trader's items become tick boxes with their icons. A perishable's amount is always a check ("12 pieces, as listed"). No list: the old "Everything in the listing is included" line.
+- "Something's missing?": a sheet naming the unticked thing, with "Swap anyway" or "Call it off: not as described" (cancel reason NOT_AS_DESCRIBED, confirmed first).
+- Icons are matched from the words (src/lib/included.ts); anything unmatched gets a plain tick. Ionicons has no chair icon, so Chair gets the tick.

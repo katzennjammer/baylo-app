@@ -613,6 +613,7 @@ function Wizard({ actingShop, ownedShop, onSwitch }: { actingShop?: ActingOrg; o
         valuationTicket: valuationTicket(state),
         images: photos.map((p) => p.url!).slice(0, rules.maxPhotos),
         wantedItems: state.wanted.trim() || null,
+        included: state.included ?? [],
         // EVERY postable photo's hash, positionally aligned with `images`
         // above — the same slice bound, so index i in one is index i in the
         // other. The lead hash goes too, for the server's legacy column.

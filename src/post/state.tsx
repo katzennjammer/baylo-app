@@ -1,3 +1,4 @@
+import { cleanIncluded } from "../lib/included";
 import { createContext, useContext, useMemo, useReducer, type Dispatch } from "react";
 
 import {
@@ -202,6 +203,8 @@ export interface PostState {
   relistOf?: string;
   /** The listing's own words. Optional; the title stands in when empty. */
   description: string;
+  /** "Comes with" (1 Dec 2026): what the owner will bring. Labels, at most 8. */
+  included: string[];
 
   photos: Photo[];
   /** Which photo the hero and the step-2 reference tile show. */
@@ -309,6 +312,7 @@ export function initialState(): PostState {
     step: 0,
     layout: 5,
     description: "",
+    included: [],
     photos: [],
     selectedPhoto: 0,
     detection: { phase: "idle", original: null, slow: false },
@@ -368,6 +372,8 @@ export type PostAction =
   | { type: "detect/undo" }
   | { type: "field/title"; value: string }
   | { type: "field/description"; value: string }
+  /** Tap a "Comes with" chip: on if off, off if on. Typed labels arrive the same way. */
+  | { type: "field/included-toggle"; value: string }
   | { type: "field/category"; value: Category }
   /**
    * The Standard/Perishable toggle. ONE ACTION FOR BOTH DIRECTIONS, because
@@ -609,6 +615,12 @@ function step(s: PostState, a: PostAction): PostState {
 
     case "field/description":
       return { ...s, description: a.value.slice(0, DESCRIPTION_MAX) };
+    case "field/included-toggle": {
+      const now = s.included ?? [];
+      const key = a.value.trim().toLowerCase();
+      const has = now.some((l) => l.toLowerCase() === key);
+      return { ...s, included: has ? now.filter((l) => l.toLowerCase() !== key) : cleanIncluded([...now, a.value]) };
+    }
 
     case "field/category":
       // A category change invalidates the valuation — the suggestion is a

@@ -187,6 +187,8 @@ export interface Item {
    * older servers.
    */
   similarPhotoPct?: number | null;
+  /** "Comes with" (1 Dec 2026): what the owner will bring. Absent on older servers. */
+  included?: string[];
   status: string;
   /**
    * TRUE when a moderator has taken the listing down. Only ever true on your
@@ -886,6 +888,12 @@ export interface TradeItemBrief {
    * same call the offer flow's picker already makes for an unvalued item.
    */
   valueLeaves: number | null;
+  /** What the listing says comes with it: the swap-code checklist. Absent on older servers. */
+  included?: string[];
+  /** A perishable's amount, for the "12 pieces, as listed" check. Absent on older servers. */
+  isPerishable?: boolean;
+  quantity?: number | null;
+  quantityUnit?: string | null;
 }
 
 export interface TradesPayload {

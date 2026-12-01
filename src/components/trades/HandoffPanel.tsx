@@ -12,6 +12,7 @@ import {
   useConfirmStart,
   useConfirmStatus,
   useConfirmSubmit,
+  useCancelTrade,
   type CodeRejection,
 } from "../../api/trades";
 import type { ActiveTrade } from "../../api/types";
@@ -22,7 +23,12 @@ import * as present from "./present";
 import { Image } from "expo-image";
 import { MASCOT } from "../../media/mascots";
 import { Tappable } from "../Tappable";
-import { CheckIcon } from "../icons";
+import { CheckIcon, CloseIcon } from "../icons";
+import { Ionicons } from "@expo/vector-icons";
+import { includedIcon } from "../../lib/included";
+import { viewerIsSender } from "../../lib/trade-sides";
+import { showDialog } from "../dialog";
+import { SheetNote, SheetRow, SheetRows, SheetShell } from "../sheet-ui";
 import { rd, rf } from "../../theme/redesign";
 import { FailurePopup } from "../FailurePopup";
 
@@ -141,6 +147,34 @@ export function HandoffPanel({
   const expired = !!status.data?.started && expiresAt !== null && expiresAt < Date.now() && !sides.iSubmitted;
 
   const theirs = present.tradeSides(trade).get.title.split(/[,(]/)[0]!.trim();
+
+  // The listing you are getting: its "Comes with" list and, for food, its amount.
+  const getItem = viewerIsSender(trade.direction) ? trade.requestedItem : trade.offeredItem;
+  const included = getItem?.included ?? [];
+  const amount = getItem?.isPerishable ? amountLabel(getItem.quantity, getItem.quantityUnit) : null;
+  // Ticks live here, not in each row, so the sheet can name what is still unticked.
+  const [ticked, setTicked] = useState<Record<string, boolean>>({});
+  const toggle = (key: string) => setTicked((t) => ({ ...t, [key]: !t[key] }));
+  const [missingOpen, setMissingOpen] = useState(false);
+  const unticked = included.filter((l) => !ticked[`i:${l}`]);
+  const missingLabel = unticked.length === 1 ? unticked[0]! : null;
+  const cancelTrade = useCancelTrade();
+  const callOff = () =>
+    showDialog("Call off this trade?", `It ends now, at no cost to you, and ${partner} sees "not as described". This can't be undone.`, [
+      { text: "Keep trading", style: "cancel" },
+      {
+        text: "Call it off",
+        style: "destructive",
+        onPress: () =>
+          cancelTrade.mutate(
+            { tradeId: trade.id, reason: "NOT_AS_DESCRIBED" },
+            {
+              onSuccess: () => setMissingOpen(false),
+              onError: (e) => showDialog("Could not call it off", e instanceof ApiError ? e.message : "Nothing has changed. Try again."),
+            },
+          ),
+      },
+    ]);
   const busy = submit.isPending;
 
   /*
@@ -222,10 +256,54 @@ export function HandoffPanel({
       {keyboardUp || sides.iSubmitted ? null : (
         <View style={s.checks}>
           <Text style={s.h2}>Before you type</Text>
-          <Check label={`The ${theirs.toLowerCase()} matches the photos`} />
-          <Check label="Everything in the listing is included" />
+          <Check label={`The ${theirs.toLowerCase()} matches the photos`} on={!!ticked["photos"]} onToggle={() => toggle("photos")} />
+          {/* A perishable's amount is always a check (1 Dec 2026). */}
+          {amount ? (
+            <Check label={`${amount}, as listed`} icon="scale-outline" on={!!ticked["amount"]} onToggle={() => toggle("amount")} />
+          ) : null}
+          {included.length > 0 ? (
+            <>
+              <Text style={s.from}>{`${partner}'s listing says it comes with`}</Text>
+              {included.map((label) => (
+                <Check key={label} label={label} icon={includedIcon(label)} on={!!ticked[`i:${label}`]} onToggle={() => toggle(`i:${label}`)} />
+              ))}
+              <Tappable onPress={() => setMissingOpen(true)} accessibilityRole="button" hitSlop={6} style={{ alignSelf: "flex-start", paddingVertical: 4 }}>
+                <Text style={s.miss}>Something's missing?</Text>
+              </Tappable>
+            </>
+          ) : (
+            <Check label="Everything in the listing is included" on={!!ticked["all"]} onToggle={() => toggle("all")} />
+          )}
         </View>
       )}
+
+      {missingOpen ? (
+        <SheetShell
+          title={missingLabel ? `The ${missingLabel} isn't there?` : "Something isn't there?"}
+          onClose={() => setMissingOpen(false)}
+          closeLabel="Back"
+          busy={cancelTrade.isPending}
+        >
+          <SheetNote>{`${partner}'s listing said the ${theirs.toLowerCase()} comes with ${missingLabel ? "it" : "these"}. You decide what happens.`}</SheetNote>
+          <SheetRows>
+            <SheetRow
+              glyph={<CheckIcon size={20} stroke={2} color={rd.ink2} />}
+              label="Swap anyway"
+              sub="You're fine without it. Back to the codes."
+              disabled={cancelTrade.isPending}
+              onPress={() => setMissingOpen(false)}
+            />
+            <SheetRow
+              glyph={<CloseIcon size={20} stroke={2} color="#a32d16" />}
+              label="Call it off: not as described"
+              sub={`Ends the trade at no cost to you. ${partner} is told why.`}
+              destructive
+              disabled={cancelTrade.isPending}
+              onPress={callOff}
+            />
+          </SheetRows>
+        </SheetShell>
+      ) : null}
 
       {expired && !burned ? (
         <View style={{ gap: 8 }}>
@@ -263,21 +341,32 @@ export function HandoffPanel({
 }
 
 /** One "Before you type" line: a reminder you tick, never a gate. */
-function Check({ label }: { label: string }) {
-  const [on, setOn] = useState(false);
+function Check({ label, on, onToggle, icon }: { label: string; on: boolean; onToggle: () => void; icon?: React.ComponentProps<typeof Ionicons>["name"] }) {
   return (
     <Tappable
-      onPress={() => setOn((v) => !v)}
+      onPress={onToggle}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: on }}
+      accessibilityLabel={label}
       style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32 }}
     >
       <View style={[s.box, on ? { backgroundColor: rd.green, borderColor: rd.green } : null]}>
         {on ? <CheckIcon size={14} stroke={3} color={rd.white} /> : null}
       </View>
+      {icon ? <Ionicons name={icon} size={18} color={rd.muted} /> : null}
       <Text style={[s.body, { flex: 1, color: rd.ink }]}>{label}</Text>
     </Tappable>
   );
+}
+
+/** "12 pieces" / "2 kg" / "1.5 liters" for a perishable's amount check. */
+function amountLabel(quantity: number | null | undefined, unit: string | null | undefined): string | null {
+  if (quantity == null || !unit) return null;
+  const n = Number.isInteger(quantity) ? String(quantity) : String(Math.round(quantity * 100) / 100);
+  if (unit === "PCS") return `${n} ${quantity === 1 ? "piece" : "pieces"}`;
+  if (unit === "KG") return `About ${n} kg`;
+  if (unit === "LITERS") return `${n} ${quantity === 1 ? "liter" : "liters"}`;
+  return null;
 }
 
 const s = StyleSheet.create({
@@ -306,6 +395,8 @@ const s = StyleSheet.create({
   confirm: { backgroundColor: rd.green, borderRadius: 12, padding: 14, alignItems: "center" },
   confirmText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
   wrong: { fontFamily: rf.semi, fontSize: 14, color: "#a32d16" },
+  from: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 4 },
+  miss: { fontFamily: rf.semi, fontSize: 14, color: rd.green },
   greyBtn: { backgroundColor: rd.control, borderRadius: 10, padding: 12, alignItems: "center" },
   greyBtnText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
 });

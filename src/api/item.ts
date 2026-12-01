@@ -189,6 +189,8 @@ export interface EditListingInput {
    * `relookingFor` in src/post/wanted-keywords.ts. At most six.
    */
   lookingForCategories?: Category[];
+  /** "Comes with", RESTATED IN FULL (`[]` clears it). */
+  included?: string[];
   /**
    * The listing's Safe-Zone hubs, RESTATED IN FULL. The server replaces the
    * association set with this — `[]` clears it. At most `rules.maxHubs`; the

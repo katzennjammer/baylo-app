@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from "react-native";
 import { Circle, Path, Rect } from "react-native-svg";
 
@@ -107,10 +108,11 @@ export function RdLabel({ children, note }: { children: string; note?: string })
 }
 
 /** A pill: black when on, outlined when off. */
-export function RdChip({ label, on, onPress, small, disabled }: { label: string; on: boolean; onPress: () => void; small?: boolean; disabled?: boolean }) {
+export function RdChip({ label, on, onPress, small, disabled, icon }: { label: string; on: boolean; onPress: () => void; small?: boolean; disabled?: boolean; icon?: React.ComponentProps<typeof Ionicons>["name"] }) {
   return (
     <Tappable onPress={disabled ? undefined : onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!disabled }}
-      style={[s.chip, small && s.chipSmall, on ? s.chipOn : s.chipOff, disabled && { opacity: 0.45 }]}>
+      style={[s.chip, small && s.chipSmall, on ? s.chipOn : s.chipOff, disabled && { opacity: 0.45 }, icon && s.chipIconRow]}>
+      {icon ? <Ionicons name={icon} size={16} color={on ? rd.white : rd.green} /> : null}
       <Text style={[s.chipText, small && { fontSize: 13.5 }, on && { color: rd.white }]}>{label}</Text>
     </Tappable>
   );
@@ -225,6 +227,7 @@ const s = StyleSheet.create({
   labelNote: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
   chip: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 1 },
   chipSmall: { paddingVertical: 7, paddingHorizontal: 12 },
+  chipIconRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 11 },
   chipOn: { backgroundColor: rd.ink, borderColor: rd.ink },
   chipOff: { backgroundColor: rd.white, borderColor: rd.chipLine },
   chipText: { fontFamily: rf.semi, fontSize: 14, color: rd.ink },

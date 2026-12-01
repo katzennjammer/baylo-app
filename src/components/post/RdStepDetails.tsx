@@ -5,6 +5,7 @@ import { ActivityIndicator, StyleSheet, Text, View, type TextInput } from "react
 import { CATEGORY_LABELS, CONDITIONS, type Category, type Condition } from "../../api/post";
 import { leadPhoto } from "../../post/photos";
 import { DESCRIPTION_MAX, titleError, usePost, type QuantityUnit, type TradeWithinHours } from "../../post/state";
+import { includedIcon, includedSuggestions, MAX_INCLUDED, MAX_INCLUDED_LENGTH } from "../../lib/included";
 import { rd, rf } from "../../theme/redesign";
 import { rules } from "../../theme/post-tokens";
 import { RdBoxes, RdCategorySheet, RdChip, RdInput, RdLabel, RdLink, RdSegment, rdPost } from "./rd-post";
@@ -146,6 +147,7 @@ export function RdStepDetails({ titleRef, onFieldBlur, retryDetection, relist }:
             <RdBoxes tall options={WINDOWS} value={state.tradeWithinHours} onChange={(h) => dispatch({ type: "field/trade-within", value: h })} />
             <Text style={rdPost.small}>After that the listing closes by itself, so nobody offers on food that's gone off. Perishables show in Home's "Explore food" row.</Text>
           </View>
+          <ComesWith />
         </>
       ) : (
         <>
@@ -158,6 +160,7 @@ export function RdStepDetails({ titleRef, onFieldBlur, retryDetection, relist }:
             />
             <Text style={rdPost.small}>{CONDITIONS.find((c) => c.value === state.condition)?.description}</Text>
           </View>
+          <ComesWith />
           <View style={rdPost.block}>
             <RdLabel note="Optional">Description</RdLabel>
             <RdInput
@@ -173,6 +176,64 @@ export function RdStepDetails({ titleRef, onFieldBlur, retryDetection, relist }:
       )}
 
       <RdCategorySheet open={pickerOpen} selected={state.category} onSelect={chooseCategory} onClose={() => setPickerOpen(false)} />
+    </View>
+  );
+}
+
+/**
+ * "Comes with" (1 Dec 2026): what the owner will bring to the swap. Chips
+ * suggested from the category (food has its own list), each with its icon,
+ * plus "+ Add your own". Nothing is ticked for them: a photo can't show the
+ * charger in the drawer. The other trader ticks these off before swapping.
+ */
+function ComesWith() {
+  const { state, dispatch } = usePost();
+  const [adding, setAdding] = useState(false);
+  const [text, setText] = useState("");
+  const picked = state.included ?? [];
+  const suggestions = includedSuggestions(state.category, state.isPerishable);
+  const isOn = (label: string) => picked.some((l) => l.toLowerCase() === label.toLowerCase());
+  // Their own words, shown after the suggestions so a typed thing stays on screen.
+  const own = picked.filter((l) => !suggestions.some((x) => x.toLowerCase() === l.toLowerCase()));
+  const full = picked.length >= MAX_INCLUDED;
+  const add = () => {
+    const label = text.replace(/\s+/g, " ").trim();
+    if (label && !isOn(label)) dispatch({ type: "field/included-toggle", value: label });
+    setText("");
+    setAdding(false);
+  };
+  return (
+    <View style={rdPost.block}>
+      <RdLabel note="Optional">Comes with</RdLabel>
+      <Text style={rdPost.small}>Tap what you'll bring. The other trader checks these before you swap codes.</Text>
+      <View style={rdPost.wrap}>
+        {[...suggestions, ...own].map((label) => (
+          <RdChip
+            key={label}
+            label={label}
+            icon={includedIcon(label)}
+            on={isOn(label)}
+            disabled={full && !isOn(label)}
+            onPress={() => dispatch({ type: "field/included-toggle", value: label })}
+          />
+        ))}
+      </View>
+      {adding ? (
+        <RdInput
+          value={text}
+          onChangeText={setText}
+          onSubmitEditing={add}
+          onBlur={add}
+          autoFocus
+          placeholder="Something else, like a phone stand"
+          maxLength={MAX_INCLUDED_LENGTH}
+          returnKeyType="done"
+        />
+      ) : full ? (
+        <Text style={rdPost.small}>{`That's ${MAX_INCLUDED}, the most a listing can show.`}</Text>
+      ) : (
+        <RdLink label="+ Add your own" onPress={() => setAdding(true)} />
+      )}
     </View>
   );
 }

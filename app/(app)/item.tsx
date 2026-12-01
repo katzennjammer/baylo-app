@@ -1,3 +1,4 @@
+import { includedIcon } from "../../src/lib/included";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
@@ -656,6 +657,22 @@ export default function ItemDetailScreen() {
               <Text style={s.p}>{item.description}</Text>
             ) : null}
           </View>
+
+          {/* "Comes with" (1 Dec 2026): what the owner will bring, each with
+              its icon. Not drawn when nothing was listed. */}
+          {item.included && item.included.length > 0 ? (
+            <View style={s.section}>
+              <Text style={s.h2}>Comes with</Text>
+              <View style={s.lookingForChips}>
+                {item.included.map((label) => (
+                  <View key={label} style={s.includedChip}>
+                    <Ionicons name={includedIcon(label)} size={16} color={rd.green} />
+                    <Text style={s.lookingForChipText}>{label}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
 
           {hubs.length > 0 ? (
             <View style={s.section}>
@@ -1614,6 +1631,7 @@ const s = StyleSheet.create({
   lookingForTitle: { fontFamily: font.sansBold, fontSize: 13, letterSpacing: 0.4, color: color.inkSecondary },
   lookingForChips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   lookingForChip: { height: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: color.controlLineStrong, justifyContent: "center" },
+  includedChip: { flexDirection: "row", alignItems: "center", gap: 6, height: 32, paddingLeft: 10, paddingRight: 12, borderRadius: 16, borderWidth: 1, borderColor: color.controlLineStrong, backgroundColor: rd.white },
   lookingForChipText: { fontFamily: font.sansMedium, fontSize: 13, color: color.ink },
   sellerCard: { marginTop: 16, borderRadius: 18, borderWidth: 1, borderColor: color.controlLine, backgroundColor: color.searchSurface, overflow: "hidden" },
   askInCard: { alignSelf: "stretch", borderTopWidth: 1, borderTopColor: color.divider, paddingHorizontal: 14 },
