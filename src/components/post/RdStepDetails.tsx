@@ -10,6 +10,7 @@ import { rd, rf } from "../../theme/redesign";
 import { rules } from "../../theme/post-tokens";
 import { RdBoxes, RdCategorySheet, RdChip, RdInput, RdLabel, RdLink, RdSegment, rdPost } from "./rd-post";
 import { useCountdown } from "./ui";
+import { Tappable } from "../Tappable";
 
 const UNITS: { value: QuantityUnit; label: string }[] = [
   { value: "PCS", label: "pieces" },
@@ -27,7 +28,9 @@ const WINDOWS: { value: TradeWithinHours; label: string }[] = [
  * it was), then the condition and description for an item, or how much and
  * how long for food. A relist (15c) arrives here prefilled from the draft.
  */
-export function RdStepDetails({ titleRef, onFieldBlur, retryDetection, relist }: {
+export function RdStepDetails({ titleRef, onFieldBlur, retryDetection, relist, onComesWithFocus }: {
+  /** Scrolls the screen so the "Add your own" box sits above the keyboard. */
+  onComesWithFocus?: () => void;
   titleRef: React.RefObject<TextInput | null>;
   onFieldBlur: () => void;
   retryDetection: () => void;
@@ -147,7 +150,7 @@ export function RdStepDetails({ titleRef, onFieldBlur, retryDetection, relist }:
             <RdBoxes tall options={WINDOWS} value={state.tradeWithinHours} onChange={(h) => dispatch({ type: "field/trade-within", value: h })} />
             <Text style={rdPost.small}>After that the listing closes by itself, so nobody offers on food that's gone off. Perishables show in Home's "Explore food" row.</Text>
           </View>
-          <ComesWith />
+          <ComesWith onFocusInput={onComesWithFocus} />
         </>
       ) : (
         <>
@@ -160,7 +163,7 @@ export function RdStepDetails({ titleRef, onFieldBlur, retryDetection, relist }:
             />
             <Text style={rdPost.small}>{CONDITIONS.find((c) => c.value === state.condition)?.description}</Text>
           </View>
-          <ComesWith />
+          <ComesWith onFocusInput={onComesWithFocus} />
           <View style={rdPost.block}>
             <RdLabel note="Optional">Description</RdLabel>
             <RdInput
@@ -186,7 +189,7 @@ export function RdStepDetails({ titleRef, onFieldBlur, retryDetection, relist }:
  * plus "+ Add your own". Nothing is ticked for them: a photo can't show the
  * charger in the drawer. The other trader ticks these off before swapping.
  */
-function ComesWith() {
+function ComesWith({ onFocusInput }: { onFocusInput?: () => void }) {
   const { state, dispatch } = usePost();
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState("");
@@ -200,7 +203,8 @@ function ComesWith() {
     const label = text.replace(/\s+/g, " ").trim();
     if (label && !isOn(label)) dispatch({ type: "field/included-toggle", value: label });
     setText("");
-    setAdding(false);
+    // Stays open for the next one; closes when empty.
+    if (!label) setAdding(false);
   };
   return (
     <View style={rdPost.block}>
@@ -219,16 +223,23 @@ function ComesWith() {
         ))}
       </View>
       {adding ? (
-        <RdInput
-          value={text}
-          onChangeText={setText}
-          onSubmitEditing={add}
-          onBlur={add}
-          autoFocus
-          placeholder="Something else, like a phone stand"
-          maxLength={MAX_INCLUDED_LENGTH}
-          returnKeyType="done"
-        />
+        <View style={s.addRow}>
+          <RdInput
+            value={text}
+            onChangeText={setText}
+            onSubmitEditing={add}
+            onFocus={onFocusInput}
+            autoFocus
+            blurOnSubmit={false}
+            placeholder="Something else, like utensils"
+            maxLength={MAX_INCLUDED_LENGTH}
+            returnKeyType="done"
+            style={{ flex: 1 }}
+          />
+          <Tappable onPress={add} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Add" style={[s.addBtn, !text.trim() && { opacity: 0.4 }]}>
+            <Text style={s.addBtnText}>Add</Text>
+          </Tappable>
+        </View>
       ) : full ? (
         <Text style={rdPost.small}>{`That's ${MAX_INCLUDED}, the most a listing can show.`}</Text>
       ) : (
@@ -243,4 +254,7 @@ const s = StyleSheet.create({
   noPhotoText: { fontFamily: rf.regular, fontSize: 11, color: rd.muted, textAlign: "center" },
   labelRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   qtyRow: { flexDirection: "row", gap: 8 },
+  addRow: { flexDirection: "row", gap: 8, alignItems: "center" },
+  addBtn: { backgroundColor: rd.green, borderRadius: 12, paddingHorizontal: 18, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
+  addBtnText: { fontFamily: rf.bold, fontSize: 15, color: rd.white },
 });

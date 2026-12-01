@@ -22,12 +22,16 @@ type PairCandidate = { senderId: string; content: string };
 
 function systemEventKey(content: string): string | null {
   try {
-    const payload = JSON.parse(content) as { type?: unknown; offerId?: unknown; status?: unknown; tradeId?: unknown };
+    const payload = JSON.parse(content) as { type?: unknown; offerId?: unknown; status?: unknown; tradeId?: unknown; at?: unknown; hubName?: unknown };
     if (payload.type === "offer_update" && typeof payload.offerId === "string") {
       return `offer_update:${payload.offerId}:${String(payload.status)}`;
     }
     if (payload.type === "trade_completed" && typeof payload.tradeId === "string") {
       return `trade_completed:${payload.tradeId}`;
+    }
+    // A meetup suggestion is a pair too (1 Dec 2026): one row to each side.
+    if (payload.type === "meetup_update" && typeof payload.tradeId === "string") {
+      return `meetup_update:${payload.tradeId}:${String(payload.hubName)}:${String(payload.at)}`;
     }
   } catch {
     // Plain text is never a system pair.

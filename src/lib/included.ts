@@ -36,7 +36,7 @@ const BY_CATEGORY: Partial<Record<Category, string[]>> = {
   PETS: ["Leash", "Bowl", "Cage"],
   PLANTS: ["Pot", "Saucer", "Soil"],
 };
-const PERISHABLE = ["Container", "Sealed pack", "Cooler or ice", "Expiry date on pack", "Receipt"];
+const PERISHABLE = ["Container", "Sealed pack", "Cooler or ice", "Utensils", "Expiry date on pack", "Receipt"];
 const FALLBACK = ["Box", "Case", "Receipt", "Manual"];
 
 export function includedSuggestions(category: Category | null, perishable: boolean): string[] {
@@ -64,6 +64,7 @@ const ICON_RULES: [RegExp, IconName][] = [
   [/sim/i, "key-outline"],
   [/key|lock/i, "key-outline"],
   [/tag/i, "pricetag-outline"],
+  [/utensil|spoon|fork|cutlery|plate|chopstick/i, "restaurant-outline"],
   [/container|tupper|jar|bowl|pot\b|saucer/i, "archive-outline"],
   [/seal|pack|box/i, "cube-outline"],
   [/dust bag|pouch|bag/i, "bag-handle-outline"],

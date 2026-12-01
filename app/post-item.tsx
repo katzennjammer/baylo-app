@@ -814,7 +814,13 @@ function Wizard({ actingShop, ownedShop, onSwitch }: { actingShop?: ActingOrg; o
           />
         ) : null}
         {step === 1 ? (
-          <RdStepDetails titleRef={titleRef} onFieldBlur={saveNow} retryDetection={retryDetection} relist={!!state.relistOf} />
+          <RdStepDetails
+            titleRef={titleRef}
+            onFieldBlur={saveNow}
+            retryDetection={retryDetection}
+            relist={!!state.relistOf}
+            onComesWithFocus={() => setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 300)}
+          />
         ) : null}
         {step === 2 ? <RdStepValue /> : null}
         {step === 3 ? <RdStepHubs /> : null}

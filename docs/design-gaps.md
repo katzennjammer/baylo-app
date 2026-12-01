@@ -433,3 +433,11 @@ Owner-approved additive column `Item.included` (migration `20261201500000_item_i
 - Swap codes, "Before you type": the other trader's items become tick boxes with their icons. A perishable's amount is always a check ("12 pieces, as listed"). No list: the old "Everything in the listing is included" line.
 - "Something's missing?": a sheet naming the unticked thing, with "Swap anyway" or "Call it off: not as described" (cancel reason NOT_AS_DESCRIBED, confirmed first).
 - Icons are matched from the words (src/lib/included.ts); anything unmatched gets a plain tick. Ionicons has no chair icon, so Chair gets the tick.
+
+## Phone test round 2 (1 Dec 2026)
+
+- Comes with: "Add your own" is now a box with an Add button; typed items appear as chips and the box stays open for the next one. "Utensils" gets the restaurant icon.
+- Chat: a meetup suggestion drew twice for the person who suggested it (one row per side). `collapseSystemPairs` now folds `meetup_update` pairs too.
+- Home header counts (notifications, messages, quests) are red, like the dock's counts.
+- Trades > Sent: an offer declined by a counter reads "Countered · your move" with See counter, not "didn't pick this one".
+- Pending approval: counter sheet greys out items outside ±1 bracket of your listing (visual sent 1 Dec).

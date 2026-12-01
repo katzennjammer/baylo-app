@@ -204,6 +204,24 @@ export function SentList({
           );
         }
         const accepted = o.status === "ACCEPTED";
+        // Declined BY a counter (1 Dec 2026): not "didn't pick", they asked for
+        // something else, and the counter is waiting under Received.
+        const counter = accepted ? undefined : offers.find((x) => x.direction === "received" && x.counterOf?.id === o.id);
+        if (counter) {
+          return (
+            <Row
+              key={o.id}
+              give={give?.image}
+              get={o.post.image}
+              title={title}
+              sub={`${p} countered: they'd rather have your ${lower(short(counter.post.title))}`}
+              onPress={() => router.push(present.offerHref(counter.id) as never)}
+              buttons={[{ label: "See counter", onPress: () => router.push(present.offerHref(counter.id) as never) }]}
+            >
+              <Status dot={rd.check} text="Countered · your move" />
+            </Row>
+          );
+        }
         return (
           <Row
             key={o.id}
