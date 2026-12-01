@@ -17,6 +17,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "../src/api/client";
+import { showDialog } from "../src/components/dialog";
+import { MEDICINE_BLOCKED_MESSAGE, medicineWord } from "../src/lib/prohibited";
 import {
   fetchIdVerification,
   formatSubmittedAt,
@@ -571,9 +573,15 @@ function Wizard({ actingShop, ownedShop, onSwitch }: { actingShop?: ActingOrg; o
 
   const next = useCallback(() => {
     Keyboard.dismiss();
+    // Medicines are not allowed (1 Dec 2026): stop on Details, before Value.
+    // The server refuses them too, and counts the flag.
+    if (step === 1 && medicineWord(state.title, state.description)) {
+      showDialog("Medicines aren't allowed", MEDICINE_BLOCKED_MESSAGE, [{ text: "Got it" }], { pose: "worry" });
+      return;
+    }
     dispatch({ type: "next" });
     scroller.current?.scrollTo({ y: 0, animated: false });
-  }, [dispatch]);
+  }, [dispatch, step, state.title, state.description]);
 
   // Android's hardware back is the same gesture as the header's chevron, so it
   // runs the same function — including the draft prompt on step 1.
