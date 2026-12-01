@@ -394,11 +394,6 @@ export default function TradeScreen() {
     decideTrade.mutate({ tradeId: trade.id, status }, { onError: onTradeError });
   };
 
-  const openChat = () =>
-    router.push({
-      pathname: "/messages/thread",
-      params: { partner: counterparty.id, partnerName: counterparty.name, partnerAvatar: counterparty.avatar ?? "" },
-    });
 
   /** Your own sent offer, before any trade: design O2 draws the whole page. */
   const sentOfferOnly = !!offer && !trade && offer.direction === "sent";
@@ -462,7 +457,6 @@ export default function TradeScreen() {
         hub={trade!.meetup.hub.name}
         partner={partner}
         telling={arrive.isPending}
-        onMessage={openChat}
         onWrong={() => setHelpOpen(true)}
       />
     );
@@ -809,13 +803,11 @@ function WaitingAtHub({
   hub,
   partner,
   telling,
-  onMessage,
   onWrong,
 }: {
   hub: string;
   partner: string;
   telling: boolean;
-  onMessage: () => void;
   onWrong: () => void;
 }) {
   return (
@@ -834,9 +826,6 @@ function WaitingAtHub({
         </View>
       </View>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <Tappable onPress={onMessage} accessibilityRole="button" style={s.greyBtn} pressedStyle={{ opacity: 0.85 }}>
-          <Text style={s.greyBtnText}>{`Message ${partner}`}</Text>
-        </Tappable>
         <Tappable onPress={onWrong} accessibilityRole="button" style={s.greyBtn} pressedStyle={{ opacity: 0.85 }}>
           <Text style={s.greyBtnText}>Something's wrong</Text>
         </Tappable>
