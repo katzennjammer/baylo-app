@@ -89,6 +89,12 @@ export function StoriesRow({
             sticker={sticker}
           />
         ) : null}
+        {sticker && others.length === 0 ? (
+          // Nobody else has a story up: a hand-written nudge beside your own sticker.
+          <View style={s.lonely}>
+            <Text style={s.lonelyText}>{"No stories yet today.\nBe the first to share!"}</Text>
+          </View>
+        ) : null}
         {others.map((a) => (
           <AuthorCard key={a.user.id} author={a} onPress={() => openViewer(a.user.id)} dark={onDark} sticker={sticker} />
         ))}
@@ -221,6 +227,8 @@ const s = StyleSheet.create({
     elevation: 3,
   },
   faceRound: { borderRadius: 29 },
+  lonely: { justifyContent: "center", height: 66, paddingLeft: 4 },
+  lonelyText: { fontFamily: rf.semi, fontSize: 12.5, lineHeight: 17, color: "#c8361d", transform: [{ rotate: "-2deg" }] },
   newTag: {
     position: "absolute",
     right: -8,
