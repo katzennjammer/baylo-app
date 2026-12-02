@@ -42,6 +42,8 @@ import { useSession } from "../../src/auth/session";
 import { HowTradingWorks } from "../../src/components/market/HowTradingWorks";
 import { MarketChips, MarketSearchRow, type MarketChip } from "../../src/components/market/MarketControls";
 import { MarketTile } from "../../src/components/market/MarketTile";
+import { HubStrip } from "../../src/components/market/HubStrip";
+import { Highlight, PAPER, PaperDots } from "../../src/components/paper-kit";
 import { FoodNote, FoodRow } from "../../src/components/market/food";
 import { RdCheckBadge, RdClock } from "../../src/components/market/glyphs";
 import { ensureLocation } from "../../src/lib/location-ask";
@@ -585,6 +587,8 @@ export default function MarketplaceScreen() {
         />
       </View>
 
+      {/* Market C (john, 2 Dec 2026): the Safe Hubs as a small map strip. */}
+      {filters.orgsOnly || foodMode ? null : <HubStrip onOpen={() => router.push("/hub-map")} />}
 
       <MarketChips chips={chips} />
       {/* Shop categories, right under "Shops only" (30 Nov 2026). */}
@@ -645,9 +649,16 @@ export default function MarketplaceScreen() {
         </>
       ) : gridItems.length > 0 ? (
         <View style={[s.sectionRow, s.pad]}>
-          <Text style={s.h2} accessibilityLiveRegion="polite">
-            {forYou ? "Picked for you" : filters.orgsOnly ? `From shops · ${items.length}${hasNextPage ? "+" : ""}` : countLabel}
-          </Text>
+          {forYou ? (
+            <View style={{ flexDirection: "row", alignItems: "flex-end" }} accessibilityLiveRegion="polite" accessibilityLabel="Picked for you">
+              <Text style={s.h2}>Picked </Text>
+              <Highlight style={s.h2}>for you</Highlight>
+            </View>
+          ) : (
+            <Text style={s.h2} accessibilityLiveRegion="polite">
+              {filters.orgsOnly ? `From shops · ${items.length}${hasNextPage ? "+" : ""}` : countLabel}
+            </Text>
+          )}
         </View>
       ) : null}
     </View>
@@ -706,6 +717,7 @@ export default function MarketplaceScreen() {
 
   return (
     <View style={s.screen}>
+      <PaperDots />
       {foodMode ? (
         <FlatList
           key="food"
@@ -867,12 +879,12 @@ const s = StyleSheet.create({
     marginTop: 10,
     marginBottom: 2,
   },
-  screen: { flex: 1, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
   // ── board 2 ──
   head: { paddingTop: 12, gap: 12, paddingBottom: 12 },
   pad: { paddingHorizontal: 14 },
   sectionRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 },
-  h2: { fontFamily: rf.bold, fontSize: 17, color: rd.ink, flexShrink: 1 },
+  h2: { fontFamily: rf.display, fontSize: 20, color: rd.ink, flexShrink: 1 },
   h2Food: { fontFamily: rf.bold, fontSize: 18, color: rd.ink, flexShrink: 1 },
   sortWrap: { flexDirection: "row", paddingBottom: 8 },
   sortSeg: { flexDirection: "row", backgroundColor: rd.control, borderRadius: 999, padding: 3 },

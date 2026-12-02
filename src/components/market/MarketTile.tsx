@@ -8,6 +8,7 @@ import { bracketsBeyondReach } from "../../lib/gap";
 import { useListingPlace } from "../../lib/listing-distance";
 import { sizedImage } from "../../media/image-url";
 import { usePhotoRetry } from "../../media/usePhotoRetry";
+import { PAPER } from "../paper-kit";
 import { rd, rf } from "../../theme/redesign";
 import { CountdownPill } from "../CountdownPill";
 import { ImageIcon, LockIcon } from "../icons";
@@ -41,6 +42,7 @@ export const MarketTile = memo(function MarketTile({
   viewerId,
   reason,
   shop = false,
+  cutFrom = PAPER,
 }: {
   item: Item;
   width: number;
@@ -50,6 +52,8 @@ export const MarketTile = memo(function MarketTile({
   reason?: string | null;
   /** Board 2h (Shops only): the bracket on the photo, then the shop's name with its check. */
   shop?: boolean;
+  /** What the seam's notches are cut out of: the paper behind the grid. */
+  cutFrom?: string;
 }) {
   const cover = item.images[0];
   const photo = usePhotoRetry(cover);
@@ -63,6 +67,10 @@ export const MarketTile = memo(function MarketTile({
   const area = useListingPlace(item);
   const perishable = item.perishable ?? null;
 
+  // Market C (john, 2 Dec 2026): a ticket. The photo with its bracket on a
+  // yellow label, a perforated seam with a notch cut from each side, then the
+  // why, the title and the place.
+  const photoH = shop ? 118 : 140;
   return (
     <Tappable
       onPress={() => onPress(item)}
@@ -71,7 +79,7 @@ export const MarketTile = memo(function MarketTile({
       style={[s.tile, { width }, faded && s.faded]}
       pressedStyle={s.pressed}
     >
-      <View style={[s.photoBox, shop && { height: 118 }]}>
+      <View style={[s.photoBox, { height: photoH }]}>
         {cover && !photo.failed ? (
           <Image
             key={photo.key}
@@ -92,9 +100,9 @@ export const MarketTile = memo(function MarketTile({
             <LockIcon size={13} stroke={2.2} color={rd.white} />
           </View>
         ) : null}
-        {shop && bracket !== null ? (
+        {bracket !== null && !perishable ? (
           <View style={s.bracket} pointerEvents="none">
-            <Text style={s.bracketText}>{`B${bracket}`}</Text>
+            <Text style={s.bracketText}>{`BRACKET ${bracket}`}</Text>
           </View>
         ) : null}
         {perishable ? (
@@ -103,34 +111,46 @@ export const MarketTile = memo(function MarketTile({
           </View>
         ) : null}
       </View>
-      {shop ? null : (
-        <Text style={[s.reason, { color: faded ? rd.muted : rd.green }]} numberOfLines={1}>
-          {top}
+      <View pointerEvents="none" style={[s.notch, { left: -7, top: photoH - 7, backgroundColor: cutFrom }]} />
+      <View pointerEvents="none" style={[s.notch, { right: -7, top: photoH - 7, backgroundColor: cutFrom }]} />
+      <View style={s.info}>
+        {shop ? null : (
+          <Text style={[s.reason, { color: faded ? rd.muted : own || reason?.trim() ? rd.green : rd.muted }]} numberOfLines={1}>
+            {perishable && bracket !== null ? `${bracketLabel(bracket)} · ${why}` : why}
+          </Text>
+        )}
+        <Text style={s.title} numberOfLines={2}>
+          {item.title}
         </Text>
-      )}
-      <Text style={s.title} numberOfLines={2}>
-        {item.title}
-      </Text>
-      {shop && item.owner.org ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Text style={s.shopName} numberOfLines={1}>{item.owner.org.name}</Text>
-          {item.owner.org.verified ? <RdCheckBadge size={13} /> : null}
-        </View>
-      ) : null}
-      {area ? (
-        <Text style={s.place} numberOfLines={1}>
-          {area}
-        </Text>
-      ) : null}
+        {shop && item.owner.org ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <Text style={s.shopName} numberOfLines={1}>{item.owner.org.name}</Text>
+            {item.owner.org.verified ? <RdCheckBadge size={13} /> : null}
+          </View>
+        ) : null}
+        {area ? (
+          <Text style={s.place} numberOfLines={1}>
+            {area}
+          </Text>
+        ) : null}
+      </View>
     </Tappable>
   );
 });
 
 const s = StyleSheet.create({
-  tile: { gap: 4 },
-  faded: { opacity: 0.45 },
+  tile: {
+    backgroundColor: rd.white,
+    borderRadius: 12,
+    shadowColor: "#503c14",
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  },
+  faded: { opacity: 0.5 },
   pressed: { opacity: 0.8 },
-  photoBox: { height: 150, borderRadius: 10, overflow: "hidden", backgroundColor: rd.control },
+  photoBox: { borderTopLeftRadius: 12, borderTopRightRadius: 12, overflow: "hidden", backgroundColor: rd.control },
   photo: { width: "100%", height: "100%" },
   photoFailed: { flex: 1, alignItems: "center", justifyContent: "center", gap: 6 },
   lock: {
@@ -145,10 +165,12 @@ const s = StyleSheet.create({
     justifyContent: "center",
   },
   countdown: { position: "absolute", left: 6, bottom: 6, right: 6 },
-  reason: { fontFamily: rf.bold, fontSize: 12 },
-  title: { fontFamily: rf.semi, fontSize: 14, lineHeight: 17.5, color: rd.ink },
-  place: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
+  notch: { position: "absolute", width: 14, height: 14, borderRadius: 7 },
+  info: { marginHorizontal: 8, paddingTop: 8, paddingBottom: 10, paddingHorizontal: 2, borderTopWidth: 2, borderStyle: "dashed", borderColor: "#e6dcc4", gap: 2 },
+  reason: { fontFamily: rf.bold, fontSize: 11.5 },
+  title: { fontFamily: rf.semi, fontSize: 13.5, lineHeight: 17, color: rd.ink },
+  place: { fontFamily: rf.regular, fontSize: 11.5, color: rd.muted },
   shopName: { flexShrink: 1, fontFamily: rf.semi, fontSize: 12, color: rd.ink },
-  bracket: { position: "absolute", left: 6, bottom: 6, backgroundColor: rd.scrimBadge, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
-  bracketText: { fontFamily: rf.bold, fontSize: 11, color: rd.white },
+  bracket: { position: "absolute", left: 8, bottom: 8, backgroundColor: rd.yellow, borderRadius: 4, paddingHorizontal: 7, paddingVertical: 2 },
+  bracketText: { fontFamily: rf.display, fontSize: 10.5, letterSpacing: 0.5, color: rd.ink },
 });

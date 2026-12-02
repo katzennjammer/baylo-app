@@ -82,7 +82,7 @@ export const MarketSearchRow = forwardRef<
           accessibilityLabel="Grid view"
           style={[s.seg, view === "grid" && s.segOn]}
         >
-          <RdGrid size={18} color={view === "grid" ? rd.ink : rd.muted} />
+          <RdGrid size={18} color={rd.ink} />
         </Tappable>
         <Tappable
           onPress={() => onView("map")}
@@ -91,7 +91,7 @@ export const MarketSearchRow = forwardRef<
           accessibilityLabel="Map view: Safe Hubs"
           style={[s.seg, view === "map" && s.segOn]}
         >
-          <RdMap size={18} color={view === "map" ? rd.ink : rd.muted} />
+          <RdMap size={18} color={rd.ink} />
         </Tappable>
       </View>
     </View>
@@ -100,7 +100,7 @@ export const MarketSearchRow = forwardRef<
 
 export type MarketChip = { key: string; label: string; selected: boolean; onPress: () => void; /** Board 2h: an × on the selected chip. */ removable?: boolean };
 
-/** The chip rail: dark when on, a hairline outline when off. */
+/** The chip rail: yellow when on, white when off (Market C). */
 export function MarketChips({ chips }: { chips: MarketChip[] }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chips}>
@@ -113,8 +113,8 @@ export function MarketChips({ chips }: { chips: MarketChip[] }) {
           style={[s.chip, c.selected ? s.chipOn : s.chipOff]}
           pressedStyle={s.pressed}
         >
-          <Text style={[s.chipText, c.selected && { color: rd.white }]}>{c.label}</Text>
-          {c.selected && c.removable ? <RdClose size={13} color={rd.white} /> : null}
+          <Text style={s.chipText}>{c.label}</Text>
+          {c.selected && c.removable ? <RdClose size={13} color={rd.ink} /> : null}
         </Tappable>
       ))}
     </ScrollView>
@@ -125,12 +125,16 @@ const s = StyleSheet.create({
   opener: { flex: 1, alignSelf: "stretch", justifyContent: "center" },
   openerText: { fontFamily: rf.regular, fontSize: 14.5, color: rd.ink },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
+  // Market C (john, 2 Dec 2026): a dashed box on the paper.
   field: {
     flex: 1,
     minWidth: 0,
-    height: 42,
-    borderRadius: 999,
-    backgroundColor: rd.field,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    borderColor: "#e0d3b8",
+    backgroundColor: "#fffdf6",
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -142,7 +146,7 @@ const s = StyleSheet.create({
   filter: {
     width: 32,
     height: 32,
-    borderRadius: 16,
+    borderRadius: 9,
     backgroundColor: rd.white,
     alignItems: "center",
     justifyContent: "center",
@@ -159,19 +163,34 @@ const s = StyleSheet.create({
     borderColor: rd.white,
   },
   pressed: { opacity: 0.7 },
-  toggle: { flexDirection: "row", backgroundColor: rd.field, borderRadius: 999, padding: 3 },
-  seg: { width: 40, height: 36, borderRadius: 999, alignItems: "center", justifyContent: "center" },
-  segOn: {
+  toggle: {
+    flexDirection: "row",
     backgroundColor: rd.white,
-    shadowColor: rd.ink,
-    shadowOpacity: 0.12,
-    shadowRadius: 2,
+    borderRadius: 12,
+    padding: 3,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  seg: { width: 36, height: 38, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  segOn: { backgroundColor: rd.yellow },
+  chips: { gap: 8, paddingHorizontal: 14, paddingVertical: 3 },
+  chip: {
+    borderRadius: 999,
+    paddingHorizontal: 13,
+    paddingVertical: 7,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
     shadowOffset: { width: 0, height: 1 },
     elevation: 1,
   },
-  chips: { gap: 8, paddingHorizontal: 14 },
-  chip: { borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 6 },
-  chipOn: { backgroundColor: rd.ink, borderColor: rd.ink },
-  chipOff: { borderColor: rd.chipLine },
+  chipOn: { backgroundColor: rd.yellow },
+  chipOff: { backgroundColor: rd.white },
   chipText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
 });
