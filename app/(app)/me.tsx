@@ -27,6 +27,7 @@ import { PremiumName } from "../../src/components/PremiumName";
 import { useLikedItems, likedCountLabel } from "../../src/api/liked";
 import { useActiveTrades } from "../../src/api/trades";
 import { businessCategoryLabel } from "../../src/lib/business-category";
+import { PAPER } from "../../src/components/paper-kit";
 import { rd } from "../../src/theme/redesign";
 import { SheetRow, SheetRows, SheetShell } from "../../src/components/sheet-ui";
 import { joinedLabel, RdProfileBar, RdProfileHeader, RdReviewRow, RdReviewStrip, RdReviewSummary, RdShelf, type RdTile } from "../../src/components/profile/RdProfile";
@@ -194,7 +195,7 @@ export default function ProfileScreen() {
         ribbon={tierLabel(profile?.reputation.tier ?? null)}
         since={profile?.user.createdAt ? joinedLabel(profile.user.createdAt) : null}
         bio={profile?.user.bio?.trim() || null}
-        chips={personChips({ idVerified, tier: profile?.reputation.tier ?? null, location: null })}
+        chips={personChips({ idVerified, tier: profile?.reputation.tier ?? null, location: profile?.user.location ?? null })}
         actions={{
           left: { label: "Post an item", filled: true, onPress: () => router.push("/post-item") },
           right: { label: "Edit profile", onPress: () => router.push("/edit-profile") },
@@ -668,7 +669,7 @@ function ReviewAvatar({ uri, name, dark }: { uri: string | null; name: string; d
 
 function RatingStars({ dark, rating, size = 13 }: { dark: boolean; rating: number; size?: number }) {
   const palette = dark ? darkColors : lightColors;
-  return <View style={s.stars}>{[1, 2, 3, 4, 5].map((star) => <Ionicons key={star} name="star" size={size} color={star <= rating ? "#E0A526" : palette.divider} />)}</View>;
+  return <View style={s.stars}>{[1, 2, 3, 4, 5].map((star) => <Ionicons key={star} name="star" size={size} color={star <= rating ? "#e2a400" : palette.divider} />)}</View>;
 }
 
 
@@ -872,7 +873,7 @@ export function Avatar({ uri, name }: { uri: string | null; name: string }) {
 
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.surface },
-  screenWhite: { flex: 1, backgroundColor: rd.white },
+  screenWhite: { flex: 1, backgroundColor: PAPER },
   moreTiles: { alignSelf: "center", paddingVertical: 10, paddingHorizontal: 16, marginTop: 4 },
   moreTilesText: { fontFamily: font.sansSemi, fontSize: 14, color: rd.green },
   skeletonHeader: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 },

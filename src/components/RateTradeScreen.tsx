@@ -219,7 +219,7 @@ export default function RateTradeScreen() {
               accessibilityLabel={`${value} star${value === 1 ? "" : "s"}`}
               style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
             >
-              <Ionicons name={value <= shown ? "star" : "star-outline"} size={36} color={value <= shown ? rd.gold : "#c9d1c3"} />
+              <Ionicons name={value <= shown ? "star" : "star-outline"} size={36} color={value <= shown ? "#e2a400" : "#c9d1c3"} />
             </Pressable>
           ))}
         </View>

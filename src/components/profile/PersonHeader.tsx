@@ -191,7 +191,7 @@ const s = StyleSheet.create({
   tier: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
   tierText: { fontSize: 12, fontWeight: "600" },
   rating: { fontSize: 17, fontFamily: font.sansBold },
-  star: { color: "#E0A526" },
+  star: { color: "#e2a400" },
   ratingCount: { fontSize: 13, fontFamily: font.sans },
   place: { fontSize: 13 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "stretch" },

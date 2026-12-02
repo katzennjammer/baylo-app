@@ -13,6 +13,8 @@ import { activeLabel, isOnline } from "../../lib/presence";
 import { RdBack, RdCheckBadge, RdPin, RdSearch } from "../market/glyphs";
 import { Tappable } from "../Tappable";
 import { RdCamera, RdForward, RdGear, RdLeaf, RdStars } from "./glyphs";
+import { LinearGradient } from "expo-linear-gradient";
+import { PAPER, Ticket } from "../paper-kit";
 
 /**
  * THE REDESIGNED PROFILE (boards 7, 7b and 8, phase 5).
@@ -157,6 +159,8 @@ export function RdProfileHeader({
         <View style={[s.cover, { backgroundColor: cover.bg ?? rd.green }]}>
           {cover.uri ? <Image source={{ uri: sizedImage(cover.uri, "card") }} contentFit="cover" style={StyleSheet.absoluteFill} accessibilityLabel="Cover photo" /> : null}
           {!cover.uri && cover.chiggy ? <Image source={MASCOT.leaf} contentFit="contain" style={s.coverChiggy} accessibilityLabel="Chiggy on the cover" /> : null}
+          {/* Cover A (2 Dec 2026): a taller cover that fades into the paper. */}
+          <LinearGradient colors={["rgba(251,247,238,0)", "rgba(251,247,238,0.95)"]} style={s.coverFade} pointerEvents="none" />
           {cover.note ? <Text style={s.coverNote}>{cover.note}</Text> : null}
           {cover.onEdit ? (
             <Tappable onPress={cover.onEdit} accessibilityRole="button" accessibilityLabel="Edit cover photo" style={s.coverEdit}>
@@ -303,11 +307,8 @@ export function RdProfileHeader({
 }
 
 function RdButton({ label, onPress, filled, disabled }: RdButtonSpec) {
-  return (
-    <Tappable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} style={[s.button, filled ? s.buttonFilled : null, disabled && { opacity: 0.6 }]}>
-      <Text style={[s.buttonText, filled && { color: rd.white }]} numberOfLines={1}>{label}</Text>
-    </Tappable>
-  );
+  // Style C: the filled button is a yellow ticket, the other a white one.
+  return <Ticket label={label} onPress={onPress} disabled={disabled} tone={filled ? "yellow" : "white"} height={46} style={s.button} />;
 }
 
 /* ───────────────────────────── badges ────────────────────────────── */
@@ -565,16 +566,17 @@ export function RdReviewSummary({ average, total, counts, tags }: { average: num
 const s = StyleSheet.create({
   faceFallback: { alignItems: "center", justifyContent: "center" },
 
-  bar: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingBottom: 8, backgroundColor: rd.white },
+  bar: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingBottom: 8, backgroundColor: PAPER },
   barButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   barDots: { fontFamily: rf.display, fontSize: 18, color: rd.ink, letterSpacing: 1 },
 
-  coverWrap: { height: 190 },
-  cover: { height: 150, overflow: "hidden", justifyContent: "flex-end" },
+  coverWrap: { height: 250 },
+  cover: { height: 210, overflow: "hidden", justifyContent: "flex-end" },
+  coverFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 64 },
   coverChiggy: { position: "absolute", right: 14, bottom: -16, width: 110, height: 136 },
   coverNote: { alignSelf: "flex-end", marginRight: 14, marginBottom: 10, color: "#e6ebe3", fontFamily: rf.semi, fontSize: 12 },
-  coverEdit: { position: "absolute", left: 12, bottom: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: rd.photoButton, alignItems: "center", justifyContent: "center" },
-  avatarRing: { position: "absolute", top: 58, alignSelf: "center", width: 132, height: 132, borderRadius: 66, borderWidth: 5, borderColor: rd.white, backgroundColor: rd.white },
+  coverEdit: { position: "absolute", left: 12, top: 12, width: 36, height: 36, borderRadius: 18, backgroundColor: rd.photoButton, alignItems: "center", justifyContent: "center" },
+  avatarRing: { position: "absolute", top: 118, alignSelf: "center", width: 132, height: 132, borderRadius: 66, borderWidth: 5, borderColor: rd.white, backgroundColor: rd.white },
   // Above the ribbon, so it never covers the tier text (john, 1 Dec 2026).
   avatarEdit: { position: "absolute", right: -6, bottom: 22, width: 34, height: 34, borderRadius: 17, backgroundColor: rd.control, borderWidth: 3, borderColor: rd.white, alignItems: "center", justifyContent: "center" },
 
@@ -584,7 +586,7 @@ const s = StyleSheet.create({
   rateLine: { fontFamily: rf.regular, fontSize: 13.5, color: rd.ink2, textAlign: "center" },
   activeLine: { fontFamily: rf.medium, fontSize: 12.5, color: rd.muted, textAlign: "center", marginTop: 2 },
   activeNow: { color: rd.green },
-  rateStar: { color: "#e2b93b", fontSize: 14 },
+  rateStar: { color: "#e2a400", fontSize: 14 },
   rateNum: { fontFamily: rf.bold, color: rd.ink },
   followLine: { fontFamily: rf.regular, fontSize: 14, color: rd.ink2, textAlign: "center", marginTop: 2 },
   followNum: { fontFamily: rf.bold, color: rd.green },
@@ -597,15 +599,13 @@ const s = StyleSheet.create({
   tipArrow: { width: 0, height: 0, borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: 6, borderLeftColor: "transparent", borderRightColor: "transparent", borderTopColor: rd.ink },
   bio: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2, textAlign: "center" },
   chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 6, marginTop: 2 },
-  chip: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: rd.lineSoft, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: rd.white, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
   chipGold: { backgroundColor: "#fdf3cf" },
   chipText: { fontFamily: rf.semi, fontSize: 12.5, color: rd.ink },
 
   actions: { flexDirection: "row", gap: 8, paddingTop: 14, paddingHorizontal: 16 },
-  button: { flex: 1, minWidth: 0, backgroundColor: rd.control, borderRadius: 10, paddingVertical: 11, alignItems: "center", justifyContent: "center" },
-  buttonFilled: { backgroundColor: rd.green },
-  buttonText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
-  moreButton: { width: 52, backgroundColor: rd.control, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  button: { flex: 1, minWidth: 0 },
+  moreButton: { width: 52, height: 46, backgroundColor: rd.white, borderRadius: 10, borderWidth: 1.5, borderColor: "#e0d3b8", borderStyle: "dashed", alignItems: "center", justifyContent: "center" },
   moreDots: { fontFamily: rf.display, fontSize: 16, color: rd.ink, letterSpacing: 1 },
 
   badges: { paddingTop: 12, paddingHorizontal: 16 },
@@ -619,7 +619,7 @@ const s = StyleSheet.create({
 
   tabs: { flexDirection: "row", gap: 8, paddingTop: 14, paddingHorizontal: 16 },
   tab: { paddingVertical: 8, paddingHorizontal: 12 },
-  tabOn: { paddingVertical: 8, paddingHorizontal: 14, backgroundColor: rd.lineSoft, borderRadius: 999 },
+  tabOn: { paddingVertical: 8, paddingHorizontal: 14, backgroundColor: rd.yellow, borderRadius: 999 },
   tabText: { fontFamily: rf.semi, fontSize: 14, color: rd.muted },
   tabOnText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
 

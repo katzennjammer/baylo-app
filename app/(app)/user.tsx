@@ -18,6 +18,7 @@ import { ReportSheet } from "../../src/components/ReportSheet";
 import { SheetRow, SheetRows, SheetShell } from "../../src/components/sheet-ui";
 import { showDialog } from "../../src/components/dialog";
 import { businessCategoryLabel } from "../../src/lib/business-category";
+import { PAPER } from "../../src/components/paper-kit";
 import { rd, rf } from "../../src/theme/redesign";
 import { RdClose, RdSearch } from "../../src/components/market/glyphs";
 import { Tappable } from "../../src/components/Tappable";
@@ -62,12 +63,12 @@ export default function UserProfileScreen() {
 
   if (isOwnProfile) return null;
 
-  if (isPending) return <View style={[s.screen, { backgroundColor: rd.white }]}><RdProfileBar onBack={() => router.back()} buttons={[]} /><ProfileSkeleton dark={false} /></View>;
+  if (isPending) return <View style={[s.screen, { backgroundColor: PAPER }]}><RdProfileBar onBack={() => router.back()} buttons={[]} /><ProfileSkeleton dark={false} /></View>;
   if (isError || !data) {
     const unavailable = error instanceof ApiError && (error.status === 403 || error.status === 404);
     const canRetry = isError && !unavailable;
     return (
-      <View style={[s.screen, { backgroundColor: rd.white }]}>
+      <View style={[s.screen, { backgroundColor: PAPER }]}>
         <RdProfileBar onBack={() => router.back()} buttons={[]} />
         <MascotEmptyState
           pose="worry"
@@ -293,7 +294,7 @@ export default function UserProfileScreen() {
   return <>
   <FlatList<ProfileReview>
     ref={list}
-    style={[s.screen, { backgroundColor: rd.white, marginBottom: imeInset }]}
+    style={[s.screen, { backgroundColor: PAPER, marginBottom: imeInset }]}
     keyboardShouldPersistTaps="handled"
     data={tab === "reviews" ? reviews : []}
     keyExtractor={(r) => r.id}

@@ -186,7 +186,7 @@ const s = StyleSheet.create({
   factRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   fact: { fontFamily: rf.regular, fontSize: 13.5, color: rd.ink2 },
   factStrong: { fontFamily: rf.bold, color: rd.ink },
-  star: { color: "#e2b93b" },
+  star: { color: "#e2a400" },
   points: { fontFamily: rf.bold, color: rd.green },
   dot: { fontFamily: rf.regular, fontSize: 13.5, color: rd.muted },
   chipsScroll: { marginHorizontal: -16, flexGrow: 0, marginTop: 12 },
