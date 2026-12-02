@@ -746,10 +746,9 @@ export interface CreatedItem {
  * above that is saved as asked and PARKED in `PENDING_REVIEW` — the response's
  * `valueReview` says which, and the posted dialog repeats it.
  *
- * `description` falls back to the title server-side when it is empty, so the
- * wizard sends the title for it: the flow has no description field, and a
- * listing whose description is its own title reads better than one whose
- * description is the string "null".
+ * `description` is sent as typed, and may be blank: the server writes a
+ * standard listing's description from what it knows when it is blank or
+ * short (see src/post/auto-description.ts for the preview of it).
  */
 export async function createItem(input: CreateItemInput): Promise<CreatedItem> {
   const res = await request("/api/items", {

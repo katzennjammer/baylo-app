@@ -171,7 +171,7 @@ export function RdStepDetails({ titleRef, onFieldBlur, retryDetection, relist, o
               value={state.description ?? ""}
               onChangeText={(v) => dispatch({ type: "field/description", value: v })}
               onBlur={onFieldBlur}
-              placeholder="How it works, what's included, any marks"
+              placeholder="Leave blank and Baylo writes it from your details"
               maxLength={DESCRIPTION_MAX}
             />
           </View>

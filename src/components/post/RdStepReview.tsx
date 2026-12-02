@@ -6,6 +6,7 @@ import type { ActingOrg } from "../../api/organizations";
 import { useProfileMe } from "../../api/profile";
 import { bracketLabel, bracketOf } from "../../lib/brackets";
 import { effectiveValue, photoProblem, unitLabel, usePost } from "../../post/state";
+import { previewDescription } from "../../post/auto-description";
 import { rd, rf } from "../../theme/redesign";
 import { shortPlace } from "../profile/profile-data";
 import type { Item } from "../../api/types";
@@ -37,7 +38,19 @@ export function RdStepReview({ actingShop }: { actingShop?: ActingOrg }) {
   const name = actingShop?.name ?? user?.name ?? "You";
   const problems = state.photos.filter((p) => photoProblem(p) !== null).length;
   const bracket = value !== null ? bracketLabel(bracketOf(value)) : null;
-  const body = (state.description ?? "").trim() || state.title.trim();
+  // What the listing page will show: a standard listing's blank or short
+  // description is written out by the server, and previewed here the same way.
+  const body = state.isPerishable
+    ? (state.description ?? "").trim() || state.title.trim()
+    : previewDescription({
+        title: state.title,
+        description: state.description ?? "",
+        category: state.category,
+        condition: state.condition,
+        valueLeaves: value,
+        included: state.included ?? [],
+        wanted: state.wanted,
+      });
 
   const previewItem: Item = {
     id: "preview",
