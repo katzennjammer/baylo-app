@@ -5,6 +5,7 @@ import { Circle, Path, Rect } from "react-native-svg";
 import { CATEGORIES, CATEGORY_LABELS, type Category } from "../../api/post";
 import { rd, rf } from "../../theme/redesign";
 import { G } from "../market/glyphs";
+import { MINT, MINT_INK, PAPER, Ticket } from "../paper-kit";
 import { Tappable } from "../Tappable";
 
 /**
@@ -51,7 +52,7 @@ export function RdStepBar({ step }: { step: number }) {
         const on = i <= step;
         return (
           <View key={label} style={s.barCell}>
-            <View style={[s.barLine, { backgroundColor: on ? rd.green : "#dfe4da" }]} />
+            <View style={[s.barLine, { backgroundColor: on ? rd.green : "#e3dccb" }]} />
             <Text style={[s.barText, { color: on ? rd.green : rd.muted }]} numberOfLines={1}>{label}</Text>
           </View>
         );
@@ -73,7 +74,10 @@ export function RdPostHeader({ title, leading, onLeading, step, action }: {
         <Tappable onPress={onLeading} accessibilityRole="button" accessibilityLabel={leading === "close" ? "Close" : "Back"} style={s.headBtn}>
           {leading === "close" ? <PostClose /> : <PostBack />}
         </Tappable>
-        <Text style={s.headTitle} numberOfLines={1}>{title}</Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={s.headStep}>{`STEP ${step + 1} OF 5`}</Text>
+          <Text style={s.headTitle} numberOfLines={1}>{title}</Text>
+        </View>
         {action ? (
           <Tappable onPress={action.disabled ? undefined : action.onPress} disabled={action.disabled} accessibilityRole="button" style={s.headAction}>
             <Text style={[s.headActionText, action.disabled && { color: rd.muted }]}>{action.label}</Text>
@@ -89,13 +93,9 @@ export function RdPostFooter({ children, safeBottom }: { children: React.ReactNo
   return <View style={[s.foot, { paddingBottom: Math.max(18, safeBottom + 8) }]}>{children}</View>;
 }
 
+/** The yellow ticket (style C). */
 export function RdPrimary({ label, onPress, disabled, icon, style }: { label: string; onPress: () => void; disabled?: boolean; icon?: React.ReactNode; style?: StyleProp<ViewStyle> }) {
-  return (
-    <Tappable onPress={disabled ? undefined : onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled: !!disabled }} style={[s.primary, disabled && s.primaryOff, style]}>
-      {icon}
-      <Text style={[s.primaryText, disabled && { color: rd.muted }]}>{label}</Text>
-    </Tappable>
-  );
+  return <Ticket label={label} onPress={onPress} disabled={disabled} icon={icon} style={style} />;
 }
 
 export function RdLabel({ children, note }: { children: string; note?: string }) {
@@ -107,13 +107,13 @@ export function RdLabel({ children, note }: { children: string; note?: string })
   );
 }
 
-/** A pill: black when on, outlined when off. */
+/** A pill: mint with a tick when on, dashed when off (style C). */
 export function RdChip({ label, on, onPress, small, disabled, icon }: { label: string; on: boolean; onPress: () => void; small?: boolean; disabled?: boolean; icon?: React.ComponentProps<typeof Ionicons>["name"] }) {
   return (
     <Tappable onPress={disabled ? undefined : onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ selected: on, disabled: !!disabled }}
       style={[s.chip, small && s.chipSmall, on ? s.chipOn : s.chipOff, disabled && { opacity: 0.45 }, icon && s.chipIconRow]}>
-      {icon ? <Ionicons name={icon} size={16} color={on ? rd.white : rd.green} /> : null}
-      <Text style={[s.chipText, small && { fontSize: 13.5 }, on && { color: rd.white }]}>{label}</Text>
+      {icon ? <Ionicons name={icon} size={16} color={on ? MINT_INK : rd.green} /> : null}
+      <Text style={[s.chipText, small && { fontSize: 13.5 }, on && { color: MINT_INK }]}>{on && !icon ? `✓ ${label}` : label}</Text>
     </Tappable>
   );
 }
@@ -126,8 +126,8 @@ export function RdBoxes<T extends string | number>({ options, value, onChange, t
         const on = o.value === value;
         return (
           <Tappable key={String(o.value)} onPress={() => onChange(o.value)} accessibilityRole="radio" accessibilityState={{ selected: on }}
-            style={[s.box, tall && { paddingVertical: 11 }, on ? s.chipOn : s.chipOff]}>
-            <Text style={[s.boxText, tall && { fontSize: 14 }, on && { color: rd.white }]} numberOfLines={1}>{o.label}</Text>
+            style={[s.box, tall && { paddingVertical: 11 }, on ? s.boxOn : s.chipOff]}>
+            <Text style={[s.boxText, tall && { fontSize: 14 }]} numberOfLines={1}>{o.label}</Text>
           </Tappable>
         );
       })}
@@ -135,7 +135,7 @@ export function RdBoxes<T extends string | number>({ options, value, onChange, t
   );
 }
 
-/** The grey two-way switch: Standard item / Perishable. */
+/** The two-way switch: Standard item / Perishable. Yellow when chosen. */
 export function RdSegment<T extends string>({ options, value, onChange }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
     <View style={s.seg} accessibilityRole="radiogroup">
@@ -210,35 +210,34 @@ export const rdPost = StyleSheet.create({
 });
 
 const s = StyleSheet.create({
-  head: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 8, paddingLeft: 4, paddingRight: 12, borderBottomWidth: 1, borderBottomColor: rd.line },
-  headBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  headTitle: { flex: 1, fontFamily: rf.bold, fontSize: 18, color: rd.ink },
+  head: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 8, paddingLeft: 8, paddingRight: 14 },
+  headBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: rd.white, alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.1, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  headStep: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 0.5, color: "#7a5a00" },
+  headTitle: { fontFamily: rf.display, fontSize: 22, lineHeight: 26, color: rd.ink },
   headAction: { minHeight: 44, justifyContent: "center", paddingLeft: 8 },
   headActionText: { fontFamily: rf.semi, fontSize: 14, color: rd.green },
   bar: { flexDirection: "row", gap: 6, paddingTop: 10, paddingHorizontal: 16 },
   barCell: { flex: 1, minWidth: 0, gap: 4 },
-  barLine: { height: 4, borderRadius: 2 },
+  barLine: { height: 6, borderTopRightRadius: 6, borderBottomLeftRadius: 6 },
   barText: { fontFamily: rf.semi, fontSize: 12 },
-  foot: { paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: rd.line, gap: 6, backgroundColor: rd.white },
-  primary: { flexDirection: "row", gap: 8, alignItems: "center", justifyContent: "center", backgroundColor: rd.green, borderRadius: 12, paddingVertical: 14 },
-  primaryOff: { backgroundColor: rd.control },
-  primaryText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
-  label: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  foot: { paddingTop: 12, paddingHorizontal: 16, gap: 6, backgroundColor: PAPER },
+  label: { fontFamily: rf.bold, fontSize: 13, color: "#5a5f55" },
   labelNote: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
-  chip: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 1 },
+  chip: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, borderWidth: 1.5 },
   chipSmall: { paddingVertical: 7, paddingHorizontal: 12 },
   chipIconRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 11 },
-  chipOn: { backgroundColor: rd.ink, borderColor: rd.ink },
-  chipOff: { backgroundColor: rd.white, borderColor: rd.chipLine },
+  chipOn: { backgroundColor: MINT, borderColor: MINT },
+  chipOff: { backgroundColor: "#fffdf6", borderColor: "#e0d3b8", borderStyle: "dashed" },
+  boxOn: { backgroundColor: rd.yellow, borderColor: "#c9a42a" },
   chipText: { fontFamily: rf.semi, fontSize: 14, color: rd.ink },
   boxes: { flexDirection: "row", gap: 6, flex: 1 },
-  box: { flex: 1, minWidth: 0, borderRadius: 10, borderWidth: 1, paddingVertical: 9, alignItems: "center", justifyContent: "center" },
+  box: { flex: 1, minWidth: 0, borderRadius: 10, borderWidth: 1.5, paddingVertical: 9, alignItems: "center", justifyContent: "center" },
   boxText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink },
-  seg: { flexDirection: "row", backgroundColor: rd.lineSoft, borderRadius: 12, padding: 4 },
+  seg: { flexDirection: "row", backgroundColor: rd.white, borderRadius: 12, padding: 4 },
   segBtn: { flex: 1, borderRadius: 9, paddingVertical: 9, alignItems: "center" },
-  segOn: { backgroundColor: rd.white, shadowColor: rd.ink, shadowOpacity: 0.12, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  segOn: { backgroundColor: rd.yellow },
   segText: { fontFamily: rf.semi, fontSize: 14, color: rd.ink2 },
-  input: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 12, fontFamily: rf.regular, fontSize: 15, color: rd.ink },
+  input: { borderWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8", backgroundColor: "#fffdf6", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontFamily: rf.regular, fontSize: 15, color: rd.ink },
   link: { fontFamily: rf.semi, fontSize: 14, color: rd.green },
   scrim: { flex: 1, backgroundColor: rd.sheetScrim, justifyContent: "flex-end" },
   sheet: { backgroundColor: rd.white, borderTopLeftRadius: 18, borderTopRightRadius: 18, paddingTop: 8, paddingBottom: 18, maxHeight: "78%" },

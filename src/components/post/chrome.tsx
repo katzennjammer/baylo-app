@@ -15,6 +15,7 @@ import {
   tick,
   type Board,
 } from "../../theme/post-tokens";
+import { PAPER, PaperDots } from "../paper-kit";
 
 /**
  * The chrome every step wears, and the geometry that makes the tick rail mean
@@ -356,13 +357,15 @@ export function PostScreenHost({
     <View
       style={{
         flex: 1,
-        backgroundColor: "#ffffff",
+        // Style C (2 Dec 2026): the posting steps sit on the dotted paper.
+        backgroundColor: PAPER,
         // The spec's 44 is the canvas's status bar. A real inset wins where it
         // is larger (a notch) and the 44 holds where the device reports none.
         paddingTop: Math.max(insets.top, chrome.statusBar),
         marginBottom: imeInset,
       }}
     >
+      <PaperDots />
       {children}
     </View>
   );

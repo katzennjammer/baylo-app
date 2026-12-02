@@ -273,6 +273,27 @@ export function Stamp({ label, color = rd.green, rotate = -6, size = 11, style }
   );
 }
 
+/** The purple tag that marks what Baylo's AI did: "Photo check", "AI price check". */
+export function AiTag({ label }: { label: string }) {
+  return (
+    <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: PURPLE_WASH, borderRadius: 999, paddingLeft: 7, paddingRight: 9, paddingVertical: 3 }}>
+      <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
+        <Path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" stroke={PURPLE} strokeWidth={2} strokeLinejoin="round" />
+      </Svg>
+      <Text style={{ fontFamily: rf.bold, fontSize: 11, letterSpacing: 0.3, color: PURPLE }}>{label}</Text>
+    </View>
+  );
+}
+
+/** The card the AI's work sits in: white, with a lilac edge. */
+export const aiCard: ViewStyle = {
+  backgroundColor: "#fff",
+  borderRadius: 14,
+  borderWidth: 2,
+  borderColor: "#e9d9f7",
+  padding: 10,
+};
+
 /** A yellow sticky note, slightly tilted. */
 export function PaperNote({ children, style, color = NOTE }: { children: ReactNode; style?: StyleProp<ViewStyle>; color?: string }) {
   return <View style={[styles.note, { backgroundColor: color }, style]}>{children}</View>;
