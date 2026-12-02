@@ -28,6 +28,7 @@ import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LoginBackground } from "./LoginBackground";
+import { PAPER, PaperDots } from "./paper-kit";
 import { Tappable } from "./Tappable";
 import {
   AlertIcon,
@@ -308,7 +309,7 @@ export function AuthScreen({
   const keyboardInset = Math.max(0, grossOverlap - givenBack);
 
   const board = authBoard(width);
-  const restTop = Math.max(0, band - (look === "board" ? 18 : authSize.overlap));
+  const restTop = look === "board" ? band : Math.max(0, band - authSize.overlap);
 
   // 0 at rest, 1 with the IME up. One value drives the sheet's top, the sheet's
   // corners and the band content's opacity, so the three cannot disagree.
@@ -347,10 +348,16 @@ export function AuthScreen({
   // viewport becomes shorter and scrolls the focused field into view; moving
   // the entire sheet to y=0 makes the form jump and makes the band disappear.
   const sheetTop = keyboardUp ? 0 : restTop;
-  const sheetRadius = look === "board" ? 20 : authRadius.sheet;
+  const sheetRadius = look === "board" ? 0 : authRadius.sheet;
+
+  // Style C (john, 2 Dec 2026): the board screens are drawn on the
+  // scrapbook's dotted paper, with no video. The band is the paper too, so the
+  // sheet is see-through and starts where the band ends.
+  const paper = look === "board";
+  const Shell = paper ? PaperShell : LoginBackground;
 
   return (
-    <LoginBackground
+    <Shell
       band={{ height: band, scrim: scrimStops[scrim] }}
       keyboardInset={keyboardInset}
       keyboardUp={keyboardUp}
@@ -383,7 +390,9 @@ export function AuthScreen({
                   right: 0,
                   top: 0,
                   height: band,
-                  opacity: 1,
+                  // On paper the sheet is see-through, so the band's content
+                  // has to go when the IME pulls the sheet up over it.
+                  opacity: look === "board" && keyboardUp ? 0 : 1,
                 }}
                 pointerEvents={keyboardUp ? "none" : "auto"}
               >
@@ -395,7 +404,7 @@ export function AuthScreen({
               style={{
                 flex: 1,
                 marginTop: sheetTop,
-                backgroundColor: sheetColor.surface,
+                backgroundColor: look === "board" ? (keyboardUp ? PAPER : "transparent") : sheetColor.surface,
                 borderTopLeftRadius: sheetRadius,
                 borderTopRightRadius: sheetRadius,
                 // The band content is a sibling ABOVE this in paint order at
@@ -439,7 +448,18 @@ export function AuthScreen({
           </View>
         </View>
       </Ctx.Provider>
-    </LoginBackground>
+    </Shell>
+  );
+}
+
+/** The paper behind a board screen, in LoginBackground's place. */
+function PaperShell({ children }: { children: React.ReactNode; band: unknown; keyboardInset: number; keyboardUp: boolean }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ flex: 1, backgroundColor: PAPER }}>
+      <PaperDots />
+      <View style={{ flex: 1, paddingTop: insets.top }}>{children}</View>
+    </View>
   );
 }
 

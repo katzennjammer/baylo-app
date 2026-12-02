@@ -1,65 +1,18 @@
 import { useEffect, useRef } from "react";
 import { Animated, StyleSheet, Text, View } from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
 
 import { Tappable } from "./Tappable";
-import { CheckIcon, PersonIcon, StoreIcon } from "./icons";
-import {
-  AuthScreen,
-  BandBackButton,
-  BandRow,
-  Body,
-  FooterPrompt,
-  Headline,
-  PrimaryButton,
-  Wordmark,
-  bandHeight,
-  gap,
-  keyboardRule,
-} from "./auth-sheet";
-import { ApiUrlGear } from "./ApiUrlGear";
-import { authText, authType, sheetColor } from "../theme/auth-sheet-tokens";
-import { color, dark } from "../theme/tokens";
+import { AuthScreen } from "./auth-sheet";
+import { BOARD_SHEET, BoardBand, BoardLink, BoardPrimary } from "./auth-board";
+import { CHIGGY, PAPER_INK2 } from "./paper-kit";
+import { rd, rf } from "../theme/redesign";
 
 /**
- * The account-type step: individual trader, or organisation.
- *
- * ── IT COMES FIRST, BEFORE ANY PERSONAL DETAILS ─────────────────────────────
- *
- * Until 24 Sep 2026 this sat AFTER the register form, once the account already
- * existed. It now opens signup, because the answer changes the form that
- * follows: an MSME is asked for the OWNER's name and date of birth, then
- * carries on into the business details. Asking afterwards meant a shop owner
- * filled in a generic "Full name" without knowing whose name was wanted.
- *
- * Nothing is created by this screen. It is a choice held in the register
- * screen's state, so Back from the form returns here with the choice intact,
- * and nothing needs undoing if the person leaves.
- *
- * It is a separate top-level screen, not a branch inside RegisterForm, for the
- * reason register.tsx documents under "ONE TREE, NOT TWO": the form's five
- * TextInputs are reconciled by position, and swapping its children array
- * unmounts them all. A different screen returned from the parent is safe.
- *
- * ── INDIVIDUAL IS NOT THE DEFAULT, AND NEITHER IS ORGANISATION ──────────────
- *
- * Nothing is preselected and Continue stays disabled until one is tapped. A
- * preselected Individual would be chosen by everyone who taps past this screen
- * without reading it, including the shop owners this feature exists for — and
- * they would find out months later, from a profile that shows a round avatar
- * and a trust tier. It is two taps for everybody instead of one tap for most
- * and a wrong account for some.
- *
- * ── THE CARDS SAY WHAT IS DIFFERENT, NOT WHAT IS BETTER ─────────────────────
- *
- * An organisation is not an upgrade. It trades on exactly the same terms, holds
- * Leaves the same way and pays the same bridging fees; what it gets is a shop
- * identity to post and trade under and, after a document check, a badge. The
- * copy says that, because a card that reads as a premium tier gets picked by
- * individuals who then cannot verify a business they do not have. The same
- * goes for the badges: the two tints tell the options apart, and neither is
- * the "better" colour.
+ * "What kind of account?", the first screen of sign-up (style C, john,
+ * 2 Dec 2026): it is back in front of the form, which lost its Personal / Shop
+ * switch. Individual trader is picked unless they choose otherwise.
  */
-
 export type AccountType = "individual" | "organization";
 
 export function AccountTypeStep({
@@ -79,81 +32,70 @@ export function AccountTypeStep({
 }) {
   return (
     <AuthScreen
-      scrim="createAccount"
-      band={bandHeight.signIn}
-      padTop={keyboardRule.sheetPadTopSignIn}
+      look="board"
+      scrim="board"
+      band={300}
+      padTop={BOARD_SHEET.padTop}
       bandContent={
-        <BandRow
-          leading={<BandBackButton onPress={onBack} label="Back to sign in" />}
-          trailing={<ApiUrlGear variant="band" />}
-        >
-          <Wordmark />
-        </BandRow>
+        <BoardBand
+          title="What kind of account?"
+          sub="This decides how you appear to other traders. You can change it later."
+          onBack={onBack}
+          backLabel="Back to sign in"
+          mascot={CHIGGY.point}
+          layout="center"
+        />
       }
     >
-      <Headline variant="logIn">What kind of account?</Headline>
-
-      <View style={{ height: gap.headlineToBody }} />
-      <Body>This decides how you appear to other traders. You can change it later.</Body>
-
-      <View style={{ height: gap.bodyToControl.signIn }} />
-
-      <View accessibilityRole="radiogroup">
+      <View style={{ gap: 14 }} accessibilityRole="radiogroup">
         <AccountCard
           selected={value === "individual"}
           onPress={() => onChange("individual")}
           title="Individual trader"
-          body="Trade things you own, under your own name. A round photo, and a trust badge that grows with your completed trades."
+          body="Trade your own things. Most people pick this."
           tone="individual"
         />
-
-        <View style={{ height: gap.betweenInputs }} />
-
         <AccountCard
           selected={value === "organization"}
           onPress={() => onChange("organization")}
           title="Organization / MSME"
-          body="Trade as a shop or co-op. Once we have checked your business document, you can post and trade as your business and it gets a verified badge."
+          body="A shop or small business. You add DTI details next."
           tone="organization"
         />
       </View>
 
-      <View style={{ flexGrow: 1 }} />
-      <View style={{ height: gap.declarationToPrimary }} />
-
-      <PrimaryButton
-        label="Continue"
-        onPress={onContinue}
-        // Disabled until something is chosen. See the note above on why
-        // neither option is preselected.
-        disabled={value === null}
-      />
-
-      <FooterPrompt prompt="Not sure yet?" label="Decide later" onPress={onSkip} />
+      <View style={{ flexGrow: 1, minHeight: 24 }} />
+      <BoardPrimary label="Continue" onPress={onContinue} disabled={value === null} />
+      <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", marginTop: 12, marginBottom: 8 }}>
+        <Text style={{ fontFamily: rf.regular, fontSize: 14, color: rd.ink }}>Not sure yet? </Text>
+        <BoardLink label="Decide later" onPress={onSkip} />
+      </View>
     </AuthScreen>
   );
 }
 
-/**
- * One choice.
- *
- * A TAPPABLE CARD, not a radio row. The difference between these two is a
- * paragraph each, and a radio list with two paragraphs beside it reads as a
- * settings screen — something to be adjusted rather than decided. The whole
- * card is the target, which is also the only way the body text is tappable.
- *
- * THE LOOK IS BORROWED, NOT INVENTED. The icon sits in a filled circle the way
- * the storefront header and the org switcher draw a missing logo, and the two
- * tints already exist: the pale green wash for a person, and the dark
- * Exclusive-tile surface with its light green for a business. The selected
- * card takes the Boost button's treatment — forest border on a green-wash fill
- * — which is pale enough not to compete with the solid green Continue below.
- *
- * The radio on the right is what animates: its forest dot springs in with a
- * check, and the badge swells slightly with it. Both run on the native driver.
- * Border and fill switch instantly, because the native driver cannot animate
- * colour.
- */
+function PersonGlyph() {
+  return (
+    <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
+      <Circle cx={12} cy={8} r={4} stroke={rd.green} strokeWidth={2.2} />
+      <Path d="M4 21c1-4 4.5-6 8-6s7 2 8 6" stroke={rd.green} strokeWidth={2.2} strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+function ShopGlyph() {
+  return (
+    <Svg width={26} height={26} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M3 9l2-5h14l2 5M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0zM5 13v8h14v-8M10 21v-5h4v5"
+        stroke="#7a3fb0"
+        strokeWidth={2.2}
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
 function AccountCard({
   selected,
   onPress,
@@ -178,9 +120,6 @@ function AccountCard({
     }).start();
   }, [selected, progress]);
 
-  const badge = BADGE[tone];
-  const Icon = tone === "organization" ? StoreIcon : PersonIcon;
-
   return (
     <Tappable
       onPress={onPress}
@@ -188,103 +127,80 @@ function AccountCard({
       accessibilityState={{ selected, checked: selected }}
       accessibilityLabel={`${title}. ${body}`}
       style={[s.card, selected ? s.cardSelected : null]}
-      pressedStyle={selected ? s.cardSelectedPressed : s.cardPressed}
+      pressedStyle={{ opacity: 0.85 }}
     >
       <Animated.View
         style={[
-          s.badge,
-          {
-            backgroundColor: badge.fill,
-            transform: [
-              { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) },
-            ],
-          },
+          s.sticker,
+          { transform: [{ rotate: "-6deg" }, { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] },
         ]}
       >
-        <Icon size={24} stroke={1.7} color={badge.ink} />
+        <View style={s.stitch} />
+        {tone === "organization" ? <ShopGlyph /> : <PersonGlyph />}
       </Animated.View>
 
       <View style={{ flex: 1 }}>
-        <Text style={[authText(authType.inputValue), { color: sheetColor.ink }]}>{title}</Text>
-        <View style={{ height: 4 }} />
-        <Text style={[authText(authType.legal), { color: sheetColor.body }]}>{body}</Text>
+        <Text style={{ fontFamily: rf.bold, fontSize: 15, color: rd.ink }}>{title}</Text>
+        <Text style={{ fontFamily: rf.regular, fontSize: 12.5, lineHeight: 17, color: PAPER_INK2, marginTop: 2 }}>{body}</Text>
       </View>
 
-      <View style={[s.radio, selected ? s.radioSelected : null]}>
-        <Animated.View
-          style={[
-            s.radioDot,
-            {
-              opacity: progress,
-              transform: [
-                { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) },
-              ],
-            },
-          ]}
-        >
-          <CheckIcon size={14} stroke={2.4} color={color.surface} />
-        </Animated.View>
+      <View style={[s.radio, selected ? s.radioOn : null]}>
+        {selected ? <View style={s.radioDot} /> : null}
       </View>
     </Tappable>
   );
 }
 
-/** Badge tint per option. Both pairs already exist elsewhere — see AccountCard. */
-const BADGE: Record<AccountType, { fill: string; ink: string }> = {
-  individual: { fill: color.greenWash, ink: color.forest },
-  organization: { fill: dark.surface, ink: dark.green },
-};
-
-const RADIO = 22;
-
 const s = StyleSheet.create({
   card: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 14,
-    padding: 16,
-    borderRadius: 16,
-    // Always 2px, so selecting a card never shifts its contents by a pixel.
-    borderWidth: 2,
-    borderColor: color.controlLine,
-    backgroundColor: sheetColor.surface,
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: "#fff",
+    shadowColor: "#503c14",
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+    borderWidth: 2.5,
+    borderColor: "transparent",
   },
-  cardSelected: {
-    borderColor: color.forest,
-    backgroundColor: color.greenWash,
-  },
-  cardPressed: { backgroundColor: sheetColor.pressedSurface },
-  cardSelectedPressed: { backgroundColor: color.greenLine },
-  badge: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  cardSelected: { borderColor: rd.yellow, backgroundColor: "#fffbea" },
+  sticker: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: "#fff",
     alignItems: "center",
     justifyContent: "center",
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  stitch: {
+    position: "absolute",
+    left: 5,
+    top: 5,
+    right: 5,
+    bottom: 5,
+    borderRadius: 21,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    borderColor: "#d9cfb8",
   },
   radio: {
-    width: RADIO,
-    height: RADIO,
-    marginTop: 1,
-    borderRadius: RADIO / 2,
-    borderWidth: 1.5,
-    borderColor: color.controlLineStrong,
-    backgroundColor: sheetColor.surface,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 2,
+    borderColor: "#b9ad92",
     alignItems: "center",
     justifyContent: "center",
   },
-  radioSelected: { borderColor: color.forest },
-  // Covers the ring exactly (hence the -1.5 offsets), so a selected radio is a
-  // solid forest disc rather than a dot inside a ring.
-  radioDot: {
-    position: "absolute",
-    top: -1.5,
-    left: -1.5,
-    width: RADIO,
-    height: RADIO,
-    borderRadius: RADIO / 2,
-    backgroundColor: color.forest,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  radioOn: { borderColor: "#7a5a00", backgroundColor: "#fff" },
+  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: rd.yellow },
 });

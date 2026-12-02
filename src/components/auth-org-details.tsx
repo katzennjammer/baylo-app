@@ -10,6 +10,7 @@ import {
   type BusinessCategoryOption,
 } from "../api/organizations";
 import { Tappable } from "./Tappable";
+import { MASCOT } from "../media/mascots";
 import { ChevronLeftIcon, StoreIcon } from "./icons";
 import { AuthFieldsProvider, AuthScreen } from "./auth-sheet";
 import {
@@ -314,6 +315,8 @@ export function OrgDetailsStep({
           title="Register your shop"
           sub="Your account is made. Now the shop."
           step="Step 2 of 2"
+          mascot={MASCOT.celebrate}
+          layout="row"
         />
       }
     >
