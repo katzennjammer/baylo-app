@@ -215,7 +215,7 @@ export default function PremiumScreen() {
 
           {active ? (
             <Tappable onPress={close} accessibilityRole="button" accessibilityLabel="Done" style={[s.button, s.done]} pressedStyle={{ opacity: 0.85 }}>
-              <Text style={[s.buttonText, { color: rd.white }]}>Done</Text>
+              <Text style={[s.buttonText, { color: rd.ink }]}>Done</Text>
             </Tappable>
           ) : (
             <>
@@ -357,7 +357,7 @@ const s = StyleSheet.create({
   priceText: { fontFamily: rf.display, fontSize: 26, color: rd.ink },
   priceTerm: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
   button: { backgroundColor: rd.control, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
-  done: { backgroundColor: rd.green, marginTop: 4 },
+  done: { backgroundColor: rd.yellow, marginTop: 4 },
   buttonText: { fontFamily: rf.bold, fontSize: 16 },
   footnote: { fontFamily: rf.regular, fontSize: 12, lineHeight: 16, color: rd.muted, textAlign: "center", marginTop: -4 },
   pill: { alignSelf: "flex-start", marginTop: 10, paddingHorizontal: 10, height: 26, borderRadius: 13, justifyContent: "center" },

@@ -378,7 +378,7 @@ function NotificationRow({
     ) : kind === "offer" && wasUnread && target && !later ? (
       <View style={st.actions}>
         <Tappable onPress={() => onOpen(target)} accessibilityRole="button" style={[st.btn, st.btnGreen]} pressedStyle={{ opacity: 0.85 }}>
-          <Text style={[st.btnText, { color: rd.white }]}>See offer</Text>
+          <Text style={st.btnText}>See offer</Text>
         </Tappable>
         <Tappable onPress={() => setLater(true)} accessibilityRole="button" style={st.btn} pressedStyle={{ opacity: 0.85 }}>
           <Text style={st.btnText}>Later</Text>
@@ -509,7 +509,7 @@ function RelistButton({ itemId }: { itemId: string }) {
 
   return (
     <Tappable onPress={() => void relist()} accessibilityRole="button" accessibilityLabel="Relist" style={[st.btn, st.btnGreen]} pressedStyle={{ opacity: 0.85 }}>
-      <Text style={[st.btnText, { color: rd.white }]}>{busy ? "Opening…" : "Relist"}</Text>
+      <Text style={st.btnText}>{busy ? "Opening…" : "Relist"}</Text>
     </Tappable>
   );
 }
@@ -574,6 +574,6 @@ const st = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: rd.green, alignSelf: "center" },
   actions: { flexDirection: "row", gap: 8, marginTop: 8 },
   btn: { backgroundColor: rd.control, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 7 },
-  btnGreen: { backgroundColor: rd.green },
+  btnGreen: { backgroundColor: rd.yellow },
   btnText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
 });

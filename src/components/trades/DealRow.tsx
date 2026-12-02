@@ -66,8 +66,8 @@ export function DealRow({
       {primary || secondary ? (
         <View style={{ flexDirection: "row", gap: 8 }}>
           {primary ? (
-            <Tappable onPress={primary.onPress} accessibilityRole="button" style={[s.btn, { backgroundColor: rd.green }]} pressedStyle={{ opacity: 0.85 }}>
-              <Text style={[s.btnText, { color: rd.white }]} numberOfLines={1}>{primary.label}</Text>
+            <Tappable onPress={primary.onPress} accessibilityRole="button" style={[s.btn, { backgroundColor: rd.yellow }]} pressedStyle={{ opacity: 0.85 }}>
+              <Text style={[s.btnText, { color: rd.ink }]} numberOfLines={1}>{primary.label}</Text>
             </Tappable>
           ) : null}
           {secondary ? (

@@ -372,7 +372,7 @@ const styles = StyleSheet.create({
   headBack: { width: 40, height: 40, marginLeft: -8, alignItems: "center", justifyContent: "center" },
   h1: { flex: 1, fontFamily: rf.display, fontSize: 26, color: rd.ink },
   newBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
-  search: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#eef1ec", borderRadius: 999, paddingHorizontal: 14, height: 42 },
+  search: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 999, paddingHorizontal: 14, height: 42, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8", backgroundColor: "#fffdf6" },
   searchInput: { flex: 1, fontFamily: rf.regular, fontSize: 15, color: rd.ink, paddingVertical: 0 },
   strip: { gap: 14, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
   stripItem: { width: 62, alignItems: "center", gap: 4 },

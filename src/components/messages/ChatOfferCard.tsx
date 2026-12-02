@@ -170,8 +170,8 @@ const s = StyleSheet.create({
   note: { paddingHorizontal: 12, paddingTop: 8, fontFamily: rf.regular, fontSize: 13, color: rd.ink2 },
   actions: { gap: 6, padding: 12, borderTopWidth: 1, borderTopColor: rd.line },
   fee: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
-  btn: { backgroundColor: rd.green, borderRadius: 10, paddingVertical: 9, alignItems: "center" },
-  btnText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.white },
+  btn: { backgroundColor: rd.yellow, borderRadius: 10, paddingVertical: 9, alignItems: "center" },
+  btnText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
   openRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: rd.line },
   openText: { flex: 1, fontFamily: rf.bold, fontSize: 13.5, color: rd.green },
 });

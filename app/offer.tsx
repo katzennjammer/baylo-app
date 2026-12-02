@@ -58,6 +58,7 @@ import {
   offerType,
   textStyle,
 } from "../src/theme/offer-tokens";
+import { Ticket } from "../src/components/paper-kit";
 
 /**
  * The offer flow, bracket-based. One scrolling screen.
@@ -658,9 +659,7 @@ export default function OfferScreen() {
         {sending ? (
           <SendingButton label={copy.sending.label} />
         ) : (
-          <Tappable onPress={onPrimary} accessibilityRole="button" style={rs.send} pressedStyle={{ opacity: 0.85 }}>
-            <Text style={rs.sendText}>{proposerFee > 0 ? copy.button.sendWithFee(proposerFee) : "Send offer"}</Text>
-          </Tappable>
+          <Ticket label={proposerFee > 0 ? copy.button.sendWithFee(proposerFee) : "Send offer"} onPress={onPrimary} cutFrom={rd.white} />
         )}
         {footnote ? <Text style={rs.foot}>{footnote}</Text> : null}
       </View>
@@ -818,8 +817,10 @@ const rs = StyleSheet.create({
   hubText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink },
   struck: { textDecorationLine: "line-through" },
   input: {
-    borderWidth: 1,
-    borderColor: "#d5dbd0",
+    borderWidth: 2,
+    borderStyle: "dashed",
+    borderColor: "#e0d3b8",
+    backgroundColor: "#fffdf6",
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,

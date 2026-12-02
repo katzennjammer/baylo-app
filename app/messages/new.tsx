@@ -174,7 +174,7 @@ const s = StyleSheet.create({
   head: { height: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: 6, gap: 4 },
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   h1: { fontFamily: rf.display, fontSize: 22, color: rd.ink },
-  searchBar: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 12, height: 44, borderRadius: 12, backgroundColor: rd.field },
+  searchBar: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 12, height: 44, borderRadius: 12, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8", backgroundColor: "#fffdf6" },
   input: { flex: 1, fontFamily: rf.regular, fontSize: 15, color: rd.ink, paddingVertical: 0 },
   section: { fontFamily: rf.bold, fontSize: 13, color: rd.muted, marginHorizontal: 16, marginTop: 8, marginBottom: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 10 },

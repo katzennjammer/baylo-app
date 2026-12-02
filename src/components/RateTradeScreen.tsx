@@ -279,10 +279,10 @@ export default function RateTradeScreen() {
           <Pressable
             onPress={submitReview}
             disabled={submit.isPending || stars === 0}
-            style={[r.btn, { backgroundColor: rd.green, opacity: stars > 0 ? 1 : 0.5 }]}
+            style={[r.btn, { backgroundColor: rd.yellow, opacity: stars > 0 ? 1 : 0.5 }]}
             accessibilityRole="button"
           >
-            <Text style={[r.btnText, { color: rd.white }]}>{submit.isPending ? "Sending…" : "Submit review"}</Text>
+            <Text style={[r.btnText, { color: rd.ink }]}>{submit.isPending ? "Sending…" : "Submit review"}</Text>
           </Pressable>
         )}
       </View>
@@ -318,7 +318,7 @@ const r = StyleSheet.create({
   tagOn: { backgroundColor: rd.ink, borderColor: rd.ink },
   tagText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
   label: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
-  field: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 10, padding: 12, minHeight: 64, fontFamily: rf.regular, fontSize: 14.5, color: rd.ink },
+  field: { borderRadius: 10, padding: 12, minHeight: 64, fontFamily: rf.regular, fontSize: 14.5, color: rd.ink, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8", backgroundColor: "#fffdf6" },
   foot: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, textAlign: "center" },
   error: { fontFamily: rf.semi, fontSize: 13.5, color: rd.red, textAlign: "center" },
   bar: { paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: rd.line, gap: 8 },

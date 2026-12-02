@@ -856,6 +856,6 @@ const s = StyleSheet.create({
   tileMeta: { fontFamily: rf.regular, fontSize: 11.5, color: rd.muted },
   viewBtn: { backgroundColor: rd.control, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
   viewBtnText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
-  followBtn: { backgroundColor: rd.green, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
-  followBtnText: { fontFamily: rf.bold, fontSize: 13, color: "#fff" },
+  followBtn: { backgroundColor: rd.yellow, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
+  followBtnText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
 });

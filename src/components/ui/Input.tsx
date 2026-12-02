@@ -8,7 +8,7 @@ import {
   type ViewStyle,
 } from "react-native";
 
-import { border, dColor, radius, size, space, textStyle, type } from "../../theme/tokens";
+import { dColor, radius, size, space, textStyle, type } from "../../theme/tokens";
 
 export interface InputIconProps {
   size: number;
@@ -48,9 +48,11 @@ const styles = StyleSheet.create({
     minHeight: size.design.input,
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: dColor.searchSurface,
-    borderColor: dColor.divider,
-    borderWidth: border.d,
+    // Style C (2 Dec 2026): a dashed box on cream.
+    backgroundColor: "#fffdf6",
+    borderColor: "#e0d3b8",
+    borderWidth: 2,
+    borderStyle: "dashed",
     borderRadius: radius.dButton,
     paddingHorizontal: space.design.scale.sm,
   },

@@ -474,6 +474,6 @@ const s = StyleSheet.create({
   doneHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   filter: { fontFamily: rf.semi, fontSize: 13, color: rd.ink2 },
   section: { fontFamily: rf.bold, fontSize: 12.5, color: rd.muted, paddingTop: 2 },
-  rate: { backgroundColor: rd.green, borderRadius: 8, paddingVertical: 7, paddingHorizontal: 12 },
-  rateText: { fontFamily: rf.bold, fontSize: 13, color: rd.white },
+  rate: { backgroundColor: rd.yellow, borderRadius: 8, paddingVertical: 7, paddingHorizontal: 12 },
+  rateText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
 });

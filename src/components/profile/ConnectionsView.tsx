@@ -167,7 +167,7 @@ const s = StyleSheet.create({
   tabTextOn: { color: rd.white },
   tabNum: { fontFamily: rf.bold },
   body: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
-  search: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: rd.control, borderRadius: 999, paddingHorizontal: 14, height: 42 },
+  search: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 999, paddingHorizontal: 14, height: 42, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8", backgroundColor: "#fffdf6" },
   searchInput: { flex: 1, fontFamily: rf.regular, fontSize: 14.5, color: rd.ink, paddingVertical: 0 },
   none: { fontFamily: rf.regular, fontSize: 14, color: rd.muted, textAlign: "center", marginTop: 20 },
   section: { gap: 6 },

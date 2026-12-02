@@ -226,8 +226,8 @@ function PhotoNote({ photo, index, seconds, onKeep, onTakeOwn, onChooseAnother, 
       <Text style={s.noteBody}>{body}</Text>
       <View style={s.noteBtns}>
         {buttons.map((b) => (
-          <Tappable key={b.label} onPress={b.disabled ? undefined : b.onPress} disabled={b.disabled} accessibilityRole="button" style={[s.noteBtn, b.main ? { backgroundColor: rd.green } : { backgroundColor: rd.control }, b.disabled && { opacity: 0.5 }]}>
-            <Text style={[s.noteBtnText, b.main && { color: rd.white }]} numberOfLines={1}>{b.label}</Text>
+          <Tappable key={b.label} onPress={b.disabled ? undefined : b.onPress} disabled={b.disabled} accessibilityRole="button" style={[s.noteBtn, b.main ? { backgroundColor: rd.yellow } : { backgroundColor: rd.control }, b.disabled && { opacity: 0.5 }]}>
+            <Text style={[s.noteBtnText, b.main && { color: rd.ink }]} numberOfLines={1}>{b.label}</Text>
           </Tappable>
         ))}
       </View>

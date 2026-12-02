@@ -5,8 +5,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MASCOT } from "../../media/mascots";
 import { sizedImage } from "../../media/image-url";
 import { rd, rf } from "../../theme/redesign";
-import { Tappable } from "../Tappable";
 import { useDragToClose } from "../../lib/drag-to-close";
+import { Ticket } from "../paper-kit";
 
 const RULES: readonly { title: string; body: string }[] = [
   {
@@ -73,9 +73,7 @@ export function HowTradingWorks({
             <Text style={s.ruleBody}>More than one bracket above your best item. They still open, but you can't offer yet.</Text>
           </View>
         </View>
-        <Tappable onPress={onGotIt} accessibilityRole="button" style={s.button} pressedStyle={{ opacity: 0.85 }}>
-          <Text style={s.buttonText}>Got it</Text>
-        </Tappable>
+        <Ticket label="Got it" onPress={onGotIt} cutFrom={rd.white} />
       </Animated.View>
     </Modal>
   );

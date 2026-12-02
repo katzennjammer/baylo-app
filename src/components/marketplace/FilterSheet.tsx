@@ -8,6 +8,7 @@ import { BRACKET_COUNT, bracketOf, bracketRange, type Bracket } from "../../lib/
 import { rd, rf } from "../../theme/redesign";
 import { useHere } from "../../lib/listing-distance";
 import { useDragToClose } from "../../lib/drag-to-close";
+import { Ticket } from "../paper-kit";
 
 /**
  * Category, condition and value bracket, in a sheet.
@@ -259,9 +260,7 @@ export function FilterSheet({
           </View>
         </ScrollView>
 
-        <Tappable onPress={apply} accessibilityRole="button" style={s.primary} pressedStyle={s.pressed}>
-          <Text style={s.primaryText}>{showLabel}</Text>
-        </Tappable>
+        <Ticket label={showLabel} onPress={apply} cutFrom={rd.white} />
       </Animated.View>
     </Modal>
   );

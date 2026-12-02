@@ -257,6 +257,6 @@ const s = StyleSheet.create({
   labelRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   qtyRow: { flexDirection: "row", gap: 8 },
   addRow: { flexDirection: "row", gap: 8, alignItems: "center" },
-  addBtn: { backgroundColor: rd.green, borderRadius: 12, paddingHorizontal: 18, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
-  addBtnText: { fontFamily: rf.bold, fontSize: 15, color: rd.white },
+  addBtn: { backgroundColor: rd.yellow, borderRadius: 12, paddingHorizontal: 18, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
+  addBtnText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
 });

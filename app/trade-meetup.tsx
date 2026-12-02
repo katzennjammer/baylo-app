@@ -46,6 +46,7 @@ import {
 import { useTradeLiveness } from "../src/lib/trade-liveness";
 import { color, space, textStyle, type } from "../src/theme/tokens";
 import { MascotEmptyState } from "../src/components/MascotEmptyState";
+import { Ticket } from "../src/components/paper-kit";
 
 /**
  * The hub picker: "Plan your meetup with Aj" (three-step layout, Oct 2026).
@@ -476,16 +477,7 @@ export default function TradeMeetupScreen() {
         ) : !gap && chosenHub && chosenWhen ? (
           <Text style={[ms.small, { color: rd.ink, textAlign: "center" }]}>{copy.picker.summary(fullWhen(chosenWhen), chosenHub.name)}</Text>
         ) : null}
-        <Tappable
-          onPress={send}
-          disabled={!!gap || propose.isPending}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !!gap || propose.isPending }}
-          style={[ms.send, (!!gap || propose.isPending) && { opacity: 0.5 }]}
-          pressedStyle={{ opacity: 0.85 }}
-        >
-          <Text style={ms.sendText}>{propose.isPending ? "Sending…" : gap ? gapLabel(gap) : `Suggest to ${partner}`}</Text>
-        </Tappable>
+        <Ticket label={propose.isPending ? "Sending…" : gap ? gapLabel(gap) : `Suggest to ${partner}`} onPress={send} disabled={!!gap || propose.isPending} cutFrom={rd.white} />
         <Text style={[ms.small, { textAlign: "center" }]}>
           {`${partner} can agree or suggest another. You each get ${maxSuggestions} suggestions; after that Baylo picks a fair hub between you.`}
         </Text>

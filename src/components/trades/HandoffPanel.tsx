@@ -31,6 +31,7 @@ import { showDialog } from "../dialog";
 import { SheetNote, SheetRow, SheetRows, SheetShell } from "../sheet-ui";
 import { rd, rf } from "../../theme/redesign";
 import { FailurePopup } from "../FailurePopup";
+import { Ticket } from "../paper-kit";
 
 /**
  * The handoff step: read your code, type theirs. `app/trade-code.tsx`'s
@@ -320,17 +321,13 @@ export function HandoffPanel({
             <Text style={s.greyBtnText}>{copy.code.readItAgainButton(partner)}</Text>
           </Tappable>
         ) : sides.iSubmitted || expired ? null : (
-          <Tappable
+          <Ticket
+            label={busy ? "Checking…" : "Confirm swap"}
             onPress={send}
             disabled={!entry.complete || busy}
-            accessibilityRole="button"
             accessibilityLabel={`Submit ${partner}'s code`}
-            accessibilityHint={entry.complete ? undefined : `Type all ${CODE_LENGTH} digits first`}
-            style={[s.confirm, (!entry.complete || busy) && { opacity: 0.5 }]}
-            pressedStyle={{ opacity: 0.85 }}
-          >
-            <Text style={s.confirmText}>{busy ? "Checking…" : "Confirm swap"}</Text>
-          </Tappable>
+            cutFrom={rd.white}
+          />
         )}
         <Tappable onPress={onSomethingWrong} accessibilityRole="button" style={{ alignItems: "center", padding: 6 }}>
           <Text style={s.wrong}>Something's wrong, don't swap</Text>

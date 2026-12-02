@@ -166,7 +166,7 @@ export default function PostViewScreen() {
       ) : (
         <View style={[s.ownBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           <Tappable onPress={seeOffers} accessibilityRole="button" style={[s.ownButton, s.ownPrimary]}>
-            <Text style={[s.ownText, { color: rd.white }]}>{offerCount > 0 ? `See ${offerCount} ${offerCount === 1 ? "offer" : "offers"}` : "See offers"}</Text>
+            <Text style={s.ownText}>{offerCount > 0 ? `See ${offerCount} ${offerCount === 1 ? "offer" : "offers"}` : "See offers"}</Text>
           </Tappable>
           <Tappable onPress={() => setEditing(item)} accessibilityRole="button" style={s.ownButton}>
             <Text style={s.ownText}>Edit</Text>
@@ -254,12 +254,12 @@ const s = StyleSheet.create({
   replyText: { flex: 1, fontFamily: rf.semi, fontSize: 12.5, color: rd.ink2 },
   replyCancel: { fontFamily: rf.semi, fontSize: 12.5, color: rd.muted },
   composer: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 8, paddingHorizontal: 12 },
-  input: { flex: 1, maxHeight: 110, backgroundColor: rd.field, borderRadius: 18, paddingVertical: 8, paddingHorizontal: 14, fontFamily: rf.regular, fontSize: 14.5, color: rd.ink },
+  input: { flex: 1, maxHeight: 110, borderRadius: 18, paddingVertical: 8, paddingHorizontal: 14, fontFamily: rf.regular, fontSize: 14.5, color: rd.ink, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8", backgroundColor: "#fffdf6" },
   send: { backgroundColor: rd.green, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, minWidth: 56, alignItems: "center" },
   sendText: { fontFamily: rf.bold, fontSize: 14, color: rd.white },
   ownBar: { flexDirection: "row", gap: 8, paddingTop: 10, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: rd.line, backgroundColor: rd.white },
   ownButton: { flex: 1, backgroundColor: rd.control, borderRadius: 10, paddingVertical: 12, alignItems: "center", justifyContent: "center" },
-  ownPrimary: { backgroundColor: rd.green },
+  ownPrimary: { backgroundColor: rd.yellow },
   ownMore: { flex: 0, paddingHorizontal: 14 },
   ownText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
 });

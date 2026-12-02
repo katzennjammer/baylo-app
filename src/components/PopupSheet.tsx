@@ -224,7 +224,7 @@ export function PopupButton({
         style={[s.button, tone === "secondary" ? s.secondaryButton : tone === "destructive" ? s.destructiveButton : s.primaryButton]}
         pressedStyle={s.buttonPressed}
       >
-        <Text style={[s.buttonText, tone === "secondary" ? s.secondaryText : s.primaryText]} numberOfLines={1}>
+        <Text style={[s.buttonText, tone === "secondary" ? s.secondaryText : tone === "destructive" ? s.destructiveText : s.primaryText]} numberOfLines={1}>
           {label}
         </Text>
       </Tappable>
@@ -315,10 +315,11 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
   },
   buttonText: { fontFamily: rf.bold, fontSize: 15 },
-  primaryButton: { backgroundColor: rd.green },
+  primaryButton: { backgroundColor: rd.yellow },
   secondaryButton: { backgroundColor: rd.control },
   destructiveButton: { backgroundColor: rd.red },
-  primaryText: { color: rd.white },
+  primaryText: { color: rd.ink },
+  destructiveText: { color: rd.white },
   secondaryText: { color: rd.ink },
   buttonPressed: { opacity: 0.85 },
 });

@@ -62,6 +62,7 @@ import { showDialog } from "../src/components/dialog";
 import { MASCOT } from "../src/media/mascots";
 import { PinIcon } from "../src/components/icons";
 import { SentOfferView } from "../src/components/trades/SentOfferView";
+import { Ticket } from "../src/components/paper-kit";
 
 /**
  * ONE SCREEN PER TRADE (Round 2, 1 Oct 2026).
@@ -788,8 +789,8 @@ function AtHubDialog({
             <Tappable onPress={onNotYet} accessibilityRole="button" style={[s.dialogBtn, { backgroundColor: rd.control }]} pressedStyle={{ opacity: 0.85 }}>
               <Text style={[s.dialogBtnText, { color: rd.ink }]}>Not yet</Text>
             </Tappable>
-            <Tappable onPress={onHere} accessibilityRole="button" style={[s.dialogBtn, { backgroundColor: rd.green }]} pressedStyle={{ opacity: 0.85 }}>
-              <Text style={[s.dialogBtnText, { color: rd.white }]}>I'm here</Text>
+            <Tappable onPress={onHere} accessibilityRole="button" style={[s.dialogBtn, { backgroundColor: rd.yellow }]} pressedStyle={{ opacity: 0.85 }}>
+              <Text style={[s.dialogBtnText, { color: rd.ink }]}>I'm here</Text>
             </Tappable>
           </View>
         </View>
@@ -845,9 +846,7 @@ function PartnerHere({ line, busy, onHere }: { line: string; busy: boolean; onHe
         </Text>
       </View>
       <View style={{ gap: 8 }}>
-        <Tappable onPress={busy ? undefined : onHere} disabled={busy} accessibilityRole="button" style={s.hereBtn} pressedStyle={{ opacity: 0.85 }}>
-          <Text style={s.hereBtnText}>{busy ? "Opening…" : "I'm here too"}</Text>
-        </Tappable>
+        <Ticket label={busy ? "Opening…" : "I'm here too"} onPress={onHere} disabled={busy} cutFrom={rd.white} />
         <Text style={s.hereFoot}>When you both tap it, the swap codes open.</Text>
       </View>
     </View>

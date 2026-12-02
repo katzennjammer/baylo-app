@@ -8,6 +8,7 @@ import { rd, rf } from "../../theme/redesign";
 import { firstName, replyBy } from "../offer/copy";
 import { Tappable } from "../Tappable";
 import { offerDaysLeft } from "./present";
+import { Ticket } from "../paper-kit";
 
 /**
  * Your sent offer, design O2 (john, 30 Nov 2026).
@@ -97,9 +98,7 @@ export function SentOfferView({
             <Text style={[s.boxTitle, { color: rd.green }]}>{`Your ${giveTitle} is free again`}</Text>
             <Text style={s.boxBody}>It's back on the Market and you can offer it for something else.</Text>
           </View>
-          <Tappable onPress={onFindSimilar} accessibilityRole="button" style={s.primary} pressedStyle={{ opacity: 0.85 }}>
-            <Text style={s.primaryText}>Find something similar</Text>
-          </Tappable>
+          <Ticket label="Find something similar" onPress={onFindSimilar} height={50} cutFrom={rd.white} style={{ marginTop: 8 }} />
         </>
       )}
     </View>

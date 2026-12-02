@@ -230,7 +230,7 @@ const s = StyleSheet.create({
   thumb: { width: 48, height: 48, borderRadius: 8, overflow: "hidden", backgroundColor: rd.lineSoft },
   title: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
   sub: { fontFamily: rf.regular, fontSize: 12, color: rd.muted, marginTop: 1 },
-  input: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontFamily: rf.regular, fontSize: 14.5, color: rd.ink },
+  input: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontFamily: rf.regular, fontSize: 14.5, color: rd.ink, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8", backgroundColor: "#fffdf6" },
   headRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   head: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
   search: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4, paddingLeft: 8 },

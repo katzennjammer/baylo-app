@@ -30,6 +30,7 @@ import { showDialog } from "../dialog";
 import { CATEGORIES, type Category } from "../../api/post";
 import { cleanIncluded, includedIcon, includedSuggestions, MAX_INCLUDED } from "../../lib/included";
 import { RdChip } from "../post/rd-post";
+import { Ticket } from "../paper-kit";
 
 function normalizeListingText(value: string): string {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
@@ -334,16 +335,7 @@ export function EditListingSheet({
         </ScrollView>
 
         <View style={[s.footer, { paddingBottom: insets.bottom + 14 }]}>
-          <Tappable
-            onPress={save}
-            disabled={blocked}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: blocked }}
-            style={[s.save, blocked && { opacity: 0.45 }]}
-            pressedStyle={{ opacity: 0.85 }}
-          >
-            {update.isPending ? <ActivityIndicator color={rd.white} /> : <Text style={s.saveText}>Save changes</Text>}
-          </Tappable>
+          <Ticket label="Save changes" onPress={save} disabled={blocked} busy={update.isPending} height={50} cutFrom={rd.white} style={{ flex: 1 }} />
           <Tappable onPress={confirmRemove} disabled={busy} accessibilityRole="button" accessibilityLabel="Remove listing" style={s.trash} pressedStyle={{ opacity: 0.8 }}>
             {remove.isPending ? <ActivityIndicator color={rd.red} /> : <TrashIcon size={20} stroke={2} color={rd.ink} />}
           </Tappable>

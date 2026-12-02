@@ -145,7 +145,7 @@ export function ConnectionRow({ user, last, viewerId, ownFollowers, onPress }: {
       </Pressable>
       {self ? null : (
         <Tappable onPress={onButton} disabled={busy || state === "Requested"} accessibilityRole="button" accessibilityLabel={`${label}, ${user.name}`} style={[s.btn, filled ? s.btnGreen : s.btnGrey, busy && { opacity: 0.55 }]}>
-          <Text style={[s.btnText, filled && { color: rd.white }]}>{busy ? "…" : label}</Text>
+          <Text style={[s.btnText, filled && { color: rd.ink }]}>{busy ? "…" : label}</Text>
         </Tappable>
       )}
     </View>
@@ -171,7 +171,7 @@ const s = StyleSheet.create({
   name: { flexShrink: 1, fontFamily: rf.semi, fontSize: 15, color: rd.ink },
   sub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 1 },
   btn: { borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14 },
-  btnGreen: { backgroundColor: rd.green },
+  btnGreen: { backgroundColor: rd.yellow },
   btnGrey: { backgroundColor: rd.control },
   btnText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
 });

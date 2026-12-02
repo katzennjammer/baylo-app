@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 
@@ -18,6 +18,7 @@ import { Face, firstName, offerRelation } from "./listing-ui";
 import { FailurePopup } from "../FailurePopup";
 import { PremiumName } from "../PremiumName";
 import { CounterSheet } from "./CounterSheet";
+import { Ticket as TicketButton } from "../paper-kit";
 
 /**
  * The received-offer view of /trade (Nov 2026): one offer, compared side by
@@ -262,13 +263,7 @@ export function CompareOffer({
         )}
         {/* The item went away: Decline is the only thing left to do. */}
         {flow.unavailable ? null : (
-          <Tappable onPress={confirmAccept} disabled={flow.busy} accessibilityRole="button" style={s.accept} pressedStyle={{ opacity: 0.85 }}>
-            {flow.busy ? (
-              <ActivityIndicator color={rd.white} />
-            ) : (
-              <Text style={s.acceptText}>{flow.receiverPays ? `Accept · pay ${flow.fee} points` : "Accept trade"}</Text>
-            )}
-          </Tappable>
+          <TicketButton label={flow.receiverPays ? `Accept · pay ${flow.fee} points` : "Accept trade"} onPress={confirmAccept} busy={flow.busy} height={50} cutFrom={rd.white} style={{ flex: 1 }} textStyle={{ fontSize: 15.5 }} />
         )}
       </View>
       <CounterSheet offer={offer} open={countering} onClose={() => setCountering(false)} onSent={() => { setCountering(false); onBack(); }} />

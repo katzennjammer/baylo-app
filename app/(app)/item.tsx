@@ -1280,7 +1280,7 @@ function BottomBar({
         pressedStyle={s.pressed}
       >
         <RdLock size={16} color={rd.yellow} w={2.4} />
-        <Text style={[s.mainText, { flexShrink: 1 }]} numberOfLines={1}>
+        <Text style={[s.mainText, { flexShrink: 1, color: rd.white }]} numberOfLines={1}>
           {c.seeShort}
         </Text>
       </Tappable>,
@@ -1831,10 +1831,10 @@ const s = StyleSheet.create({
   miniTitle: { fontFamily: rf.semi, fontSize: 14, color: rd.ink },
   miniMeta: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
   scrolledThumb: { width: 32, height: 32, borderRadius: 6, backgroundColor: rd.field },
-  main: { flex: 1, minHeight: 48, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 12, backgroundColor: rd.green, alignItems: "center", justifyContent: "center" },
+  main: { flex: 1, minHeight: 48, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 12, backgroundColor: rd.yellow, alignItems: "center", justifyContent: "center" },
   mainInert: { backgroundColor: rd.control },
   mainDark: { backgroundColor: rd.ink, flexDirection: "row", gap: 8 },
-  mainText: { fontFamily: rf.bold, fontSize: 15, color: rd.white, textAlign: "center" },
+  mainText: { fontFamily: rf.display, fontSize: 16, color: rd.ink, textAlign: "center" },
   secondary: { minHeight: 48, borderRadius: 10, paddingHorizontal: 18, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
   secondaryText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
   save: { width: 48, minHeight: 48, borderRadius: 10, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
