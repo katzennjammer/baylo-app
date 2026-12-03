@@ -37,16 +37,17 @@ import * as copy from "../src/components/offer/copy";
 import { OFFER_REPLY_DAYS } from "../src/components/offer/copy";
 import { OfferSheet, PickerBody } from "../src/components/offer/OfferSheet";
 import { PickerRow } from "../src/components/offer/PickerRow";
-import { ChangeLink, ItemRow } from "../src/components/offer/rows";
+import { ItemRow } from "../src/components/offer/rows";
 import {
   LoadFailedPanel,
   NoItemsState,
+  NoneInRangeNote,
   PendingOfferState,
   PremiumLockedPanel,
   SendFailedPanel,
   SettlementSkeleton,
 } from "../src/components/offer/states";
-import { bracketLabel } from "../src/lib/brackets";
+import { BRACKET_COUNT, bracketLabel, bracketOf } from "../src/lib/brackets";
 import { Tappable } from "../src/components/Tappable";
 import { displayedBridgeFee, openPremium, premiumGateReason } from "../src/lib/premium";
 import { grouped, shelfMisses } from "../src/lib/gap";
@@ -439,24 +440,23 @@ export default function OfferScreen() {
         <ScrollView>
           <ListingHeader context={context} />
           <Hairline />
-          <LoadFailedPanel
-            heading={
-              context.targetBracket === null
-                ? "This listing has no value yet"
-                : copy.noneInRange.heading(context.targetBracket)
-            }
-            body={
-              context.targetBracket === null
-                ? "An offer is judged on brackets, and a listing with no value has none. Ask the owner to set one."
-                : `${copy.noneInRange.body} ${miss === "above" ? copy.noneInRange.above : miss === "below" ? copy.noneInRange.below : ""}`.trim()
-            }
-            onRetry={() => router.back()}
-          />
-          {context.targetBracket !== null ? (
-            <Section pad={offerSpace.section.offering}>
-              <ChangeLink onPress={() => setPicker(true)} />
-            </Section>
-          ) : null}
+          {context.targetBracket === null ? (
+            <LoadFailedPanel
+              heading="This listing has no value yet"
+              body="An offer is judged on brackets, and a listing with no value has none. Ask the owner to set one."
+              onRetry={() => router.back()}
+            />
+          ) : (
+            <NoneInRangeNote
+              heading={copy.noneInRange.heading(context.targetBracket)}
+              body={`${copy.noneInRange.body} ${miss === "above" ? copy.noneInRange.above : miss === "below" ? copy.noneInRange.below : ""}`.trim()}
+              listingBracket={context.targetBracket}
+              shelfBrackets={context.myItems.map((i) => i.valueLeaves).filter((v): v is number => v !== null).map(bracketOf)}
+              bracketCount={BRACKET_COUNT}
+              onTryAgain={() => router.back()}
+              onChange={() => setPicker(true)}
+            />
+          )}
         </ScrollView>
         {picker ? <Picker context={context} chosen={chosen} owner={owner} onPick={(id) => { setChosenId(id); }} onClose={() => setPicker(false)} /> : null}
       </OfferScreenHost>

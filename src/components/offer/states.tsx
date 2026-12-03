@@ -3,6 +3,10 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { sizedImage } from "../../media/image-url";
 import { SwapIcon } from "../icons";
+import { Tappable } from "../Tappable";
+import { MASCOT } from "../../media/mascots";
+
+const MASCOT_WORRY = MASCOT.worry;
 import { DASH, MINT, PAPER, Stamp, Ticket } from "../paper-kit";
 import { rd, rf } from "../../theme/redesign";
 
@@ -91,6 +95,85 @@ export function NoItemsState({
     </View>
   );
 }
+
+/* ─────────── board 9: nothing on the shelf is within a bracket ─────────── */
+
+/**
+ * The offer warning as a taped yellow note (3 Dec 2026): worried Chiggy, the
+ * sentence, and a bracket ruler that shows the listing's reach (one below to
+ * one above) against where your own items sit. Try again goes back; Change
+ * opens the picker so the shelf can be seen against it.
+ */
+export function NoneInRangeNote({
+  heading,
+  body,
+  listingBracket,
+  shelfBrackets,
+  bracketCount,
+  onTryAgain,
+  onChange,
+}: {
+  heading: string;
+  body: string;
+  listingBracket: number;
+  shelfBrackets: number[];
+  bracketCount: number;
+  onTryAgain: () => void;
+  onChange: () => void;
+}) {
+  const mine = new Set(shelfBrackets);
+  const cells = Array.from({ length: bracketCount }, (_, i) => i + 1);
+  return (
+    <View style={warn.body}>
+      <View style={warn.note}>
+        <View style={warn.tape} />
+        <Image source={MASCOT_WORRY} contentFit="contain" style={warn.duck} accessible={false} />
+        <Text style={warn.heading} accessibilityRole="header">{heading}</Text>
+        <Text style={warn.text}>{body}</Text>
+        <View style={warn.ruler} accessible accessibilityLabel={`You can offer Brackets ${Math.max(1, listingBracket - 1)} to ${Math.min(bracketCount, listingBracket + 1)}. Your items are in Brackets ${[...mine].sort((a, b) => a - b).join(", ") || "none"}.`}>
+          {cells.map((b) => {
+            const reach = Math.abs(b - listingBracket) <= 1;
+            const yours = mine.has(b);
+            return (
+              <View key={b} style={[warn.cell, reach && warn.cellReach, yours && warn.cellMine, b === listingBracket && warn.cellTarget]}>
+                <Text style={[warn.cellText, (reach || yours) && { color: rd.ink }]}>{`B${b}`}</Text>
+              </View>
+            );
+          })}
+        </View>
+        <View style={warn.legend}>
+          <View style={[warn.key, warn.cellReach]} />
+          <Text style={warn.legendText}>Can offer</Text>
+          <View style={[warn.key, warn.cellMine, { marginLeft: 10 }]} />
+          <Text style={warn.legendText}>Your items</Text>
+        </View>
+      </View>
+      <Ticket label="Try again" tone="white" onPress={onTryAgain} height={50} cutFrom={PAPER} />
+      <Tappable onPress={onChange} accessibilityRole="button" accessibilityLabel="Change the item you are offering" style={{ alignSelf: "center", padding: 8 }} pressedStyle={{ opacity: 0.6 }}>
+        <Text style={warn.change}>Change</Text>
+      </Tappable>
+    </View>
+  );
+}
+
+const warn = StyleSheet.create({
+  body: { paddingHorizontal: 16, paddingTop: 22, paddingBottom: 24, gap: 12 },
+  note: { backgroundColor: "#fff3c4", borderRadius: 4, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 14, alignItems: "center", transform: [{ rotate: "-0.8deg" }], shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  tape: { position: "absolute", top: -9, alignSelf: "center", width: 56, height: 17, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }] },
+  duck: { width: 72, height: 80 },
+  heading: { fontFamily: rf.display, fontSize: 18, lineHeight: 23, color: rd.ink, textAlign: "center", marginTop: 6 },
+  text: { fontFamily: rf.regular, fontSize: 13.5, lineHeight: 19, color: rd.ink2, textAlign: "center", marginTop: 6 },
+  ruler: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 4, marginTop: 14 },
+  cell: { width: 27, height: 26, borderRadius: 6, borderWidth: 1.5, borderColor: "transparent", backgroundColor: "rgba(255,255,255,0.7)", alignItems: "center", justifyContent: "center" },
+  cellReach: { backgroundColor: "#cdeccf" },
+  cellMine: { backgroundColor: rd.yellow },
+  cellTarget: { borderColor: rd.green, borderWidth: 2 },
+  cellText: { fontFamily: rf.bold, fontSize: 10.5, color: rd.muted },
+  legend: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 8 },
+  key: { width: 10, height: 10, borderRadius: 3 },
+  legendText: { fontFamily: rf.regular, fontSize: 11.5, color: rd.ink2 },
+  change: { fontFamily: rf.bold, fontSize: 14.5, color: rd.green },
+});
 
 /* ──────────────── §5.2 a pending offer already exists ───────────────── */
 
