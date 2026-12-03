@@ -351,11 +351,13 @@ const s = StyleSheet.create({
   // (design gap closed 30 Nov 2026).
   centre: { justifyContent: "center", paddingHorizontal: 20, paddingBottom: 96 },
   bigCard: { backgroundColor: CARD, borderRadius: 3, paddingHorizontal: 20, paddingBottom: 18, alignItems: "stretch", ...shadow },
-  tape: { position: "absolute", top: -9, left: "50%", marginLeft: -28, width: 56, height: 17, transform: [{ rotate: "-3deg" }], zIndex: 3 },
-  bigChiggy: { position: "absolute", top: -96, left: "50%", marginLeft: -55, transform: [{ rotate: "-4deg" }], zIndex: 2 },
+  // The tape sits at the card's top-left corner, clear of Chiggy standing
+  // in the middle (round 3, john: it was taped across him).
+  tape: { position: "absolute", top: -8, left: 18, width: 56, height: 17, transform: [{ rotate: "-8deg" }], zIndex: 3 },
+  bigChiggy: { position: "absolute", top: -96, left: "50%", marginLeft: -55, transform: [{ rotate: "-4deg" }], zIndex: 4, elevation: 16 },
   marked: { flexDirection: "row", justifyContent: "center", alignItems: "flex-end", flexWrap: "wrap" },
   marker: { position: "absolute", left: -2, right: -2, bottom: 3, height: "40%", backgroundColor: "#ffe27a" },
-  doneChiggy: { width: 130, height: 130, alignSelf: "center", marginTop: -86 },
+  doneChiggy: { width: 130, height: 130, alignSelf: "center", marginTop: -86, zIndex: 4, elevation: 16 },
   bigTitle: { fontFamily: rf.display, fontSize: 24, color: rd.ink, textAlign: "center", marginTop: 4 },
   later: { marginTop: 6, paddingVertical: 10, alignItems: "center" },
   laterText: { fontFamily: rf.semi, fontSize: 14.5, color: rd.muted },
