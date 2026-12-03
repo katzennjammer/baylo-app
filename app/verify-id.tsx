@@ -454,7 +454,7 @@ function SubmitForm({
         autoCapitalize="characters"
         autoCorrect={false}
         maxLength={payload.limits.maxIdNumberLength}
-        placeholder="e.g. 1234-5678-9012"
+        placeholder={idType ? ID_NUMBER_EXAMPLE[idType] ?? "Letters and numbers, as printed" : "Pick the type of ID first"}
         placeholderTextColor={color.inkStale}
         style={v.input}
       />
@@ -560,3 +560,19 @@ const v = StyleSheet.create({
   openBody: { fontSize: 13, lineHeight: 18, color: color.inkSecondary },
   fact: { ...textStyle(type.emptyBody), fontSize: 13, lineHeight: 18, color: color.inkMuted, textAlign: "center" },
 });
+
+/**
+ * An example number in each document's printed shape (3 Dec 2026): several
+ * have letters, so the old "1234-5678-9012" read as numbers-only. Keyed by the
+ * server's ID type values; a type this build doesn't know gets the plain hint.
+ * Same table as the admin page's (baylo-api ID_TYPE_EXAMPLE).
+ */
+const ID_NUMBER_EXAMPLE: Record<string, string> = {
+  national_id: "e.g. 1234-5678-9012-3456",
+  drivers_licence: "e.g. N01-23-456789",
+  passport: "e.g. P1234567A",
+  umid: "e.g. 0111-2345678-9",
+  philhealth: "e.g. 12-345678901-2",
+  postal_id: "Letters and numbers, as printed",
+  voters_id: "Letters and numbers, as printed",
+};
