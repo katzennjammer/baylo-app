@@ -1,20 +1,14 @@
 import { Image } from "expo-image";
 import { useState } from "react";
-import { Modal, Pressable, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { RETENTION_LINE } from "../../post/draft";
 import { draftProgress, isVisible, type PostState } from "../../post/state";
-import {
-  draftSheetShadow,
-  postColor,
-  postLines,
-  postRadius,
-  postSize,
-  postSpace,
-  postType,
-  textStyle,
-} from "../../theme/post-tokens";
-import { PrimaryButton, TextButton } from "./ui";
+import { draftSheetShadow, postColor, postLines } from "../../theme/post-tokens";
+import { MASCOT } from "../../media/mascots";
+import { rd, rf } from "../../theme/redesign";
+import { TrashIcon } from "../icons";
+import { PAPER, PaperDots, Ticket } from "../paper-kit";
 
 /**
  * The sheet that appears when someone leaves mid-flow.
@@ -72,6 +66,8 @@ export function DraftSheet({
     onClose();
   };
 
+  // Board 3 (3 Dec 2026): paper, Chiggy, the draft on a taped card, and
+  // ticket buttons -- yellow to keep, white to carry on, red to discard.
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
       <Pressable
@@ -80,149 +76,71 @@ export function DraftSheet({
         accessibilityLabel="Close"
         style={{ flex: 1, backgroundColor: postColor.scrim, justifyContent: "flex-end" }}
       >
-        <Pressable
-          onPress={() => {}}
-          style={{
-            backgroundColor: postColor.surface,
-            borderTopLeftRadius: postRadius.draftSheet,
-            borderTopRightRadius: postRadius.draftSheet,
-            paddingHorizontal: postSpace.draft.x,
-            paddingTop: postSpace.draft.top,
-            paddingBottom: postSpace.draft.bottom,
-            ...draftSheetShadow,
-          }}
-        >
-          <View
-            style={{
-              width: postSize.draft.grabberW,
-              height: postSize.draft.grabberH,
-              borderRadius: postRadius.draftGrabber,
-              backgroundColor: postColor.line,
-              alignSelf: "center",
-              marginBottom: postSpace.draft.grabberBelow,
-            }}
+        <Pressable onPress={() => {}} style={d.sheet}>
+          <PaperDots />
+          <View style={d.grab} />
+          <Image
+            source={confirming ? MASCOT.worry : MASCOT.box}
+            contentFit="contain"
+            style={d.duck}
+            accessible={false}
           />
-
-          <Text style={[textStyle(postType.draftHeading), { color: postColor.ink }]}>
-            Your draft is saved
+          <Text style={d.heading} accessibilityRole="header">
+            {confirming ? "Discard this draft?" : "Your draft is saved"}
           </Text>
-          <Text
-            style={[
-              textStyle(postType.stepSub),
-              {
-                color: postColor.inkSecondary,
-                marginTop: postSpace.draft.headingToBody,
-                lineHeight: 21.7,
-              },
-            ]}
-          >
-            We kept your photos and everything you filled in. Pick it up from the Post tab
-            whenever you are ready.
+          <Text style={d.body}>
+            {confirming
+              ? "Your photos and answers will be deleted."
+              : "We kept your photos and everything you filled in. Pick it up from the Post tab whenever you are ready."}
           </Text>
 
-          <View
-            style={{
-              marginTop: postSpace.draft.bodyToRow,
-              backgroundColor: postColor.inset,
-              borderRadius: postRadius.noticePanel,
-              padding: postSpace.draft.rowPadding,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: postSpace.draft.rowGap,
-            }}
-          >
-            <View
-              style={{
-                width: postSize.draft.thumb,
-                height: postSize.draft.thumb,
-                borderRadius: postRadius.thumb,
-                overflow: "hidden",
-                backgroundColor: postColor.line,
-              }}
-            >
-              {thumb ? (
-                <Image
-                  source={{ uri: thumb }}
-                  style={{ width: "100%", height: "100%" }}
-                  contentFit="cover"
-                />
-              ) : null}
+          <View style={d.card}>
+            <View style={d.tape} />
+            <View style={d.thumb}>
+              {thumb ? <Image source={{ uri: thumb }} style={{ width: "100%", height: "100%" }} contentFit="cover" /> : null}
             </View>
             <View style={{ flex: 1 }}>
-              <Text
-                style={[textStyle(postType.draftRowTitle), { color: postColor.ink }]}
-                numberOfLines={postLines.draftRowTitle}
-              >
+              <Text style={d.cardTitle} numberOfLines={postLines.draftRowTitle}>
                 {state.title.trim() || "Untitled item"}
               </Text>
-              <Text
-                style={[
-                  textStyle(postType.helper),
-                  { color: postColor.inkMuted, marginTop: 5 },
-                ]}
-              >
-                {meta}
-              </Text>
+              <Text style={d.cardMeta}>{meta}</Text>
             </View>
           </View>
 
           {confirming ? (
-            <View style={{ marginTop: postSpace.draft.rowToPrimary }}>
-              <Text
-                style={[
-                  textStyle(postType.noticeBody),
-                  { color: postColor.inkSecondary, marginBottom: 14 },
-                ]}
-              >
-                Discard this draft? Your photos and answers will be deleted.
-              </Text>
-              <Pressable
-                onPress={onDiscard}
-                accessibilityRole="button"
-                accessibilityLabel="Yes, discard it"
-                style={{
-                  height: postSize.button.primary,
-                  borderRadius: postRadius.button,
-                  backgroundColor: postColor.discardFill,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Text
-                  style={[textStyle(postType.primaryLabel), { color: postColor.discardLabel }]}
-                >
-                  Yes, discard it
-                </Text>
-              </Pressable>
-              <TextButton label="No, keep it" onPress={() => setConfirming(false)} />
+            <View style={d.actions}>
+              <Ticket label="Yes, discard it" tone="red" icon={<TrashIcon size={15} stroke={2.6} color="#ffffff" />} onPress={onDiscard} height={52} cutFrom={PAPER} />
+              <Ticket label="No, keep it" tone="white" onPress={() => setConfirming(false)} height={48} cutFrom={PAPER} />
             </View>
           ) : (
-            <View style={{ marginTop: postSpace.draft.rowToPrimary }}>
-              <PrimaryButton label="Keep draft and leave" onPress={onKeepAndLeave} />
-              <View style={{ height: postSpace.draft.primaryToText }} />
-              <TextButton label="Carry on posting" onPress={onCarryOn} />
-              <TextButton
-                label="Discard this draft"
-                tone="warm"
-                onPress={() => setConfirming(true)}
-              />
+            <View style={d.actions}>
+              <Ticket label="Keep draft and leave" onPress={onKeepAndLeave} height={52} cutFrom={PAPER} />
+              <Ticket label="Carry on posting" tone="white" onPress={onCarryOn} height={48} cutFrom={PAPER} />
+              <Pressable onPress={() => setConfirming(true)} accessibilityRole="button" style={{ alignSelf: "center", padding: 8 }}>
+                <Text style={d.discard}>Discard this draft</Text>
+              </Pressable>
             </View>
           )}
 
-          <Text
-            style={[
-              textStyle(postType.helperLong),
-              {
-                color: postColor.inkMuted,
-                marginTop: postSpace.draft.textToRetention,
-                textAlign: "center",
-              },
-            ]}
-          >
-            {RETENTION_LINE}
-          </Text>
+          <Text style={d.retention}>{RETENTION_LINE}</Text>
         </Pressable>
       </Pressable>
     </Modal>
   );
 }
+
+const d = StyleSheet.create({
+  sheet: { backgroundColor: PAPER, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 22, overflow: "hidden", ...draftSheetShadow },
+  grab: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#e0d3b8", alignSelf: "center", marginBottom: 6 },
+  duck: { width: 92, height: 100, alignSelf: "center" },
+  heading: { fontFamily: rf.display, fontSize: 22, color: rd.ink, textAlign: "center", marginTop: 4 },
+  body: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2, textAlign: "center", marginTop: 6, paddingHorizontal: 6 },
+  card: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: rd.white, padding: 10, marginTop: 18, transform: [{ rotate: "-0.8deg" }], shadowColor: "#503c14", shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  tape: { position: "absolute", top: -9, alignSelf: "center", left: "45%", width: 50, height: 16, backgroundColor: "rgba(246,211,90,0.85)", transform: [{ rotate: "-3deg" }] },
+  thumb: { width: 54, height: 54, overflow: "hidden", backgroundColor: rd.field },
+  cardTitle: { fontFamily: rf.display, fontSize: 16, color: rd.ink },
+  cardMeta: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 3 },
+  actions: { marginTop: 18, gap: 10 },
+  discard: { fontFamily: rf.bold, fontSize: 15, color: rd.red },
+  retention: { fontFamily: rf.regular, fontSize: 12, lineHeight: 17, color: rd.muted, textAlign: "center", marginTop: 12 },
+});
