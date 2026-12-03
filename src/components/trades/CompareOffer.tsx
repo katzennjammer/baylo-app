@@ -224,33 +224,38 @@ export function CompareOffer({
           style={s.person}
           pressedStyle={{ opacity: 0.9 }}
         >
-          <Face name={who.name} avatar={who.avatar} size={42} />
-          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, minWidth: 0 }}>
-              <PremiumName premium={who.premium} style={s.personName} rowStyle={{ flexShrink: 1 }}>
-                {who.name}
-              </PremiumName>
-              {who.idVerified ? <RdCheckBadge size={15} /> : null}
+          {/* Round 2 (3 Dec 2026): the name gets the whole width and may wrap
+              to two lines; Message moved under it as a full-width ticket, so
+              it no longer covers the name. */}
+          <View style={s.personRow}>
+            <Face name={who.name} avatar={who.avatar} size={42} />
+            <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 5, minWidth: 0 }}>
+                <PremiumName premium={who.premium} style={s.personName} rowStyle={{ flexShrink: 1 }} numberOfLines={2}>
+                  {who.name}
+                </PremiumName>
+                {who.idVerified ? <RdCheckBadge size={15} /> : null}
+              </View>
+              {whoLine ? (
+                <Text style={s.personSub} numberOfLines={1}>
+                  {whoLine}
+                </Text>
+              ) : null}
             </View>
-            {whoLine ? (
-              <Text style={s.personSub} numberOfLines={1}>
-                {whoLine}
-              </Text>
-            ) : null}
           </View>
           {/* Hidden when this screen was opened from their chat: Message
               would only lead back to where you came from. */}
           {onChat ? (
             <TicketButton
-              label="Message"
+              label={`Message ${who.name.trim().split(/\s+/)[0] || who.name}`}
               tone="white"
               icon={<MessageIcon size={15} stroke={2} color={rd.ink} />}
               onPress={onChat}
               accessibilityLabel={`Message ${who.name}`}
-              height={40}
+              height={42}
               cutFrom={rd.white}
-              style={{ paddingHorizontal: 22 }}
-              textStyle={{ fontSize: 14 }}
+              style={{ marginTop: 10 }}
+              textStyle={{ fontSize: 14.5 }}
             />
           ) : null}
         </Tappable>
@@ -400,10 +405,8 @@ const s = StyleSheet.create({
   say: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   bubble: { flex: 1, backgroundColor: rd.white, borderRadius: 16, borderBottomLeftRadius: 4, paddingHorizontal: 14, paddingVertical: 10, shadowColor: "#503c14", shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   bubbleText: { fontFamily: rf.medium, fontSize: 14.5, lineHeight: 20, color: rd.ink },
+  personRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   person: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
     backgroundColor: rd.white,
     borderRadius: 14,
     paddingVertical: 12,
