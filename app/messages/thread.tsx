@@ -42,6 +42,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { BlockIcon, PersonIcon } from "../../src/components/icons";
 import { useKeyboardState } from "../../src/components/auth-sheet";
 import { Tappable } from "../../src/components/Tappable";
+import { Ticket } from "../../src/components/paper-kit";
 import { SheetRow, SheetRows, SheetShell } from "../../src/components/sheet-ui";
 import { ChatBubble, useBubbleContentMax, type GroupPosition } from "../../src/components/messages/ChatBubble";
 import { previewFromContent, renderMessageBody } from "../../src/components/messages/MessagePayloads";
@@ -781,22 +782,14 @@ export default function MessagesThreadScreen() {
             {!isUnavailableConversationError(thread.error) ? (
               // Shows it is working, and ignores taps until the retry
               // answers (18 Nov 2026): it used to look dead while loading.
-              <Tappable
-                onPress={thread.isFetching ? undefined : () => void thread.refetch()}
-                style={[styles.newMessageButton, thread.isFetching ? { opacity: 0.7 } : null]}
-                pressedStyle={styles.newMessageButtonPressed}
-                accessibilityRole="button"
-                accessibilityState={{ busy: thread.isFetching, disabled: thread.isFetching }}
-              >
-                {thread.isFetching ? (
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                    <Text style={styles.newMessageButtonText}>Trying…</Text>
-                  </View>
-                ) : (
-                  <Text style={styles.newMessageButtonText}>Try again</Text>
-                )}
-              </Tappable>
+              <Ticket
+                label="Try again"
+                onPress={() => void thread.refetch()}
+                busy={thread.isFetching}
+                height={48}
+                cutFrom={surface}
+                style={{ marginTop: 14, paddingHorizontal: 34 }}
+              />
             ) : null}
         </View>
       ) : (
@@ -832,9 +825,7 @@ export default function MessagesThreadScreen() {
             <View style={styles.intro}>
               {avatarNode(72)}
               <Text style={[styles.introName, { color: palette.ink }]} numberOfLines={1}>{otherName}</Text>
-              <Tappable onPress={openProfile} style={[styles.introButton, { backgroundColor: palette.control }]} pressedStyle={styles.pressedDim} accessibilityRole="button">
-                <Text style={[styles.introButtonText, { color: palette.ink }]}>View profile</Text>
-              </Tappable>
+              <Ticket label="View profile" tone="white" onPress={openProfile} height={38} cutFrom={surface} style={{ paddingHorizontal: 28 }} textStyle={{ fontSize: 14 }} />
             </View>
             {sortedMessages.map((message, index) => {
               const mine = message.senderId === currentUserId;
@@ -1344,17 +1335,6 @@ const styles = StyleSheet.create({
   introName: {
     ...textStyle({ fontFamily: font.displaySemi, fontSize: 18 }),
     maxWidth: "80%",
-  },
-  introButton: {
-    minHeight: 36,
-    paddingHorizontal: 16,
-    borderRadius: 18,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  introButtonText: {
-    fontFamily: font.sansSemi,
-    fontSize: 13,
   },
   separator: {
     alignSelf: "center",

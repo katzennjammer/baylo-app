@@ -45,6 +45,7 @@ import {
   textStyle,
   type,
 } from "../../src/theme/tokens";
+import { Ticket } from "../../src/components/paper-kit";
 
 /**
  * HOME REDESIGN — PREVIEW BRANCH (home-redesign-preview).
@@ -421,9 +422,7 @@ export default function HomeScreen() {
               <Text style={[textStyle(type.emptyBody), { color: color.inkSecondary }]}>
                 Could not load listings.
               </Text>
-              <Tappable onPress={refetch} accessibilityRole="button" style={s.retry}>
-                <Text style={[textStyle(type.homeSeeAll), { color: color.forest }]}>Try again</Text>
-              </Tappable>
+              <Ticket label="Try again" tone="white" onPress={refetch} height={40} style={{ paddingHorizontal: 24, alignSelf: "center" }} textStyle={{ fontSize: 14 }} />
             </View>
           ) : (
             <>

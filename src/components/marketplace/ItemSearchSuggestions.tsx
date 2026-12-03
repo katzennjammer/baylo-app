@@ -6,6 +6,7 @@ import { sizedImage } from "../../media/image-url";
 import { border, color, dColor, icon, radius, space, textStyle, type } from "../../theme/tokens";
 import { ChevronRightIcon, ImageIcon, SearchIcon } from "../icons";
 import { Tappable } from "../Tappable";
+import { Ticket } from "../paper-kit";
 
 export function ItemSearchSuggestions({
   query,
@@ -52,14 +53,7 @@ export function ItemSearchSuggestions({
       ) : error ? (
         <View style={s.status}>
           <Text style={[textStyle(type.metadata), s.statusText]}>{error}</Text>
-          <Tappable
-            onPress={onRetry}
-            accessibilityRole="button"
-            style={s.retry}
-            pressedStyle={s.rowPressed}
-          >
-            <Text style={[textStyle(type.chip), { color: dColor.primary }]}>Retry</Text>
-          </Tappable>
+          <Ticket label="Retry" tone="white" onPress={onRetry} height={40} style={{ paddingHorizontal: 24, alignSelf: "center" }} textStyle={{ fontSize: 14 }} />
         </View>
       ) : (
         items.map((item) => (

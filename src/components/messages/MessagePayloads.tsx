@@ -395,7 +395,15 @@ export function renderMessageBody({
           </View>
           {postId ? (
             <View style={styles.sharedAction}>
-              <Text style={styles.sharedActionText}>View listing</Text>
+              <Ticket
+                label="View listing"
+                tone="white"
+                height={36}
+                cutFrom={rd.white}
+                onPress={onSharedPostPress ? () => onSharedPostPress(postId) : undefined}
+                disabled={!onSharedPostPress}
+                textStyle={{ fontSize: 13.5 }}
+              />
             </View>
           ) : null}
         </Pressable>
@@ -654,15 +662,9 @@ const styles = StyleSheet.create({
     color: rd.muted,
   },
   sharedAction: {
-    borderTopWidth: 1,
-    borderTopColor: rd.lineSoft,
-    paddingVertical: 10,
-    alignItems: "center",
-  },
-  sharedActionText: {
-    fontFamily: rf.bold,
-    fontSize: 13.5,
-    color: rd.green,
+    paddingHorizontal: 10,
+    paddingBottom: 10,
+    paddingTop: 2,
   },
   mineMeta: {
     color: color.surface,

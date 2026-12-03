@@ -12,6 +12,7 @@ import { rules } from "../../theme/post-tokens";
 import { RdBoxes, RdCategorySheet, RdChip, RdInput, RdLabel, RdLink, RdSegment, rdPost } from "./rd-post";
 import { useCountdown } from "./ui";
 import { Tappable } from "../Tappable";
+import { Ticket } from "../paper-kit";
 
 const UNITS: { value: QuantityUnit; label: string }[] = [
   { value: "PCS", label: "pieces" },
@@ -248,9 +249,7 @@ function ComesWith({ onFocusInput }: { onFocusInput?: () => void }) {
             returnKeyType="done"
             style={{ flex: 1 }}
           />
-          <Tappable onPress={add} disabled={!text.trim()} accessibilityRole="button" accessibilityLabel="Add" style={[s.addBtn, !text.trim() && { opacity: 0.4 }]}>
-            <Text style={s.addBtnText}>Add</Text>
-          </Tappable>
+          <Ticket label="Add" onPress={add} disabled={!text.trim()} height={40} style={{ paddingHorizontal: 22 }} textStyle={{ fontSize: 14.5 }} />
         </View>
       ) : full ? (
         <Text style={rdPost.small}>{`That's ${MAX_INCLUDED}, the most a listing can show.`}</Text>
