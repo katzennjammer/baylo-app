@@ -27,7 +27,7 @@ import { PremiumName } from "../../src/components/PremiumName";
 import { useLikedItems, likedCountLabel } from "../../src/api/liked";
 import { useActiveTrades } from "../../src/api/trades";
 import { businessCategoryLabel } from "../../src/lib/business-category";
-import { PAPER } from "../../src/components/paper-kit";
+import { PAPER, Ticket } from "../../src/components/paper-kit";
 import { rd } from "../../src/theme/redesign";
 import { SheetRow, SheetRows, SheetShell } from "../../src/components/sheet-ui";
 import { joinedLabel, RdProfileBar, RdProfileHeader, RdReviewRow, RdReviewStrip, RdReviewSummary, RdShelf, type RdTile } from "../../src/components/profile/RdProfile";
@@ -621,9 +621,7 @@ export function ReviewLoadError({ dark, onRetry }: { dark: boolean; onRetry?: ()
     <View style={{ alignItems: "center", paddingHorizontal: 20, paddingVertical: 16, gap: 8 }}>
       <Text style={[s.empty, { color: palette.secondary }]}>Could not load reviews.</Text>
       {onRetry ? (
-        <Pressable onPress={onRetry} accessibilityRole="button">
-          <Text style={[s.shopLink, { color: palette.green }]}>Try again</Text>
-        </Pressable>
+        <Ticket label="Try again" tone="white" onPress={onRetry} height={40} style={{ paddingHorizontal: 24, alignSelf: "center" }} textStyle={{ fontSize: 14 }} />
       ) : null}
     </View>
   );

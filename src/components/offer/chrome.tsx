@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronLeftIcon } from "../icons";
 import { textStyle as baseTextStyle, type } from "../../theme/tokens";
 import { Tappable } from "../Tappable";
+import { Ticket } from "../paper-kit";
 import {
   offerBoard,
   offerBorder,
@@ -381,26 +382,13 @@ export function PrimaryButton({
   disabledHint?: string;
 }) {
   return (
-    <Tappable
-      onPress={disabled ? undefined : onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: !!disabled }}
-      accessibilityHint={disabled ? disabledHint : undefined}
-      style={{
-        height: offerSize.button.primary,
-        borderRadius: offerRadius.button,
-        backgroundColor: offerColor.green,
-        alignItems: "center",
-        justifyContent: "center",
-        opacity: disabled ? 0.5 : 1,
-      }}
-      pressedStyle={disabled ? undefined : { opacity: 0.85 }}
-    >
-      <Text style={[textStyle(offerType.buttonPrimary), { color: offerColor.onGreen }]}>
-        {label}
-      </Text>
-    </Tappable>
+    <Ticket
+      label={label}
+      onPress={onPress}
+      disabled={disabled}
+      height={offerSize.button.primary}
+      accessibilityLabel={disabled && disabledHint ? `${accessibilityLabel ?? label}. ${disabledHint}` : accessibilityLabel ?? label}
+    />
   );
 }
 
@@ -415,27 +403,7 @@ export function SecondaryButton({
   /** §5.2's verify control is 48, not 52. Everything else takes the default. */
   height?: number;
 }) {
-  return (
-    <Tappable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={{
-        height,
-        borderRadius: offerRadius.button,
-        borderWidth: offerBorder.strong,
-        borderColor: offerColor.strong,
-        backgroundColor: offerColor.paper,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-      pressedStyle={{ backgroundColor: offerColor.quiet }}
-    >
-      <Text style={[textStyle(offerType.buttonSecondary), { color: offerColor.ink }]}>
-        {label}
-      </Text>
-    </Tappable>
-  );
+  return <Ticket label={label} tone="white" onPress={onPress} height={height} />;
 }
 
 /** §4's tertiary: a 44 tap height, no border, label at 14/600 `#1B4D2B`. */

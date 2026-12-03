@@ -446,13 +446,7 @@ function TradeLookupState({
             {message}
           </Text>
           {variant === "error" ? (
-            <Pressable
-              onPress={onRetry}
-              style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 16 }}
-              accessibilityRole="button"
-            >
-              <Text style={[textStyle(offerType.buttonSecondary), { color: colors.gold }]}>Try again</Text>
-            </Pressable>
+            <Ticket label="Try again" tone="white" onPress={onRetry} height={40} style={{ paddingHorizontal: 24, alignSelf: "center" }} textStyle={{ fontSize: 14 }} />
           ) : null}
         </View>
       )}

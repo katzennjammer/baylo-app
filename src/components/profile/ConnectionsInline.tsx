@@ -8,6 +8,7 @@ import { useSession } from "../../auth/session";
 import { rd, rf } from "../../theme/redesign";
 import { showDialog } from "../dialog";
 import { Tappable } from "../Tappable";
+import { Ticket } from "../paper-kit";
 import { tierLabel } from "./profile-data";
 import { RdFace, RdPremiumTag } from "./RdProfile";
 import { OnlineDot } from "../OnlineDot";
@@ -144,9 +145,18 @@ export function ConnectionRow({ user, last, viewerId, ownFollowers, onPress }: {
         </View>
       </Pressable>
       {self ? null : (
-        <Tappable onPress={onButton} disabled={busy || state === "Requested"} accessibilityRole="button" accessibilityLabel={`${label}, ${user.name}`} style={[s.btn, filled ? s.btnGreen : s.btnGrey, busy && { opacity: 0.55 }]}>
-          <Text style={[s.btnText, filled && { color: rd.ink }]}>{busy ? "…" : label}</Text>
-        </Tappable>
+        <Ticket
+          label={label}
+          tone={filled ? "yellow" : "white"}
+          onPress={onButton}
+          busy={busy}
+          disabled={state === "Requested"}
+          height={34}
+          cutFrom={rd.white}
+          accessibilityLabel={`${label}, ${user.name}`}
+          style={{ paddingHorizontal: 20 }}
+          textStyle={{ fontSize: 13 }}
+        />
       )}
     </View>
   );

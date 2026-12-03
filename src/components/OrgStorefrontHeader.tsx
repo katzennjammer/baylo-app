@@ -13,6 +13,7 @@ import { CheckIcon, ChevronLeftIcon, MessageIcon, PlusIcon, ShareIcon, VerifiedO
 import { bracketOf } from "../lib/brackets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Tappable } from "./Tappable";
+import { Ticket } from "./paper-kit";
 import { PremiumTag } from "./PremiumTag";
 import { sizedImage } from "../media/image-url";
 import { MascotEmptyState } from "./MascotEmptyState";
@@ -415,20 +416,20 @@ function ActionButton({ palette, label, onPress, disabled = false, primary = fal
   withShareIcon?: boolean;
   withMessageIcon?: boolean;
 }) {
-  const ink = primary ? color.onGreen : palette.ink;
+  // Tickets (john, 3 Dec 2026): yellow for the shop's main action, white beside it.
+  void palette;
+  const ink = color.ink;
   return (
-    <Tappable
+    <Ticket
+      label={label}
+      tone={primary ? "yellow" : "white"}
       onPress={onPress}
       disabled={disabled}
-      style={[s.actionButton, { backgroundColor: primary ? color.green : palette.control }, disabled && s.disabled]}
-      pressedStyle={s.pressed}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-    >
-      {withShareIcon ? <ShareIcon size={icon.storefrontShare.size - 2} stroke={icon.storefrontShare.stroke} color={ink} /> : null}
-      {withMessageIcon ? <MessageIcon size={18} stroke={2} color={ink} /> : null}
-      <Text style={[textStyle(type.primaryButton), { color: ink }]}>{label}</Text>
-    </Tappable>
+      height={46}
+      style={{ flex: 1 }}
+      textStyle={{ fontSize: 15 }}
+      icon={withShareIcon ? <ShareIcon size={icon.storefrontShare.size - 2} stroke={icon.storefrontShare.stroke} color={ink} /> : withMessageIcon ? <MessageIcon size={18} stroke={2} color={ink} /> : undefined}
+    />
   );
 }
 

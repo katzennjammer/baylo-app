@@ -9,6 +9,7 @@ import { TIER_LABEL } from "../../lib/trust";
 import { border, color, dColor, icon, radius, space, textStyle, type } from "../../theme/tokens";
 import { ChevronRightIcon, PinIcon, StoreIcon, SwapIcon, VerifiedOrgIcon } from "../icons";
 import { Tappable } from "../Tappable";
+import { Ticket } from "../paper-kit";
 
 export function TraderSearchSuggestions({
   query,
@@ -58,14 +59,7 @@ export function TraderSearchSuggestions({
         <View style={s.status}>
           <Text style={[textStyle(type.metadata), s.secondary]} numberOfLines={2}>{error}</Text>
           {canRetry ? (
-            <Tappable
-              onPress={onRetry}
-              accessibilityRole="button"
-              style={s.retry}
-              pressedStyle={s.rowPressed}
-            >
-              <Text style={[textStyle(type.chip), { color: dColor.primary }]}>Try again</Text>
-            </Tappable>
+            <Ticket label="Try again" tone="white" onPress={onRetry} height={40} style={{ paddingHorizontal: 24, alignSelf: "center" }} textStyle={{ fontSize: 14 }} />
           ) : null}
         </View>
       ) : users.length > 0 ? (

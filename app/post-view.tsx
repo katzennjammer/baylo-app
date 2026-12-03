@@ -17,6 +17,7 @@ import { MascotEmptyState } from "../src/components/MascotEmptyState";
 import { RdFace } from "../src/components/profile/RdProfile";
 import { RdScreenHead } from "../src/components/trades/RdScreenHead";
 import { Tappable } from "../src/components/Tappable";
+import { Ticket } from "../src/components/paper-kit";
 import { goBack } from "../src/lib/go-back";
 import { rd, rf } from "../src/theme/redesign";
 import { PAPER } from "../src/components/paper-kit";
@@ -166,12 +167,8 @@ export default function PostViewScreen() {
         </View>
       ) : (
         <View style={[s.ownBar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-          <Tappable onPress={seeOffers} accessibilityRole="button" style={[s.ownButton, s.ownPrimary]}>
-            <Text style={s.ownText}>{offerCount > 0 ? `See ${offerCount} ${offerCount === 1 ? "offer" : "offers"}` : "See offers"}</Text>
-          </Tappable>
-          <Tappable onPress={() => setEditing(item)} accessibilityRole="button" style={s.ownButton}>
-            <Text style={s.ownText}>Edit</Text>
-          </Tappable>
+          <Ticket label={offerCount > 0 ? `See ${offerCount} ${offerCount === 1 ? "offer" : "offers"}` : "See offers"} onPress={seeOffers} height={48} style={{ flex: 1 }} textStyle={{ fontSize: 15.5 }} />
+          <Ticket label="Edit" tone="white" onPress={() => setEditing(item)} height={48} style={{ paddingHorizontal: 26 }} textStyle={{ fontSize: 15 }} />
           <Tappable onPress={() => setMenuItem(item)} accessibilityRole="button" accessibilityLabel="More" style={[s.ownButton, s.ownMore]}>
             <Text style={[s.ownText, { fontFamily: rf.display }]}>···</Text>
           </Tappable>
