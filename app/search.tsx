@@ -32,6 +32,7 @@ import { marketplaceWithFilters } from "../src/lib/marketplace-link";
 import { addRecent, removeRecent, useRecentSearches, type RecentEntry } from "../src/lib/recent-searches";
 import { sizedImage } from "../src/media/image-url";
 import { rd, rf } from "../src/theme/redesign";
+import { DASH, FIELD, Highlight, NOTE, PAPER, PaperDots, Ticket } from "../src/components/paper-kit";
 
 /**
  * The top bar's search (boards 1c, 1d and 1j; redesign phase 2).
@@ -113,8 +114,9 @@ export default function SearchScreen() {
 
   return (
     <View style={[s.screen, { paddingTop: insets.top }]}>
+      <PaperDots />
       {submitted === null ? (
-        <View style={[s.bar, s.barLine]}>
+        <View style={s.bar}>
           <Tappable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={s.back}>
             <RdBack size={22} color={rd.ink} />
           </Tappable>
@@ -198,6 +200,7 @@ const CATEGORY_TINTS = [
   { bg: "#fde8dc", fg: "#c0581c" },
   { bg: "#ece6fa", fg: "#6a42c2" },
 ] as const;
+const TILE_TILT = [-2, 1.5, -1, 2, -1.5, 1];
 
 function Start({
   onQuery,
@@ -221,66 +224,81 @@ function Start({
       {recent.length > 0 ? (
         <>
           <View style={s.secHead}>
-            <Text style={s.h2}>Recent searches</Text>
+            <Highlight style={s.h2}>Recent</Highlight>
             {recent.length > 6 ? (
               <Tappable onPress={() => setAll((v) => !v)} accessibilityRole="button" hitSlop={8}>
                 <Text style={s.link}>{all ? "Show less" : "See all"}</Text>
               </Tappable>
             ) : null}
           </View>
-          {shown.map((e) => (
-            <Tappable
-              key={e.kind === "query" ? `q:${e.label}` : `${e.kind}:${e.id}`}
-              onPress={() => (e.kind === "query" ? onQuery(e.label) : onOpen(e))}
-              accessibilityRole="button"
-              style={s.row}
-              pressedStyle={s.rowPressed}
-            >
-              {e.kind === "user" ? (
-                <Avatar name={e.label} uri={e.avatar} shop={e.shop} size={40} />
-              ) : (
-                <View style={s.circle}>
-                  {e.kind === "hub" ? <RdPin size={20} color={rd.ink} w={2} /> : <RdClock size={20} color={rd.ink} />}
-                </View>
-              )}
-              <View style={s.rowText}>
-                <Text style={s.rowTitle} numberOfLines={1}>
-                  {e.label}
-                </Text>
-                {e.kind !== "query" ? (
-                  <Text style={s.rowSub} numberOfLines={1}>
-                    {e.sub}
+          {/* Recent searches on a taped sticky note (design A, john, 3 Dec 2026). */}
+          <View style={s.note}>
+            <View style={s.tape} />
+            {shown.map((e, i) => (
+              <Tappable
+                key={e.kind === "query" ? `q:${e.label}` : `${e.kind}:${e.id}`}
+                onPress={() => (e.kind === "query" ? onQuery(e.label) : onOpen(e))}
+                accessibilityRole="button"
+                style={[s.noteRow, i > 0 && s.noteSep]}
+                pressedStyle={s.rowPressed}
+              >
+                {e.kind === "user" ? (
+                  <View style={s.avatarRing}>
+                    <Avatar name={e.label} uri={e.avatar} shop={e.shop} size={34} />
+                  </View>
+                ) : (
+                  <View style={s.noteCircle}>
+                    {e.kind === "hub" ? <RdPin size={17} color={rd.muted} w={2} /> : <RdClock size={17} color={rd.muted} />}
+                  </View>
+                )}
+                <View style={s.rowText}>
+                  <Text style={e.kind === "query" ? s.rowTitle : s.nameBold} numberOfLines={1}>
+                    {e.label}
                   </Text>
-                ) : null}
-              </View>
-              <Tappable onPress={() => removeRecent(e)} accessibilityRole="button" accessibilityLabel={`Remove ${e.label}`} hitSlop={10}>
-                <RdClose size={16} color={rd.muted} />
+                  {e.kind !== "query" ? (
+                    <Text style={s.rowSub} numberOfLines={1}>
+                      {e.sub}
+                    </Text>
+                  ) : null}
+                </View>
+                <Tappable onPress={() => removeRecent(e)} accessibilityRole="button" accessibilityLabel={`Remove ${e.label}`} hitSlop={10}>
+                  <RdClose size={15} color={rd.muted} />
+                </Tappable>
               </Tappable>
-            </Tappable>
-          ))}
+            ))}
+          </View>
         </>
       ) : null}
 
       {popular.length > 0 ? (
         <>
-          <View style={[s.secHead, { paddingTop: 16, paddingBottom: 8 }]}>
-            <Text style={s.h2}>Top categories</Text>
+          <View style={[s.secHead, { paddingTop: 24 }]}>
+            <Highlight style={s.h2}>Top categories</Highlight>
           </View>
-          {popular.map((f, i) => {
-            const Icon = HOME_CATEGORY_ICONS[f.category as Category] ?? FALLBACK_CATEGORY_ICON;
-            const tint = CATEGORY_TINTS[i % CATEGORY_TINTS.length]!;
-            return (
-              <Tappable key={f.category} onPress={() => onCategory(f.category)} accessibilityRole="button" style={s.row} pressedStyle={s.rowPressed}>
-                <View style={[s.catCircle, { backgroundColor: tint.bg }]}>
-                  <Icon size={22} color={tint.fg} weight="bold" />
-                </View>
-                <Text style={[s.rowTitle, s.rowText]} numberOfLines={1}>
-                  {f.label}
-                </Text>
-                <RdChevron size={16} color={rd.muted} />
-              </Tappable>
-            );
-          })}
+          {/* Categories as tilted white sticker tiles, three to a row. */}
+          <View style={s.catGrid}>
+            {popular.map((f, i) => {
+              const Icon = HOME_CATEGORY_ICONS[f.category as Category] ?? FALLBACK_CATEGORY_ICON;
+              const tint = CATEGORY_TINTS[i % CATEGORY_TINTS.length]!;
+              return (
+                <Tappable
+                  key={f.category}
+                  onPress={() => onCategory(f.category)}
+                  accessibilityRole="button"
+                  accessibilityLabel={f.label}
+                  style={[s.catTile, { transform: [{ rotate: `${TILE_TILT[i % TILE_TILT.length]}deg` }] }]}
+                  pressedStyle={s.rowPressed}
+                >
+                  <View style={[s.catCircle, { backgroundColor: tint.bg }]}>
+                    <Icon size={22} color={tint.fg} weight="bold" />
+                  </View>
+                  <Text style={s.catLabel} numberOfLines={2}>
+                    {f.label}
+                  </Text>
+                </Tappable>
+              );
+            })}
+          </View>
         </>
       ) : null}
     </ScrollView>
@@ -347,7 +365,7 @@ function Typing({
           </Tappable>
         ))}
       </View>
-      <View style={s.thick} />
+      <View style={s.dashRule} />
 
       {listings.length > 0 ? (
         <>
@@ -402,9 +420,7 @@ function Typing({
         <ActivityIndicator color={rd.green} style={{ marginTop: 16 }} />
       ) : null}
 
-      <Tappable onPress={() => onSubmit(query)} accessibilityRole="button" style={s.seeAllBtn} pressedStyle={s.rowPressed}>
-        <Text style={s.seeAllBtnText}>{`See all results for "${query}"`}</Text>
-      </Tappable>
+      <Ticket label={`See all results for "${query}"`} tone="white" height={46} onPress={() => onSubmit(query)} style={{ marginHorizontal: 16, marginTop: 14 }} textStyle={{ fontSize: 14.5 }} />
     </ScrollView>
   );
 }
@@ -459,15 +475,16 @@ function Results({
     <View style={s.tabsWrap}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.tabs}>
         {tabs.map((t) => (
-          <Tappable
+          <Ticket
             key={t.key}
+            label={t.label}
             onPress={() => onTab(t.key)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === t.key }}
-            style={[s.tab, tab === t.key && s.tabOn]}
-          >
-            <Text style={[s.tabText, tab === t.key && s.tabTextOn]}>{t.label}</Text>
-          </Tappable>
+            tone={tab === t.key ? "yellow" : "white"}
+            height={34}
+            style={{ paddingHorizontal: 22 }}
+            textStyle={{ fontSize: 13 }}
+            accessibilityLabel={`${t.label}${tab === t.key ? ", selected" : ""}`}
+          />
         ))}
       </ScrollView>
     </View>
@@ -560,7 +577,7 @@ function Results({
         {browse.items.length > 0 ? (
           <>
             <View style={s.resHead}>
-              <Text style={s.h3}>Listings</Text>
+              <Highlight style={s.h3}>Listings</Highlight>
               <Tappable onPress={() => onTab("listings")} accessibilityRole="button" hitSlop={8}>
                 <Text style={s.link}>{`See all ${listingCount}`}</Text>
               </Tappable>
@@ -575,9 +592,9 @@ function Results({
 
         {users.length > 0 ? (
           <>
-            {browse.items.length > 0 ? <View style={s.thickBleed} /> : null}
+            {browse.items.length > 0 ? <View style={s.gap} /> : null}
             <View style={[s.resHead, { paddingBottom: 2 }]}>
-              <Text style={s.h3}>People and shops</Text>
+              <Highlight style={s.h3}>People and shops</Highlight>
               {users.length > 3 ? (
                 <Tappable onPress={() => onTab(people.length > 0 ? "people" : "shops")} accessibilityRole="button" hitSlop={8}>
                   <Text style={s.link}>See all</Text>
@@ -592,9 +609,9 @@ function Results({
 
         {hubs.length > 0 ? (
           <>
-            {browse.items.length > 0 || users.length > 0 ? <View style={s.thickBleed} /> : null}
+            {browse.items.length > 0 || users.length > 0 ? <View style={s.gap} /> : null}
             <View style={[s.resHead, { paddingBottom: 2 }]}>
-              <Text style={s.h3}>Hubs</Text>
+              <Highlight style={s.h3}>Hubs</Highlight>
             </View>
             {hubs.slice(0, 3).map((h) => (
               <HubRow key={h.id} hub={h} onPress={onHub} size={44} bare />
@@ -674,7 +691,7 @@ function Highlighted({ text, query }: { text: string; query: string }) {
 
 function HubRow({ hub, onPress, size, bare }: { hub: SafeZoneHub; onPress: (h: SafeZoneHub) => void; size: number; bare?: boolean }) {
   return (
-    <Tappable onPress={() => onPress(hub)} accessibilityRole="button" style={bare ? s.rowBare : s.row} pressedStyle={s.rowPressed}>
+    <Tappable onPress={() => onPress(hub)} accessibilityRole="button" style={bare ? s.card : s.row} pressedStyle={s.rowPressed}>
       <View style={[s.circle, { width: size, height: size, borderRadius: size / 2 }]}>
         <RdPin size={20} color={rd.ink} w={2} />
       </View>
@@ -691,7 +708,7 @@ function HubRow({ hub, onPress, size, bare }: { hub: SafeZoneHub; onPress: (h: S
 function PersonRow({ user, onPress }: { user: UserSearchResult; onPress: (u: UserSearchResult) => void }) {
   const name = user.org ? user.org.name : user.name;
   return (
-    <Tappable onPress={() => onPress(user)} accessibilityRole="button" style={s.rowBare} pressedStyle={s.rowPressed}>
+    <Tappable onPress={() => onPress(user)} accessibilityRole="button" style={s.card} pressedStyle={s.rowPressed}>
       <Avatar name={name} uri={user.org ? user.org.logoUrl : user.avatar} shop={!!user.org} size={44} />
       <View style={s.rowText}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -760,12 +777,14 @@ function FollowPill({ userId }: { userId: string }) {
   );
 }
 
+const POL_TILT = [-1.5, 1, -0.8, 1.6];
+
 function ResultTile({ item, width, onPress }: { item: Item; width: number; onPress: (item: Item) => void }) {
   const bracket = item.valueLeaves !== null ? bracketOf(item.valueLeaves) : null;
   const owner = item.owner.org ? item.owner.org.name : item.owner.name.split(/\s+/)[0];
   const area = listingArea(item);
   return (
-    <Tappable onPress={() => onPress(item)} accessibilityRole="button" accessibilityLabel={item.title} style={{ width, gap: 3 }} pressedStyle={{ opacity: 0.8 }}>
+    <Tappable onPress={() => onPress(item)} accessibilityRole="button" accessibilityLabel={item.title} style={[s.polaroid, { width, transform: [{ rotate: `${POL_TILT[item.id.charCodeAt(item.id.length - 1) % POL_TILT.length]}deg` }] }]} pressedStyle={{ opacity: 0.8 }}>
       <View style={s.tilePhoto}>
         {item.images[0] ? <Image source={{ uri: sizedImage(item.images[0], "card") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
         {bracket !== null ? (
@@ -794,15 +813,30 @@ function Empty({ what, query }: { what: string; query: string }) {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
+  note: { marginHorizontal: 14, marginTop: 10, backgroundColor: NOTE, borderRadius: 3, paddingHorizontal: 12, paddingVertical: 4, transform: [{ rotate: "-0.6deg" }], shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  tape: { position: "absolute", top: -9, left: "42%", width: 54, height: 17, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  noteRow: { flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 8 },
+  noteSep: { borderTopWidth: 1, borderStyle: "dashed", borderTopColor: "#e6d9a8" },
+  noteCircle: { width: 34, height: 34, borderRadius: 17, backgroundColor: rd.white, borderWidth: 1.5, borderColor: DASH, alignItems: "center", justifyContent: "center" },
+  avatarRing: { borderRadius: 20, borderWidth: 2.5, borderColor: rd.white },
+  catGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12, paddingHorizontal: 14, paddingTop: 10 },
+  catTile: { width: "30.5%", backgroundColor: rd.white, borderRadius: 12, paddingTop: 12, paddingBottom: 10, paddingHorizontal: 6, alignItems: "center", gap: 7, shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  catLabel: { fontFamily: rf.bold, fontSize: 12.5, color: rd.ink, textAlign: "center" },
+  dashRule: { height: 0, borderTopWidth: 2, borderStyle: "dashed", borderTopColor: DASH, marginHorizontal: 16, marginVertical: 6 },
+  gap: { height: 10 },
+  card: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 8, backgroundColor: rd.white, borderRadius: 12, shadowColor: "#503c14", shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  polaroid: { backgroundColor: rd.white, padding: 6, paddingBottom: 9, gap: 3, shadowColor: "#000", shadowOpacity: 0.13, shadowRadius: 5, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
   bar: { flexDirection: "row", alignItems: "center", gap: 6, paddingTop: 10, paddingBottom: 10, paddingLeft: 6, paddingRight: 12 },
-  barLine: { borderBottomWidth: 1, borderBottomColor: rd.line },
-  back: { width: 40, height: 40, alignItems: "center", justifyContent: "center" },
+  back: { width: 38, height: 38, borderRadius: 19, marginLeft: 6, marginRight: 2, backgroundColor: rd.white, alignItems: "center", justifyContent: "center", shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   field: {
     flex: 1,
-    height: 40,
-    borderRadius: 999,
-    backgroundColor: rd.field,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    borderColor: DASH,
+    backgroundColor: FIELD,
     paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
@@ -816,7 +850,6 @@ const s = StyleSheet.create({
   h3: { fontFamily: rf.bold, fontSize: 16, color: rd.ink },
   link: { fontFamily: rf.semi, fontSize: 14, color: rd.green },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 16 },
-  rowBare: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 },
   rowPressed: { opacity: 0.7 },
   circle: { width: 40, height: 40, borderRadius: 20, backgroundColor: rd.field, alignItems: "center", justifyContent: "center" },
   rowText: { flex: 1, minWidth: 0 },
@@ -825,8 +858,6 @@ const s = StyleSheet.create({
   nameBold: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
   initials: { alignItems: "center", justifyContent: "center" },
   initialsText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
-  thick: { height: 8, backgroundColor: rd.field },
-  thickBleed: { height: 8, backgroundColor: rd.field, marginHorizontal: -16, marginTop: 14 },
   group: {
     paddingTop: 12,
     paddingBottom: 4,
@@ -838,18 +869,12 @@ const s = StyleSheet.create({
     letterSpacing: 0.5,
   },
   thumb: { width: 40, height: 40, borderRadius: 8, overflow: "hidden", backgroundColor: rd.control },
-  seeAllBtn: { marginHorizontal: 16, marginTop: 10, paddingVertical: 11, borderRadius: 10, backgroundColor: rd.field, alignItems: "center" },
-  seeAllBtnText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
-  tabsWrap: { borderBottomWidth: 1, borderBottomColor: rd.line },
-  tabs: { paddingHorizontal: 4 },
-  tab: { paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 3, borderBottomColor: "transparent" },
-  tabOn: { borderBottomColor: rd.green },
-  tabText: { fontFamily: rf.semi, fontSize: 14, color: rd.muted },
-  tabTextOn: { fontFamily: rf.bold, color: rd.green },
-  filterBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: rd.field, alignItems: "center", justifyContent: "center" },
+  tabsWrap: {},
+  tabs: { paddingHorizontal: 14, paddingTop: 4, paddingBottom: 8, gap: 8 },
+  filterBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: rd.white, borderWidth: 1.5, borderColor: DASH, alignItems: "center", justifyContent: "center" },
   resHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingTop: 12, paddingBottom: 8 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tilePhoto: { height: 120, borderRadius: 10, overflow: "hidden", backgroundColor: rd.control },
+  tilePhoto: { height: 120, borderRadius: 2, overflow: "hidden", backgroundColor: rd.control },
   badge: { position: "absolute", left: 6, bottom: 6, backgroundColor: rd.scrimBadge, borderRadius: 4, paddingHorizontal: 6, paddingVertical: 2 },
   badgeText: { fontFamily: rf.bold, fontSize: 11, color: rd.white },
   tileTitle: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
