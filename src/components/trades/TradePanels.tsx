@@ -31,6 +31,7 @@ import { FailurePopup } from "../FailurePopup";
 import { Image } from "expo-image";
 import { MASCOT } from "../../media/mascots";
 import { Tappable } from "../Tappable";
+import { Ticket } from "../paper-kit";
 import { rd, rf } from "../../theme/redesign";
 
 /**
@@ -480,14 +481,7 @@ export function DonePanel({ trade }: { trade: ActiveTrade }) {
       <Text style={d.foot}>{`${partner} also gets their rewards. You can both leave a review for 7 days.`}</Text>
       <View style={{ gap: 8, marginTop: 4 }}>
         {!trade.myReview ? (
-          <Tappable
-            onPress={() => router.push(`/rate-trade?id=${encodeURIComponent(trade.id)}`)}
-            accessibilityRole="button"
-            style={[d.btn, { backgroundColor: rd.yellow }]}
-            pressedStyle={{ opacity: 0.85 }}
-          >
-            <Text style={[d.btnText, { color: rd.ink }]}>{`Rate ${partner}`}</Text>
-          </Tappable>
+          <Ticket label={`Rate ${partner}`} onPress={() => router.push(`/rate-trade?id=${encodeURIComponent(trade.id)}`)} height={52} />
         ) : null}
       </View>
     </View>
