@@ -1,4 +1,3 @@
-import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -40,13 +39,13 @@ import { RdStepReview, useFirstListingReward } from "../src/components/post/RdSt
 import { RdStepValue } from "../src/components/post/RdStepValue";
 import { formatCountdown, PrimaryButton, TextButton, useCountdown } from "../src/components/post/ui";
 import { CloseIcon } from "../src/components/icons";
+import { IdDuckState, IdPaperScreen } from "../src/components/id-paper";
 import { Tappable } from "../src/components/Tappable";
 import { useSession } from "../src/auth/session";
 import { signedUpAsOrganization } from "../src/auth/signup-kind";
 import { useDetection } from "../src/post/detection";
 import { discardDraft, saveDraft, useAutosave, useStoredDraft } from "../src/post/draft";
 import { announcePosted } from "../src/post/posted-notice";
-import { MASCOT } from "../src/media/mascots";
 import { rd, rf } from "../src/theme/redesign";
 import { PhotoPipelineProvider, usePhotos } from "../src/post/photos";
 import { useValuation } from "../src/post/valuation";
@@ -363,7 +362,6 @@ function GateNote({ children }: { children: ReactNode }) {
  */
 function IdGatePrompt({ state }: { state: IdVerificationPayload }) {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
 
   const sentAt = formatSubmittedAt(state.latest?.submittedAt);
   const copy =
@@ -397,86 +395,43 @@ function IdGatePrompt({ state }: { state: IdVerificationPayload }) {
               cta: "Verify my ID",
             };
 
+  // Paper look (3 Dec 2026): the same status card /verify-id draws, so the
+  // gate and the form read as one place (@/components/id-paper).
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: postColor.surface,
-        paddingTop: insets.top,
-      }}
-    >
-      <View style={{ height: 44, justifyContent: "center", paddingHorizontal: 8 }}>
-        <Tappable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Close">
-          <CloseIcon size={22} color={postColor.ink} />
-        </Tappable>
-      </View>
-
-      <View style={{ flex: 1, paddingHorizontal: 28, justifyContent: "center", alignItems: "center" }}>
-        {/* The duck holding an ID says what is being asked before a word is
-            read. Out of attempts is not a cheerful moment, so that state gets
-            the worried duck instead. Decorative: hidden from screen readers. */}
-        <Image
-          source={state.status === "exhausted" ? MASCOT.worry : MASCOT.idCard}
-          contentFit="contain"
-          style={{ width: 120, height: 190, marginBottom: 16 }}
-          accessible={false}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
-        <Text style={[textStyle(postType.stepHeading), { color: postColor.ink, textAlign: "center" }]}>
-          {copy.title}
-        </Text>
-
-        <Text
-          style={[
-            textStyle(postType.stepSub),
-            { color: postColor.inkSecondary, marginTop: 10, lineHeight: 22, textAlign: "center" },
-          ]}
-        >
-          {copy.body}
-        </Text>
-
-        {/*
-          The sentence that does the most work on this screen. Somebody who has
-          just been stopped assumes they have been stopped from everything, and
-          the truthful answer is that almost nothing is affected — including,
-          deliberately, accepting a trade somebody offers them.
-        */}
-        <View style={gateStyles.openBox}>
-          <Text style={gateStyles.openTitle}>Still open without an ID</Text>
-          <Text style={gateStyles.openBody}>
-            Browsing, searching, messaging, liking, commenting, and accepting a trade someone offers you.
-          </Text>
-        </View>
-
-        <PrimaryButton
-          label={copy.cta}
-          // Being reviewed: nothing to do but wait, so the button just closes.
-          onPress={() => (state.status === "pending" ? router.back() : router.push("/verify-id"))}
-          style={{ marginTop: 24, alignSelf: "stretch" }}
-        />
-
-        {/* An MSME verifies with business documents, never this screen. The
-            phone may not know this account signed up as one (a reinstall, a
-            second phone; see src/auth/signup-kind.ts), so the door is here
-            too -- only before any personal ID has been sent. */}
-        {state.status === "unverified" && !state.latest ? (
-          <TextButton
-            label="Posting for a business? Register it instead"
-            onPress={() => router.push("/register-shop")}
-            style={{ marginTop: 8 }}
-          />
-        ) : null}
-      </View>
-    </View>
+    <IdPaperScreen kind="close" onClose={() => router.back()} center>
+      <IdDuckState
+        pose={state.status === "exhausted" ? "worry" : "idCard"}
+        stamp={
+          state.status === "pending"
+            ? { label: "IN REVIEW", tone: "gold" }
+            : state.status === "exhausted"
+              ? { label: "NOT APPROVED", tone: "red" }
+              : state.status === "rejected"
+                ? { label: "TRY AGAIN", tone: "red" }
+                : undefined
+        }
+        title={copy.title}
+        body={copy.body}
+        // Being reviewed: nothing to do but wait, so the button just closes.
+        cta={{ label: copy.cta, onPress: () => (state.status === "pending" ? router.back() : router.push("/verify-id")) }}
+        secondary={
+          // An MSME verifies with business documents, never this screen. The
+          // phone may not know this account signed up as one (a reinstall, a
+          // second phone; see src/auth/signup-kind.ts), so the door is here
+          // too -- only before any personal ID has been sent.
+          state.status === "unverified" && !state.latest ? (
+            <TextButton
+              label="Posting for a business? Register it instead"
+              onPress={() => router.push("/register-shop")}
+              style={{ marginTop: 8 }}
+            />
+          ) : null
+        }
+      />
+    </IdPaperScreen>
   );
 }
 
-const gateStyles = {
-  openBox: { alignSelf: "stretch", marginTop: 20, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: postColor.greenWash, gap: 2 },
-  openTitle: { fontFamily: "PublicSans-SemiBold", fontSize: 13, color: postColor.forest },
-  openBody: { fontFamily: "PublicSans-Regular", fontSize: 13, lineHeight: 18, color: postColor.inkSecondary },
-} as const;
 
 /* ────────────────────────────── the wizard ──────────────────────────── */
 
