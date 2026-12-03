@@ -338,8 +338,10 @@ export const BoardInput = forwardRef<
     reveal?: { visible: boolean; onToggle: () => void };
     /** Replaces "Show" with a check once two passwords agree. */
     matched?: boolean;
+    /** Shown under the hint, inside the row (the password strength meter). */
+    below?: ReactNode;
   }
->(function BoardInput({ label, hint, error, reveal, matched, onFocus, onBlur, style, ...input }, ref) {
+>(function BoardInput({ label, hint, error, reveal, matched, below, onFocus, onBlur, style, ...input }, ref) {
   const inner = useRef<TextInput | null>(null);
   const [focused, setFocused] = useState(false);
   const labelColor = error ? rd.red : focused ? rd.green : rd.muted;
@@ -387,6 +389,7 @@ export const BoardInput = forwardRef<
       ) : null}
       </View>
       <Under hint={hint} error={error} />
+      {below}
     </Pressable>
   );
 });

@@ -5,15 +5,11 @@ import { useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Image as ExpoImage } from "expo-image";
-import { MASCOT } from "../src/media/mascots";
 
 import { ApiError } from "../src/api/client";
 import { showDialog } from "../src/components/dialog";
@@ -25,9 +21,11 @@ import {
   type IdVerificationState,
 } from "../src/api/id-verification";
 import { PROFILE_ME_KEY } from "../src/api/profile";
-import { ChevronLeftIcon } from "../src/components/icons";
+import { IdDuckState, IdPaperScreen } from "../src/components/id-paper";
+import { RdCamera } from "../src/components/profile/glyphs";
+import { DASH, FIELD, PAPER, PAPER_INK2, PaperCard, Ticket, dashedField } from "../src/components/paper-kit";
 import { Tappable } from "../src/components/Tappable";
-import { color, radius, textStyle, type } from "../src/theme/tokens";
+import { rd, rf } from "../src/theme/redesign";
 
 /**
  * /verify-id — the prompt, the form, and the status, on one route.
@@ -59,25 +57,8 @@ import { color, radius, textStyle, type } from "../src/theme/tokens";
  * file would change what a person can SEE and nothing about what they can DO.
  */
 
-/**
- * A local spacing scale, and why this file does not use `space` from the theme.
- *
- * `space` is not a scale — it is a transcription of one design spec, keyed by
- * the component each number belongs to (`space.card.photoToTitle`,
- * `space.tab.iconToLabel`). That shape is deliberate and it is why a typo in a
- * feed card is a compile error rather than a silent zero, but it means there is
- * nothing in it to reach for on a screen the spec never covered. Inventing
- * `space.verifyId.*` would put a made-up entry into a file whose whole value is
- * that every number in it came from somewhere.
- *
- * So: four steps, local, in the same 8-point rhythm the rest of the app reads
- * in. `postColor`/`postSpace` make the same call one flow over.
- */
-const gap = { sm: 8, md: 12, lg: 16, xl: 28 } as const;
-
 export default function VerifyIdScreen() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const qc = useQueryClient();
 
   const state = useQuery({
@@ -91,32 +72,35 @@ export default function VerifyIdScreen() {
 
   if (state.isPending) {
     return (
-      <View style={{ flex: 1, backgroundColor: color.surface, justifyContent: "center" }}>
-        <ActivityIndicator color={color.green} />
+      <View style={{ flex: 1, backgroundColor: PAPER, justifyContent: "center" }}>
+        <ActivityIndicator color={rd.green} />
       </View>
     );
   }
 
   if (state.isError || !state.data) {
     return (
-      <Shell insets={insets} onBack={() => router.back()}>
-        <Text style={[textStyle(type.emptyHeadline), { color: color.ink }]}>
-          We could not load this
-        </Text>
-        <Text style={[textStyle(type.emptyBody), { color: color.inkSecondary, marginTop: gap.sm }]}>
-          {state.error instanceof ApiError && state.error.status === 0
-            ? "No connection. Try again once you are back online."
-            : "Something went wrong at our end. Try again in a moment."}
-        </Text>
-        <Button label="Try again" onPress={() => state.refetch()} />
-      </Shell>
+      <IdPaperScreen onClose={() => router.back()} center>
+        <IdDuckState
+          pose="worry"
+          title="We could not load this"
+          body={
+            state.error instanceof ApiError && state.error.status === 0
+              ? "No connection. Try again once you are back online."
+              : "Something went wrong at our end. Try again in a moment."
+          }
+          stillOpen={false}
+          cta={{ label: "Try again", onPress: () => state.refetch() }}
+        />
+      </IdPaperScreen>
     );
   }
 
   const data = state.data;
+  const status = data.verified || data.status === "pending" || data.status === "exhausted";
 
   return (
-    <Shell insets={insets} onBack={() => router.back()}>
+    <IdPaperScreen onClose={() => router.back()} title={status ? undefined : "Verify your ID"} center={status}>
       {data.verified ? (
         <Approved payload={data} onDone={() => router.back()} />
       ) : data.status === "pending" ? (
@@ -152,161 +136,42 @@ export default function VerifyIdScreen() {
                 [{ text: "Got it" }],
                 { pose: "worry" },
               );
-            } else {
-              // Pending: the system sent it to a person (last attempt, or it
-              // could not read it). Back to where you came from, which shows
-              // the "being reviewed" duck.
-              router.back();
             }
+            // Pending (the last attempt, or the check could not run): the
+            // query refetch above redraws this screen as the "being
+            // reviewed" duck, so the person sees where it went.
           }}
         />
       )}
-    </Shell>
-  );
-}
-
-/* ────────────────────────────── chrome ──────────────────────────────── */
-
-function Shell({
-  insets,
-  onBack,
-  children,
-}: {
-  insets: { top: number; bottom: number };
-  onBack: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <View style={{ flex: 1, backgroundColor: color.surface, paddingTop: insets.top }}>
-      <View style={{ height: 44, justifyContent: "center", paddingHorizontal: gap.sm }}>
-        <Tappable onPress={onBack} hitSlop={12} accessibilityLabel="Back">
-          <ChevronLeftIcon size={24} color={color.ink} />
-        </Tappable>
-      </View>
-      <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: gap.lg,
-          paddingBottom: insets.bottom + gap.xl,
-        }}
-        keyboardShouldPersistTaps="handled"
-      >
-        {children}
-      </ScrollView>
-    </View>
-  );
-}
-
-function Button({
-  label,
-  onPress,
-  disabled,
-  busy,
-  tone = "primary",
-}: {
-  label: string;
-  onPress: () => void;
-  disabled?: boolean;
-  busy?: boolean;
-  tone?: "primary" | "quiet";
-}) {
-  const primary = tone === "primary";
-  return (
-    <Tappable
-      onPress={onPress}
-      disabled={disabled || busy}
-      style={{
-        marginTop: gap.lg,
-        height: 52,
-        borderRadius: radius.primaryButton,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: primary ? color.green : color.control,
-        opacity: disabled || busy ? 0.5 : 1,
-      }}
-    >
-      {busy ? (
-        <ActivityIndicator color={primary ? color.onGreen : color.ink} />
-      ) : (
-        <Text
-          style={[
-            textStyle(type.primaryButton),
-            { color: primary ? color.onGreen : color.ink },
-          ]}
-        >
-          {label}
-        </Text>
-      )}
-    </Tappable>
-  );
-}
-
-function Note({ children }: { children: React.ReactNode }) {
-  return (
-    <Text
-      style={[
-        textStyle(type.emptyBody),
-        { color: color.inkSecondary, marginTop: gap.sm, lineHeight: 21 },
-      ]}
-    >
-      {children}
-    </Text>
+    </IdPaperScreen>
   );
 }
 
 /* ────────────────────────────── branches ────────────────────────────── */
 
-/**
- * The three end states as ONE centered duck screen, the same one the post
- * screen shows, so submitting and pressing back never shows the same news
- * twice in two different layouts.
- */
-function DuckState({
-  pose,
-  title,
-  body,
-  cta,
-}: {
-  pose: "idCard" | "celebrate" | "worry";
-  title: string;
-  body: string;
-  cta?: { label: string; onPress: () => void };
-}) {
-  return (
-    <View style={{ alignItems: "center", paddingTop: 40 }}>
-      <ExpoImage source={MASCOT[pose]} contentFit="contain" style={{ width: 130, height: 190, marginBottom: 18 }} accessible={false} />
-      <Text style={[textStyle(type.emptyHeadline), { color: color.ink, textAlign: "center" }]}>{title}</Text>
-      <Text style={[textStyle(type.emptyBody), { color: color.inkSecondary, marginTop: gap.sm, lineHeight: 21, textAlign: "center" }]}>
-        {body}
-      </Text>
-      <View style={v.openBox}>
-        <Text style={v.openTitle}>Still open while you wait</Text>
-        <Text style={v.openBody}>Browsing, searching, messaging, liking, commenting, and accepting a trade someone offers you.</Text>
-      </View>
-      {cta ? <View style={{ alignSelf: "stretch" }}><Button label={cta.label} onPress={cta.onPress} /></View> : null}
-    </View>
-  );
-}
-
 function Approved({ payload, onDone }: { payload: IdVerificationPayload; onDone: () => void }) {
   return (
-    <View style={{ alignItems: "center", paddingTop: 40 }}>
-      <ExpoImage source={MASCOT.celebrate} contentFit="contain" style={{ width: 150, height: 190, marginBottom: 18 }} accessible={false} />
-      <Text style={[textStyle(type.emptyHeadline), { color: color.ink, textAlign: "center" }]}>You are verified</Text>
-      <Text style={[textStyle(type.emptyBody), { color: color.inkSecondary, marginTop: gap.sm, lineHeight: 21, textAlign: "center" }]}>
-        {payload.grandfathered
+    <IdDuckState
+      pose="celebrate"
+      stamp={{ label: "VERIFIED", tone: "green" }}
+      title="You are verified"
+      body={
+        payload.grandfathered
           ? "This account was already active when ID checks launched, so you were let through without one. You can post items and propose deferred agreements."
-          : "Your ID was approved. You can post items and propose deferred agreements."}
-      </Text>
-      <View style={{ alignSelf: "stretch" }}><Button label="Done" onPress={onDone} /></View>
-    </View>
+          : "Your ID was approved. You can post items and propose deferred agreements."
+      }
+      stillOpen={false}
+      cta={{ label: "Done", onPress: onDone }}
+    />
   );
 }
 
 function Pending({ payload, onDone }: { payload: IdVerificationPayload; onDone: () => void }) {
   const sentAt = formatSubmittedAt(payload.latest?.submittedAt);
   return (
-    <DuckState
+    <IdDuckState
       pose="idCard"
+      stamp={{ label: "IN REVIEW", tone: "gold" }}
       title="Your ID is being reviewed"
       body={`Sent ${sentAt ?? "recently"}. Our automatic check could not settle this one, so a person is looking at it, usually within a day. As soon as it is approved you can post.`}
       cta={{ label: "Got it", onPress: onDone }}
@@ -316,8 +181,9 @@ function Pending({ payload, onDone }: { payload: IdVerificationPayload; onDone: 
 
 function Exhausted({ payload }: { payload: IdVerificationPayload }) {
   return (
-    <DuckState
+    <IdDuckState
       pose="worry"
+      stamp={{ label: "NOT APPROVED", tone: "red" }}
       title="No attempts left"
       body={`${payload.latest?.rejectionFix ?? "Your last submission was not approved."} That was attempt ${payload.maxAttempts} of ${payload.maxAttempts}; to go further, email support and mention this account.`}
     />
@@ -406,16 +272,11 @@ function SubmitForm({
 
   return (
     <>
-      <Text style={[textStyle(type.emptyHeadline), { color: color.ink }]}>
-        {rejected ? "Try again" : "Verify your ID"}
-      </Text>
-
       {rejected && payload.latest?.rejectionFix ? (
         <View style={v.warn}>
+          <Text style={v.warnTitle}>Try again</Text>
           {/* The server's sentence, verbatim: it names the one thing to fix. */}
-          <Text style={[textStyle(type.emptyBody), { color: color.ink, lineHeight: 21 }]}>
-            {payload.latest.rejectionFix}
-          </Text>
+          <Text style={v.warnBody}>{payload.latest.rejectionFix}</Text>
         </View>
       ) : (
         <Text style={v.lead}>
@@ -425,89 +286,109 @@ function SubmitForm({
       )}
 
       {/* ── 1. which ID ── a real sequence, so the steps are numbered. */}
-      <Step n={1} done={done1} title="Which ID?" hint="Student IDs are not accepted." />
-      <View style={v.typeGrid}>
-        {payload.idTypes.map((t) => {
-          const on = idType === t.value;
-          return (
-            <Tappable
-              key={t.value}
-              onPress={() => setIdType(t.value)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: on }}
-              style={[v.type, on && v.typeOn]}
-            >
-              <View style={[v.radio, on && v.radioOn]}>{on ? <View style={v.radioDot} /> : null}</View>
-              <Text style={[v.typeText, on && { color: color.forest }]} numberOfLines={1}>
-                {t.label}
-              </Text>
-            </Tappable>
-          );
-        })}
-      </View>
+      <PaperCard style={v.card}>
+        <Step n={1} done={done1} title="Which ID?" hint="Student IDs are not accepted." />
+        <View style={v.typeGrid}>
+          {payload.idTypes.map((t) => {
+            const on = idType === t.value;
+            return (
+              <Tappable
+                key={t.value}
+                onPress={() => setIdType(t.value)}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: on }}
+                style={[v.type, on && v.typeOn]}
+              >
+                <View style={[v.radio, on && v.radioOn]}>{on ? <View style={v.radioDot} /> : null}</View>
+                <Text style={[v.typeText, on && { color: rd.greenDeep }]} numberOfLines={1}>
+                  {t.label}
+                </Text>
+              </Tappable>
+            );
+          })}
+        </View>
+      </PaperCard>
 
       {/* ── 2. number ── */}
-      <Step n={2} done={done2} title="ID number" hint="As printed. Spaces and dashes don't matter." />
-      <TextInput
-        value={idNumber}
-        onChangeText={setIdNumber}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        maxLength={payload.limits.maxIdNumberLength}
-        placeholder={idType ? ID_NUMBER_EXAMPLE[idType] ?? "Letters and numbers, as printed" : "Pick the type of ID first"}
-        placeholderTextColor={color.inkStale}
-        style={v.input}
-      />
+      <PaperCard style={v.card}>
+        <Step n={2} done={done2} title="ID number" hint="As printed. Spaces and dashes don't matter." />
+        <TextInput
+          value={idNumber}
+          onChangeText={setIdNumber}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={payload.limits.maxIdNumberLength}
+          placeholder={idType ? ID_NUMBER_EXAMPLE[idType] ?? "Letters and numbers, as printed" : "Pick the type of ID first"}
+          placeholderTextColor="#9aa094"
+          style={v.input}
+        />
+      </PaperCard>
 
       {/* ── 3. photo ── the empty frame is ID-card shaped, so it says what
           goes in it before the hint is read. */}
-      <Step n={3} done={!!image} title="Photo of the ID" hint="Flat, in good light, all four corners in frame." />
-      {image ? (
-        <View style={{ marginTop: gap.md }}>
-          <Image source={{ uri: image.uri }} style={v.photo} resizeMode="cover" />
-          <Tappable onPress={() => pick("camera")} style={v.retake}>
-            <Text style={v.link}>Retake photo</Text>
-          </Tappable>
-        </View>
-      ) : (
-        <View style={v.frame}>
-          <View style={v.frameCard}>
-            <View style={v.frameFace} />
-            <View style={{ flex: 1, gap: 6 }}>
-              <View style={[v.frameLine, { width: "80%" }]} />
-              <View style={[v.frameLine, { width: "55%" }]} />
-              <View style={[v.frameLine, { width: "65%" }]} />
+      <PaperCard style={v.card}>
+        <Step n={3} done={!!image} title="Photo of the ID" hint="Flat, in good light, all four corners in frame." />
+        {image ? (
+          <View style={{ marginTop: 12 }}>
+            <Image source={{ uri: image.uri }} style={v.photo} resizeMode="cover" />
+            <Tappable onPress={() => pick("camera")} style={v.retake}>
+              <Text style={v.link}>Retake photo</Text>
+            </Tappable>
+          </View>
+        ) : (
+          <View style={v.frame}>
+            <View style={v.frameCard}>
+              <View style={v.frameFace} />
+              <View style={{ flex: 1, gap: 6 }}>
+                <View style={[v.frameLine, { width: "80%" }]} />
+                <View style={[v.frameLine, { width: "55%" }]} />
+                <View style={[v.frameLine, { width: "65%" }]} />
+              </View>
+            </View>
+            <View style={v.frameButtons}>
+              <Ticket
+                label="Take a photo"
+                tone="green"
+                height={48}
+                cutFrom={FIELD}
+                icon={<RdCamera size={18} color={rd.white} />}
+                onPress={() => pick("camera")}
+                style={{ flex: 1 }}
+                textStyle={{ fontSize: 15 }}
+              />
+              <Ticket
+                label="From gallery"
+                tone="white"
+                height={48}
+                cutFrom={FIELD}
+                onPress={() => pick("library")}
+                style={{ flex: 1 }}
+                textStyle={{ fontSize: 15 }}
+              />
             </View>
           </View>
-          <View style={v.frameButtons}>
-            <Tappable onPress={() => pick("camera")} style={v.frameBtn}>
-              <Text style={[textStyle(type.primaryButton), { color: color.onGreen, fontSize: 15 }]}>Take a photo</Text>
-            </Tappable>
-            <Tappable onPress={() => pick("library")} style={[v.frameBtn, v.frameBtnQuiet]}>
-              <Text style={[textStyle(type.primaryButton), { color: color.ink, fontSize: 15 }]}>From gallery</Text>
-            </Tappable>
-          </View>
-        </View>
-      )}
+        )}
+      </PaperCard>
 
-      {error && (
-        <View style={v.warn}>
-          <Text style={[textStyle(type.emptyBody), { color: color.urgent, lineHeight: 21 }]}>{error}</Text>
+      {error ? (
+        <View style={[v.warn, { marginTop: 14 }]}>
+          <Text style={[v.warnBody, { color: rd.red }]}>{error}</Text>
         </View>
-      )}
+      ) : null}
 
-      <Button
-        label="Send for review"
+      <Ticket
+        label={submit.isPending ? "Checking your ID…" : "Check my ID"}
         onPress={() => submit.mutate()}
         disabled={!ready}
         busy={submit.isPending}
+        style={{ marginTop: 20 }}
       />
 
       {/* What happens to it, in two short facts rather than a paragraph. */}
       <View style={v.facts}>
-        <Text style={v.fact}>Reviewed by a person, usually within a day. You get a notification.</Text>
+        <Text style={v.fact}>Baylo checks it automatically, usually in a few seconds.</Text>
         <Text style={v.fact}>
-          The photo is deleted once reviewed; we keep only the result. {payload.attemptsRemaining} of {payload.maxAttempts} attempts left.
+          We keep only the result, not the photo. {payload.attemptsRemaining} of {payload.maxAttempts} attempts left.
         </Text>
       </View>
     </>
@@ -518,10 +399,10 @@ function Step({ n, done, title, hint }: { n: number; done: boolean; title: strin
   return (
     <View style={v.step}>
       <View style={[v.stepNum, done && v.stepNumDone]}>
-        <Text style={[v.stepNumText, done && { color: color.onGreen }]}>{done ? "✓" : n}</Text>
+        <Text style={[v.stepNumText, done && { color: rd.white }]}>{done ? "✓" : n}</Text>
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={[textStyle(type.sectionHeading), { color: color.ink }]}>{title}</Text>
+        <Text style={v.stepTitle}>{title}</Text>
         <Text style={v.hint}>{hint}</Text>
       </View>
     </View>
@@ -529,36 +410,35 @@ function Step({ n, done, title, hint }: { n: number; done: boolean; title: strin
 }
 
 const v = StyleSheet.create({
-  lead: { ...textStyle(type.emptyBody), color: color.inkSecondary, marginTop: gap.sm, lineHeight: 21 },
-  warn: { marginTop: gap.md, padding: gap.md, borderRadius: radius.card, backgroundColor: color.urgentWash, borderWidth: 1, borderColor: color.urgentLine },
-  step: { flexDirection: "row", alignItems: "flex-start", gap: 12, marginTop: gap.xl },
-  stepNum: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: color.controlLineStrong, alignItems: "center", justifyContent: "center", marginTop: 1 },
-  stepNumDone: { backgroundColor: color.green, borderColor: color.green },
-  stepNumText: { fontSize: 13, fontWeight: "700", color: color.inkSecondary },
-  hint: { ...textStyle(type.emptyBody), color: color.inkSecondary, marginTop: 2, fontSize: 14 },
-  typeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: gap.md },
-  type: { width: "48.6%", flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: color.controlLine, backgroundColor: color.searchSurface },
-  typeOn: { borderColor: color.green, backgroundColor: color.greenWash },
-  radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 1.5, borderColor: color.controlLineStrong, alignItems: "center", justifyContent: "center" },
-  radioOn: { borderColor: color.green },
-  radioDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: color.green },
-  typeText: { flex: 1, fontSize: 14, fontWeight: "600", color: color.ink },
-  input: { marginTop: gap.md, height: 52, borderRadius: 12, backgroundColor: color.searchSurface, borderWidth: 1, borderColor: color.controlLine, paddingHorizontal: gap.md, color: color.ink, fontSize: 16, letterSpacing: 0.5 },
-  frame: { marginTop: gap.md, padding: 14, borderRadius: 16, borderWidth: 1.5, borderStyle: "dashed", borderColor: color.controlLineStrong, backgroundColor: color.searchSurface, gap: 14 },
-  frameCard: { alignSelf: "center", width: "70%", aspectRatio: 1.586, borderRadius: 10, backgroundColor: color.control, flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
-  frameFace: { width: "30%", aspectRatio: 0.8, borderRadius: 6, backgroundColor: color.controlLine },
-  frameLine: { height: 7, borderRadius: 4, backgroundColor: color.controlLine },
+  lead: { fontFamily: rf.regular, fontSize: 15, lineHeight: 22, color: PAPER_INK2, marginTop: 4 },
+  warn: { marginTop: 4, padding: 12, borderRadius: 12, backgroundColor: "#fdf1ee", borderWidth: 2, borderStyle: "dashed", borderColor: rd.redLine, gap: 2 },
+  warnTitle: { fontFamily: rf.bold, fontSize: 13, color: rd.red },
+  warnBody: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink },
+  card: { marginTop: 14 },
+  step: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  stepNum: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, borderStyle: "dashed", borderColor: DASH, backgroundColor: FIELD, alignItems: "center", justifyContent: "center", marginTop: 1 },
+  stepNumDone: { backgroundColor: rd.green, borderColor: rd.green, borderStyle: "solid" },
+  stepNumText: { fontSize: 13, fontFamily: rf.display, color: PAPER_INK2 },
+  stepTitle: { fontFamily: rf.display, fontSize: 17, color: rd.ink },
+  hint: { fontFamily: rf.regular, fontSize: 13, lineHeight: 18, color: PAPER_INK2, marginTop: 2 },
+  typeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 12 },
+  type: { ...dashedField, width: "48.6%", flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46, paddingHorizontal: 10 },
+  typeOn: { borderStyle: "solid", borderColor: rd.green, backgroundColor: "#e3f3e5" },
+  radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: "#c9bfa8", alignItems: "center", justifyContent: "center" },
+  radioOn: { borderColor: rd.green },
+  radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: rd.green },
+  typeText: { flex: 1, fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
+  input: { ...dashedField, marginTop: 12, height: 50, paddingHorizontal: 12, color: rd.ink, fontFamily: rf.semi, fontSize: 16, letterSpacing: 0.5 },
+  frame: { ...dashedField, marginTop: 12, padding: 14, gap: 14 },
+  frameCard: { alignSelf: "center", width: "70%", aspectRatio: 1.586, borderRadius: 10, backgroundColor: "#f1ebdd", flexDirection: "row", alignItems: "center", gap: 12, padding: 14, transform: [{ rotate: "-2deg" }] },
+  frameFace: { width: "30%", aspectRatio: 0.8, borderRadius: 6, backgroundColor: DASH },
+  frameLine: { height: 7, borderRadius: 4, backgroundColor: DASH },
   frameButtons: { flexDirection: "row", gap: 8 },
-  frameBtn: { flex: 1, height: 46, borderRadius: radius.primaryButton, backgroundColor: color.green, alignItems: "center", justifyContent: "center" },
-  frameBtnQuiet: { backgroundColor: color.control },
-  photo: { width: "100%", aspectRatio: 1.586, borderRadius: radius.card, backgroundColor: color.control },
+  photo: { width: "100%", aspectRatio: 1.586, borderRadius: 12, backgroundColor: "#f1ebdd" },
   retake: { alignSelf: "center", paddingVertical: 10 },
-  link: { fontSize: 15, fontWeight: "600", color: color.forest },
-  facts: { marginTop: gap.md, gap: 6 },
-  openBox: { alignSelf: "stretch", marginTop: 20, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: color.greenWash, gap: 2 },
-  openTitle: { fontSize: 13, fontWeight: "600", color: color.forest },
-  openBody: { fontSize: 13, lineHeight: 18, color: color.inkSecondary },
-  fact: { ...textStyle(type.emptyBody), fontSize: 13, lineHeight: 18, color: color.inkMuted, textAlign: "center" },
+  link: { fontFamily: rf.bold, fontSize: 15, color: rd.green },
+  facts: { marginTop: 12, gap: 4 },
+  fact: { fontFamily: rf.regular, fontSize: 12.5, lineHeight: 18, color: PAPER_INK2, textAlign: "center" },
 });
 
 /**
