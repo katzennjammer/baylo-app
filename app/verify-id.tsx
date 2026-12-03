@@ -60,6 +60,8 @@ import { rd, rf } from "../src/theme/redesign";
 export default function VerifyIdScreen() {
   const router = useRouter();
   const qc = useQueryClient();
+  // Set when the automatic check approves the ID just now, for the wording.
+  const [justApproved, setJustApproved] = useState(false);
 
   const state = useQuery({
     queryKey: ["id-verification"],
@@ -102,7 +104,7 @@ export default function VerifyIdScreen() {
   return (
     <IdPaperScreen onClose={() => router.back()} title={status ? undefined : "Verify your ID"} center={status}>
       {data.verified ? (
-        <Approved payload={data} onDone={() => router.back()} />
+        <Approved payload={data} justApproved={justApproved} onDone={() => router.back()} />
       ) : data.status === "pending" ? (
         <Pending payload={data} onDone={() => router.back()} />
       ) : data.status === "exhausted" ? (
@@ -120,13 +122,12 @@ export default function VerifyIdScreen() {
             // Since 29 Nov 2026 the server checks the ID automatically and
             // usually answers at once. Say so here rather than leaving it to
             // the screen behind.
+            // Approved: no popup (john, 3 Dec 2026). The refetch above
+            // redraws this screen as "You are verified" with its Great ticket.
             if (result.verified) {
-              showDialog(
-                "Your ID is approved",
-                "Baylo checked it automatically. You can post items now.",
-                [{ text: "Great", onPress: () => router.back() }],
-                { pose: "celebrate" },
-              );
+              setJustApproved(true);
+              // Straight to "You are verified", without waiting for the refetch.
+              qc.setQueryData<IdVerificationPayload>(["id-verification"], (old) => (old ? { ...old, ...result } : old));
             } else if (result.status === "rejected" || result.status === "exhausted") {
               // Stay on this screen: the form redraws in its "try again"
               // state with the fix written under it.
@@ -149,7 +150,7 @@ export default function VerifyIdScreen() {
 
 /* ────────────────────────────── branches ────────────────────────────── */
 
-function Approved({ payload, onDone }: { payload: IdVerificationPayload; onDone: () => void }) {
+function Approved({ payload, justApproved, onDone }: { payload: IdVerificationPayload; justApproved: boolean; onDone: () => void }) {
   return (
     <IdDuckState
       pose="celebrate"
@@ -158,10 +159,12 @@ function Approved({ payload, onDone }: { payload: IdVerificationPayload; onDone:
       body={
         payload.grandfathered
           ? "This account was already active when ID checks launched, so you were let through without one. You can post items and propose deferred agreements."
-          : "Your ID was approved. You can post items and propose deferred agreements."
+          : justApproved
+            ? "Baylo checked your ID automatically. You can post items and propose deferred agreements now."
+            : "Your ID was approved. You can post items and propose deferred agreements."
       }
       stillOpen={false}
-      cta={{ label: "Done", onPress: onDone }}
+      cta={{ label: "Great", onPress: onDone }}
     />
   );
 }
