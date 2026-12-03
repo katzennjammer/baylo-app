@@ -159,14 +159,8 @@ export function RdStepPhotos({ onOpenCamera, onSeeListing, actingShop, ownedShop
       </View>
 
       <View style={s.pickers}>
-        <Tappable onPress={onOpenCamera} disabled={atLimit || busy} accessibilityRole="button" style={[s.picker, (atLimit || busy) && { opacity: 0.5 }]}>
-          <PostCamera />
-          <Text style={s.pickerText}>Camera</Text>
-        </Tappable>
-        <Tappable onPress={() => void openGallery()} disabled={atLimit || busy} accessibilityRole="button" style={[s.picker, (atLimit || busy) && { opacity: 0.5 }]}>
-          <PostGallery />
-          <Text style={s.pickerText}>Gallery</Text>
-        </Tappable>
+        <Ticket label="Camera" tone="white" icon={<PostCamera />} onPress={onOpenCamera} disabled={atLimit || busy} height={48} style={{ flex: 1 }} textStyle={{ fontSize: 15 }} />
+        <Ticket label="Gallery" tone="white" icon={<PostGallery />} onPress={() => void openGallery()} disabled={atLimit || busy} height={48} style={{ flex: 1 }} textStyle={{ fontSize: 15 }} />
       </View>
     </View>
   );

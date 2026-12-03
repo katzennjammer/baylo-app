@@ -1284,18 +1284,16 @@ function BottomBar({
     // possible today; the Premium sheet says payments are not open yet.
     const c = lock.kind === "vip" ? vipCopy : premiumCopy;
     return row(
-      <Tappable
+      <Ticket
+        label={c.seeShort}
+        tone="green"
         onPress={lock.onPress}
-        accessibilityRole="button"
         accessibilityLabel={c.a11y(lock.bracket)}
-        style={[s.main, s.mainDark]}
-        pressedStyle={s.pressed}
-      >
-        <RdLock size={16} color={rd.yellow} w={2.4} />
-        <Text style={[s.mainText, { flexShrink: 1, color: rd.white }]} numberOfLines={1}>
-          {c.seeShort}
-        </Text>
-      </Tappable>,
+        height={52}
+        icon={<RdLock size={16} color={rd.yellow} w={2.4} />}
+        style={{ flex: 1 }}
+        textStyle={s.ticketMainText}
+      />,
     );
   }
   if (sendAs.shopName && !sendAs.shopVerified && !existingOfferId) {
