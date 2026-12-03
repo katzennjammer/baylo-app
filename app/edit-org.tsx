@@ -13,9 +13,11 @@ import { showDialog } from "../src/components/dialog";
 import { rd, rf } from "../src/theme/redesign";
 import { Tappable } from "../src/components/Tappable";
 import { RdBack, RdCheckBadge } from "../src/components/market/glyphs";
-import { RdCamera, RdPencil, RdShop } from "../src/components/profile/glyphs";
+import { RdCamera, RdShop } from "../src/components/profile/glyphs";
 import { RdFace } from "../src/components/profile/RdProfile";
 import { businessCategoryLabel } from "../src/lib/business-category";
+import { DASH, FIELD, PAPER, PaperDots, Stamp, Ticket } from "../src/components/paper-kit";
+import Svg, { Path, Rect } from "react-native-svg";
 
 /**
  * Edit shop — the MSME storefront's logo, banner and description. OWNER only;
@@ -136,10 +138,10 @@ export default function EditOrgScreen() {
   }
 
   if (!id || !userId) {
-    return <View style={[s.screen, s.center]}><Text style={s.muted}>This shop could not be opened.</Text></View>;
+    return <View style={[s.screen, s.center]}><PaperDots /><Text style={s.muted}>This shop could not be opened.</Text></View>;
   }
   if (!loaded) {
-    return <View style={[s.screen, s.center]}><ActivityIndicator color={rd.green} /></View>;
+    return <View style={[s.screen, s.center]}><PaperDots /><ActivityIndicator color={rd.green} /></View>;
   }
 
   const bannerUri = banner ? orgLogoUrl(banner) : null;
@@ -161,19 +163,22 @@ export default function EditOrgScreen() {
     ]);
   }
 
+  // Round 3 (john, 3 Dec 2026): matches Edit profile. Dotted page, white
+  // back circle, Save ticket, taped preview, dashed fields, and the reviewed
+  // fields shown locked once the shop is verified.
   return <View style={s.screen}>
+    <PaperDots />
     <View style={[s.top, { paddingTop: insets.top + 8 }]}>
       <Tappable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={s.back}>
         <RdBack size={22} color={rd.ink} />
       </Tappable>
       <Text style={s.title} accessibilityRole="header">Edit shop</Text>
-      <Tappable onPress={() => void save()} disabled={busy} accessibilityRole="button" style={s.saveButton}>
-        <Text style={[s.saveText, busy && s.disabled]}>{update.isPending ? "Saving…" : "Save"}</Text>
-      </Tappable>
+      <Ticket label={update.isPending ? "Saving…" : "Save"} onPress={() => void save()} disabled={busy} height={38} style={s.saveTicket} textStyle={s.saveText} />
     </View>
     <ScrollView style={s.scroll} contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 60 }]} keyboardShouldPersistTaps="handled">
       {/* how others see the shop */}
       <View style={s.preview}>
+        <View style={s.tape} />
         <View style={s.cover}>
           {bannerUri ? <Image source={{ uri: bannerUri }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
           <Tappable onPress={() => imageActions("banner")} disabled={busy} accessibilityRole="button" style={s.coverPill}>
@@ -189,22 +194,22 @@ export default function EditOrgScreen() {
           </View>
           <View style={{ flex: 1, minWidth: 0, paddingBottom: 4 }}>
             <View style={s.nameRow}>
-              <Text style={s.name} numberOfLines={1}>{org?.name ?? "Your shop"}</Text>
+              <Text style={s.name} numberOfLines={1}>{(reviewEditable ? name.trim() : org?.name) || "Your shop"}</Text>
               {org?.verified ? <RdCheckBadge size={20} /> : null}
             </View>
             <Text style={s.sub} numberOfLines={1}>{sub}</Text>
           </View>
         </View>
-        <Text style={s.note}>This is how others see you</Text>
+        <Text style={s.note}>this is how others see you</Text>
       </View>
 
       <View style={s.section}>
         <Text style={s.sectionTitle}>Shop details</Text>
         <View style={s.card}>
           <View style={[s.field, s.fieldLine]}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={s.label}>Shop name</Text>
-              {reviewEditable ? (
+            <Text style={s.label}>Shop name</Text>
+            {reviewEditable ? (
+              <View style={s.fieldBox}>
                 <TextInput
                   value={name}
                   onChangeText={setName}
@@ -212,14 +217,14 @@ export default function EditOrgScreen() {
                   style={s.input}
                   accessibilityLabel="Shop name"
                 />
-              ) : (
-                <Text style={s.value}>{org?.name}</Text>
-              )}
-            </View>
+              </View>
+            ) : (
+              <Locked value={org?.name ?? ""} />
+            )}
           </View>
           <Tappable onPress={() => aboutRef.current?.focus()} accessibilityRole="none" style={[s.field, s.fieldLine]}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={s.label}>About</Text>
+            <Text style={s.label}>About</Text>
+            <View style={s.fieldBox}>
               <TextInput
                 ref={aboutRef}
                 value={description}
@@ -232,29 +237,26 @@ export default function EditOrgScreen() {
                 accessibilityLabel="About your shop"
               />
             </View>
-            <RdPencil size={16} color="#8a8f85" />
           </Tappable>
           <View style={s.field}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={s.label}>Kind of business</Text>
-              {reviewEditable && categories.length > 0 ? (
-                <View style={s.kinds}>
-                  {categories.map((c) => (
-                    <Tappable
-                      key={c.value}
-                      onPress={() => setCategory(c.value)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: category === c.value }}
-                      style={[s.kind, category === c.value && s.kindOn]}
-                    >
-                      <Text style={[s.kindText, category === c.value && s.kindTextOn]}>{c.label}</Text>
-                    </Tappable>
-                  ))}
-                </View>
-              ) : (
-                <Text style={s.value}>{org ? businessCategoryLabel(org.businessCategory) : ""}</Text>
-              )}
-            </View>
+            <Text style={s.label}>Kind of business</Text>
+            {reviewEditable && categories.length > 0 ? (
+              <View style={s.kinds}>
+                {categories.map((c) => (
+                  <Tappable
+                    key={c.value}
+                    onPress={() => setCategory(c.value)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: category === c.value }}
+                    style={[s.kind, category === c.value && s.kindOn]}
+                  >
+                    <Text style={[s.kindText, category === c.value && s.kindTextOn]}>{c.label}</Text>
+                  </Tappable>
+                ))}
+              </View>
+            ) : (
+              <Locked value={org ? businessCategoryLabel(org.businessCategory) ?? "" : ""} />
+            )}
           </View>
         </View>
         <Text style={s.hint}>
@@ -266,17 +268,20 @@ export default function EditOrgScreen() {
 
       <View style={s.card}>
         <View style={s.dti}>
-          <View style={s.dtiIcon}><RdShop size={18} color="#8a6a10" /></View>
+          <View style={[s.dtiIcon, org?.verified && s.dtiIconOn]}>
+            {org?.verified ? <RdCheckBadge size={22} /> : <RdShop size={18} color="#8a6a10" />}
+          </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={s.dtiTitle}>{org?.verified ? "DTI verified" : "DTI check"}</Text>
             <Text style={s.dtiSub}>{org?.verified ? "Checked against your DTI registration" : "Waiting for our team to check your papers"}</Text>
           </View>
+          {org?.verified ? <Stamp label="VERIFIED" color={BLUE} rotate={-6} /> : <Stamp label="IN REVIEW" color="#8a8f85" rotate={-6} />}
         </View>
         {own && own.dtiRegistrationNumber !== undefined ? (
           <View style={[s.field, s.dtiLine]}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={s.label}>DTI registration number</Text>
-              {reviewEditable ? (
+            <Text style={s.label}>DTI registration number</Text>
+            {reviewEditable ? (
+              <View style={s.fieldBox}>
                 <TextInput
                   value={dti}
                   onChangeText={setDti}
@@ -288,11 +293,10 @@ export default function EditOrgScreen() {
                   style={s.input}
                   accessibilityLabel="DTI registration number"
                 />
-              ) : (
-                <Text style={s.value}>{own.dtiRegistrationNumber || "Not given"}</Text>
-              )}
-            </View>
-            {reviewEditable ? <RdPencil size={16} color="#8a8f85" /> : null}
+              </View>
+            ) : (
+              <Locked value={own.dtiRegistrationNumber || "Not given"} />
+            )}
           </View>
         ) : null}
       </View>
@@ -300,46 +304,64 @@ export default function EditOrgScreen() {
   </View>;
 }
 
+/** The ID-verified blue, the same as the check badge and Edit profile's stamp. */
+const BLUE = "#1d6fd6";
+
+/** A reviewed field after verification: greyed paper with a lock. */
+function Locked({ value }: { value: string }) {
+  return (
+    <View style={[s.fieldBox, s.lockedBox]} accessible accessibilityLabel={`${value}, locked`}>
+      <Text style={[s.input, { color: rd.ink2, flex: 1 }]} numberOfLines={2}>{value}</Text>
+      <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke="#8a8f85" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <Rect x={5} y={11} width={14} height={9} rx={2} />
+        <Path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      </Svg>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.lineSoft },
+  screen: { flex: 1, backgroundColor: PAPER },
   center: { alignItems: "center", justifyContent: "center" },
   muted: { fontFamily: rf.regular, fontSize: 14, color: rd.muted },
   scroll: { flex: 1 },
   content: { paddingTop: 12, paddingHorizontal: 12, gap: 14 },
-  top: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingBottom: 8, backgroundColor: rd.white, borderBottomWidth: 1, borderBottomColor: rd.line },
-  back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  title: { flex: 1, fontFamily: rf.bold, fontSize: 19, color: rd.ink },
-  saveButton: { paddingVertical: 8, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
-  saveText: { fontFamily: rf.bold, fontSize: 15, color: rd.green },
-  disabled: { opacity: 0.45 },
-  preview: { backgroundColor: rd.white, borderRadius: 16, overflow: "hidden" },
-  cover: { height: 74, backgroundColor: "#2d3a2f" },
+  top: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingBottom: 8 },
+  back: { width: 42, height: 42, borderRadius: 21, backgroundColor: rd.white, alignItems: "center", justifyContent: "center", shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  title: { flex: 1, fontFamily: rf.display, fontSize: 20, color: rd.ink },
+  saveTicket: { paddingHorizontal: 24 },
+  saveText: { fontSize: 14 },
+  preview: { backgroundColor: rd.white, borderRadius: 16, marginTop: 8, shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  tape: { position: "absolute", top: -9, left: "50%", marginLeft: -28, width: 56, height: 17, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 3 },
+  cover: { height: 74, backgroundColor: "#2d3a2f", borderTopLeftRadius: 16, borderTopRightRadius: 16, overflow: "hidden" },
   coverPill: { position: "absolute", right: 10, top: 10, backgroundColor: rd.photoButton, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
   coverPillText: { fontFamily: rf.bold, fontSize: 12, color: rd.ink },
-  previewRow: { flexDirection: "row", alignItems: "flex-end", gap: 12, paddingHorizontal: 14, paddingBottom: 12, marginTop: -30 },
+  previewRow: { flexDirection: "row", alignItems: "flex-end", gap: 12, paddingHorizontal: 14, paddingBottom: 8, marginTop: -30 },
   logoRing: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: rd.white, backgroundColor: rd.white },
   camera: { position: "absolute", right: -10, bottom: -8, width: 34, height: 34, borderRadius: 17, backgroundColor: rd.control, borderWidth: 3, borderColor: rd.white, alignItems: "center", justifyContent: "center" },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   name: { flexShrink: 1, fontFamily: rf.bold, fontSize: 16.5, color: rd.ink },
   sub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
-  note: { paddingHorizontal: 14, paddingBottom: 10, fontFamily: rf.regular, fontSize: 12, color: rd.muted },
+  note: { alignSelf: "flex-start", marginLeft: 16, marginBottom: 12, fontFamily: rf.semi, fontSize: 13, color: rd.red, transform: [{ rotate: "-2deg" }] },
   section: { gap: 6 },
-  sectionTitle: { marginHorizontal: 6, fontFamily: rf.bold, fontSize: 13, letterSpacing: 0.5, textTransform: "uppercase", color: rd.muted },
-  hint: { marginHorizontal: 6, fontFamily: rf.regular, fontSize: 12, color: rd.muted },
-  card: { backgroundColor: rd.white, borderRadius: 14, overflow: "hidden" },
-  field: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 14 },
-  fieldLine: { borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
-  label: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
-  value: { fontFamily: rf.regular, fontSize: 15, color: rd.ink, marginTop: 2 },
-  input: { fontFamily: rf.regular, fontSize: 15, color: rd.ink, marginTop: 2, padding: 0, textAlignVertical: "top" },
+  sectionTitle: { marginHorizontal: 6, fontFamily: rf.bold, fontSize: 12, letterSpacing: 1, textTransform: "uppercase", color: rd.muted },
+  hint: { marginHorizontal: 6, fontFamily: rf.regular, fontSize: 12, lineHeight: 17, color: rd.muted },
+  card: { backgroundColor: rd.white, borderRadius: 14, overflow: "hidden", shadowColor: "#503c14", shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  field: { paddingVertical: 9, paddingHorizontal: 12 },
+  fieldLine: { borderBottomWidth: 1, borderBottomColor: "#f1ebdd" },
+  label: { fontFamily: rf.bold, fontSize: 10.5, letterSpacing: 1, textTransform: "uppercase", color: "#8a8f85" },
+  fieldBox: { marginTop: 4, borderWidth: 1.5, borderStyle: "dashed", borderColor: DASH, borderRadius: 8, backgroundColor: FIELD, paddingHorizontal: 10, paddingVertical: 7 },
+  lockedBox: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#f3efe5" },
+  input: { fontFamily: rf.regular, fontSize: 15, color: rd.ink, padding: 0, textAlignVertical: "top" },
   dti: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
   dtiIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: "#fdf3cf", alignItems: "center", justifyContent: "center" },
+  dtiIconOn: { borderRadius: 17, backgroundColor: "#e3eefc" },
   dtiTitle: { fontFamily: rf.semi, fontSize: 15, color: rd.ink },
   dtiSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
-  dtiLine: { borderTopWidth: 1, borderTopColor: rd.lineSoft },
+  dtiLine: { borderTopWidth: 1, borderTopColor: "#f1ebdd" },
   kinds: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
-  kind: { borderRadius: 999, borderWidth: 1, borderColor: rd.chipLine, paddingVertical: 5, paddingHorizontal: 10 },
-  kindOn: { backgroundColor: rd.ink, borderColor: rd.ink },
+  kind: { borderRadius: 999, borderWidth: 1.5, borderStyle: "dashed", borderColor: DASH, backgroundColor: FIELD, paddingVertical: 5, paddingHorizontal: 10 },
+  kindOn: { backgroundColor: rd.ink, borderColor: rd.ink, borderStyle: "solid" },
   kindText: { fontFamily: rf.medium, fontSize: 12.5, color: rd.ink },
   kindTextOn: { color: rd.white },
 });
