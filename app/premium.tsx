@@ -10,7 +10,7 @@ import { useProfileMe, usePublicProfile } from "../src/api/profile";
 import { OfferSheet } from "../src/components/offer/OfferSheet";
 import { Glyph, LeafIcon, StarIcon, StoreIcon, type IconProps } from "../src/components/icons";
 import { RdLock } from "../src/components/market/glyphs";
-import { Tappable } from "../src/components/Tappable";
+import { PaperDots, PAPER, Scallop, Ticket } from "../src/components/paper-kit";
 import { BRACKET_COUNT, bracketLabel, PREMIUM_MIN_BRACKET, VIP_MIN_BRACKET } from "../src/lib/brackets";
 import { MASCOT } from "../src/media/mascots";
 import {
@@ -78,8 +78,9 @@ const DISCOUNT_PERCENT = Math.round(
   ((BRIDGE_FEE_PER_BRACKET - PREMIUM_BRIDGE_FEE_PER_BRACKET) / BRIDGE_FEE_PER_BRACKET) * 100,
 );
 
-/** Board 3e's soft yellow behind each perk's icon. */
-const PERK_WASH = "#fbf3d0";
+/** Board 13: each perk's sticker colour and tilt. */
+const PERK_COLORS = [rd.yellow, "#9fd3a8", "#e7d3f5"];
+const PERK_TILT = [-8, 6, -4];
 const NOT_CHARGED = "Payments open in a future update. You will not be charged today. Beta pricing may change.";
 
 /**
@@ -152,8 +153,8 @@ export default function PremiumScreen() {
     dismissible: true,
     swipeToDismiss: true,
     onDismiss: close,
-    surface: rd.white,
-    handleStrip: { ground: rd.ink, handle: "rgba(255,255,255,0.3)" },
+    surface: PAPER,
+    handleStrip: { ground: PAPER, handle: "#e0d3b8" },
   };
 
   if (isLoading) {
@@ -171,16 +172,12 @@ export default function PremiumScreen() {
   return (
     <OfferSheet {...sheet}>
       <ScrollView style={{ maxHeight: Math.round(windowHeight * 0.86) }} bounces={false} showsVerticalScrollIndicator={false}>
-        {/* ── The dark header ───────────────────────────────────────── */}
+        {/* ── The header, on paper (board 13, 3 Dec 2026) ─────────────── */}
         <View style={s.hero}>
+          <PaperDots />
           <View style={s.tag}>
             <Text style={s.tagText}>PREMIUM · BETA</Text>
           </View>
-          <Text style={s.headline} accessibilityRole="header">
-            {active ? (viewingShop ? "Your shop is a\n" : "You're a\n") : "Trade bigger.\nBridge "}
-            <Text style={{ color: rd.yellow }}>{active ? "Premium member" : `${DISCOUNT_PERCENT}% cheaper`}</Text>
-          </Text>
-          {rep && active ? <StatusPill active rep={viewingShop ? {} : rep} /> : null}
           <Image
             source={MASCOT.leaf}
             contentFit="contain"
@@ -189,6 +186,11 @@ export default function PremiumScreen() {
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           />
+          <Text style={s.headline} accessibilityRole="header">
+            {active ? (viewingShop ? "Your shop is a\n" : "You're a\n") : "Trade bigger.\nBridge "}
+            <Text style={s.headlineMark}>{active ? "Premium member" : `${DISCOUNT_PERCENT}% cheaper`}</Text>
+          </Text>
+          {rep && active ? <StatusPill active rep={viewingShop ? {} : rep} /> : null}
         </View>
 
         <View style={s.body}>
@@ -199,24 +201,30 @@ export default function PremiumScreen() {
           {reason && (!active || reason === "vip") ? <BlockedNote reason={reason} bracket={bracket} /> : null}
           {rep && !active && rep.premiumUntil ? <StatusPill active={false} rep={rep} /> : null}
 
-          {/* ── Perks ─────────────────────────────────────────────────── */}
-          <Text style={s.perksHead}>{active ? "What's included" : "What's included for you"}</Text>
-          {PERKS.map(({ key, Icon, title, body }) => (
-            <View key={key} style={s.perk}>
-              <View style={s.perkIcon}>
-                <Icon size={18} stroke={2.2} color={rd.ink} />
+          {/* ── Perks, on a taped card, each with its sticker ──────────── */}
+          <View style={s.perkCard}>
+            <View style={s.tape} />
+            <Text style={s.perksHead}>{active ? "What's included" : "What's included for you"}</Text>
+            {PERKS.map(({ key, Icon, title, body }, i) => (
+              <View key={key} style={[s.perk, i > 0 && s.perkRule]}>
+                <View style={[s.perkIcon, { transform: [{ rotate: `${PERK_TILT[i] ?? 0}deg` }] }]}>
+                  <Scallop size={34} color={PERK_COLORS[i] ?? rd.yellow} />
+                  <View style={StyleSheet.absoluteFill}>
+                    <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+                      <Icon size={16} stroke={2.2} color={rd.ink} />
+                    </View>
+                  </View>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.perkTitle}>{title}</Text>
+                  <Text style={s.perkBody}>{body}</Text>
+                </View>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.perkTitle}>{title}</Text>
-                <Text style={s.perkBody}>{body}</Text>
-              </View>
-            </View>
-          ))}
+            ))}
+          </View>
 
           {active ? (
-            <Tappable onPress={close} accessibilityRole="button" accessibilityLabel="Done" style={[s.button, s.done]} pressedStyle={{ opacity: 0.85 }}>
-              <Text style={[s.buttonText, { color: rd.ink }]}>Done</Text>
-            </Tappable>
+            <Ticket label="Done" onPress={close} height={52} cutFrom={PAPER} style={{ marginTop: 4 }} />
           ) : (
             <>
               <View
@@ -227,17 +235,9 @@ export default function PremiumScreen() {
                 <Text style={s.priceText}>{PREMIUM_PRICE}</Text>
                 <Text style={s.priceTerm}>{PREMIUM_TERM_LABEL}</Text>
               </View>
-              {/* Disabled: there is no Play Billing yet, and the line under it says so. */}
-              <View
-                style={s.button}
-                accessible
-                accessibilityRole="button"
-                accessibilityState={{ disabled: true }}
-                accessibilityLabel={`Get Premium for ${PREMIUM_PRICE}`}
-                accessibilityHint={NOT_CHARGED}
-              >
-                <Text style={[s.buttonText, { color: "#8a8f85" }]}>Get Premium for {PREMIUM_PRICE}</Text>
-              </View>
+              {/* Disabled: there is no Play Billing yet, and the line under it
+                  says so. The price is stated once, above, not again here. */}
+              <Ticket label="Get Premium" disabled height={52} cutFrom={PAPER} accessibilityLabel={`Get Premium for ${PREMIUM_PRICE}. ${NOT_CHARGED}`} />
               <Text style={s.footnote}>{NOT_CHARGED}</Text>
             </>
           )}
@@ -340,25 +340,26 @@ function UnlockIcon(props: IconProps) {
 }
 
 const s = StyleSheet.create({
-  hero: { backgroundColor: rd.ink, paddingTop: 10, paddingHorizontal: 18, paddingBottom: 16, minHeight: 116 },
-  tag: { alignSelf: "flex-start", backgroundColor: rd.yellow, borderRadius: 4, paddingHorizontal: 7, paddingVertical: 2 },
-  tagText: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 0.5, color: rd.ink },
-  headline: { fontFamily: rf.display, fontSize: 26, lineHeight: 29, color: rd.white, marginTop: 8, marginRight: 96 },
-  chiggy: { position: "absolute", right: 14, bottom: -6, width: 67, height: 96 },
-  body: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 6, gap: 12 },
+  hero: { paddingTop: 10, paddingHorizontal: 18, paddingBottom: 6, alignItems: "center", overflow: "hidden" },
+  tag: { backgroundColor: rd.yellow, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 2, transform: [{ rotate: "-2deg" }] },
+  tagText: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 0.6, color: rd.ink },
+  headline: { fontFamily: rf.display, fontSize: 26, lineHeight: 30, color: rd.ink, marginTop: 6, textAlign: "center" },
+  headlineMark: { backgroundColor: "#ffe27a" },
+  chiggy: { width: 70, height: 92, marginTop: 6 },
+  body: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 10, gap: 12, backgroundColor: PAPER },
   note: { flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderColor: rd.line, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
   noteText: { flex: 1, fontFamily: rf.regular, fontSize: 13, lineHeight: 18, color: rd.ink2 },
-  perksHead: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
-  perk: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  perkIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: PERK_WASH, alignItems: "center", justifyContent: "center" },
+  perkCard: { backgroundColor: rd.white, borderRadius: 4, paddingHorizontal: 14, paddingTop: 16, paddingBottom: 6, marginTop: 8, transform: [{ rotate: "-0.6deg" }], shadowColor: "#503c14", shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  tape: { position: "absolute", top: -9, alignSelf: "center", width: 54, height: 16, backgroundColor: "rgba(246,211,90,0.85)", transform: [{ rotate: "-3deg" }] },
+  perksHead: { fontFamily: rf.bold, fontSize: 15, color: rd.ink, marginBottom: 6 },
+  perk: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingVertical: 10 },
+  perkRule: { borderTopWidth: 1.5, borderTopColor: "#efe6d2", borderStyle: "dashed" },
+  perkIcon: { width: 34, height: 34 },
   perkTitle: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
   perkBody: { fontFamily: rf.regular, fontSize: 13, lineHeight: 18, color: rd.ink2 },
-  price: { flexDirection: "row", alignItems: "baseline", gap: 8, borderTopWidth: 1, borderTopColor: rd.lineSoft, paddingTop: 12 },
-  priceText: { fontFamily: rf.display, fontSize: 26, color: rd.ink },
+  price: { flexDirection: "row", alignItems: "baseline", justifyContent: "center", gap: 8, paddingTop: 6 },
+  priceText: { fontFamily: rf.display, fontSize: 30, color: rd.ink },
   priceTerm: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
-  button: { backgroundColor: rd.control, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
-  done: { backgroundColor: rd.yellow, marginTop: 4 },
-  buttonText: { fontFamily: rf.bold, fontSize: 16 },
   footnote: { fontFamily: rf.regular, fontSize: 12, lineHeight: 16, color: rd.muted, textAlign: "center", marginTop: -4 },
   pill: { alignSelf: "flex-start", marginTop: 10, paddingHorizontal: 10, height: 26, borderRadius: 13, justifyContent: "center" },
   pillActive: { backgroundColor: rd.yellow },
