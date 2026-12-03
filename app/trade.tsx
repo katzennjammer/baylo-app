@@ -62,7 +62,7 @@ import { showDialog } from "../src/components/dialog";
 import { MASCOT } from "../src/media/mascots";
 import { PinIcon } from "../src/components/icons";
 import { SentOfferView } from "../src/components/trades/SentOfferView";
-import { Ticket } from "../src/components/paper-kit";
+import { NOTE, Ticket } from "../src/components/paper-kit";
 
 /**
  * ONE SCREEN PER TRADE (Round 2, 1 Oct 2026).
@@ -780,12 +780,17 @@ function AtHubDialog({
     <Modal visible={!!ask} transparent animationType="fade" statusBarTranslucent onRequestClose={onNotYet}>
       <View style={s.scrim}>
         <View style={s.dialog} accessibilityViewIsModal accessibilityLabel="Are you at the hub">
-          <Image source={MASCOT.box} contentFit="contain" style={{ width: 92, height: 92, marginTop: -2 }} accessible={false} />
-          <Text style={s.dialogTitle}>{ask ? `Are you at ${ask.hub.name} now?` : ""}</Text>
-          <Text style={s.dialogBody}>{`Your codes last 15 minutes, so open them when you're both there.${far}`}</Text>
-          <View style={{ flexDirection: "row", gap: 8, alignSelf: "stretch", marginTop: 8 }}>
-            <Ticket label="Not yet" tone="white" onPress={onNotYet} height={48} cutFrom={rd.white} style={{ flex: 1 }} />
-            <Ticket label="I'm here" onPress={onHere} height={48} cutFrom={rd.white} style={{ flex: 1 }} />
+          <View style={s.dialogTape} />
+          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={s.dialogTitle}>{ask ? `Are you at ${ask.hub.name} now?` : ""}</Text>
+              <Text style={s.dialogBody}>{`Your codes last 15 minutes, so open them when you're both there.${far}`}</Text>
+            </View>
+            <Image source={MASCOT.search} contentFit="contain" style={{ width: 76, height: 76, marginTop: -6 }} accessible={false} />
+          </View>
+          <View style={{ flexDirection: "row", gap: 10, alignSelf: "stretch", marginTop: 12 }}>
+            <Ticket label="Not yet" tone="white" onPress={onNotYet} height={46} cutFrom={NOTE} style={{ flex: 1 }} />
+            <Ticket label="I'm here" onPress={onHere} height={46} cutFrom={NOTE} style={{ flex: 1 }} />
           </View>
         </View>
       </View>
@@ -847,19 +852,19 @@ function PartnerHere({ line, busy, onHere }: { line: string; busy: boolean; onHe
 
 const s = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: rd.sheetScrim, alignItems: "center", justifyContent: "center", padding: 24 },
+  // Board 14 (3 Dec 2026): a taped yellow note, Chiggy looking on.
   dialog: {
-    backgroundColor: rd.white,
-    borderRadius: 18,
-    paddingTop: 18,
+    backgroundColor: NOTE,
+    borderRadius: 3,
+    paddingTop: 20,
     paddingHorizontal: 18,
-    paddingBottom: 14,
+    paddingBottom: 16,
     alignSelf: "stretch",
-    alignItems: "center",
-    gap: 8,
     elevation: 10,
   },
-  dialogTitle: { fontFamily: rf.bold, fontSize: 19, lineHeight: 24, color: rd.ink, textAlign: "center" },
-  dialogBody: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2, textAlign: "center" },
+  dialogTape: { position: "absolute", top: -9, left: "50%", marginLeft: -26, width: 52, height: 17, backgroundColor: "rgba(240,190,40,0.9)", transform: [{ rotate: "-3deg" }] },
+  dialogTitle: { fontFamily: rf.display, fontSize: 19, lineHeight: 24, color: rd.ink },
+  dialogBody: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2 },
   dialogBtn: { flex: 1, borderRadius: 10, padding: 12, alignItems: "center", justifyContent: "center" },
   dialogBtnText: { fontFamily: rf.bold, fontSize: 15 },
   waitCard: { backgroundColor: rd.white, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8", borderRadius: 16, padding: 16, alignItems: "center", gap: 6 },

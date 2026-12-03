@@ -907,6 +907,8 @@ export default function MessagesThreadScreen() {
                         router.push(fromChat(isOfferUpdate ? tradeHref(id) : offerHref(id)));
                       },
                       onOpenTrade: (tradeId) => router.push(fromChat(tradeHref(tradeId))),
+                      onImHere: (tradeId) => router.push(`${fromChat(tradeHref(tradeId))}&here=1` as never),
+                      onSuggestMeetup: (tradeId) => router.push(`/trade-meetup?id=${encodeURIComponent(tradeId)}` as never),
                       offerTradeId,
                       offerTrade,
                       partnerName: otherName,
