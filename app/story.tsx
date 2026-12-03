@@ -279,6 +279,9 @@ export default function StoryViewer() {
   const [sentNote, setSentNote] = useState<string | null>(null);
   const { keyboardUp, imeHeight } = useKeyboardState();
   const { height } = useWindowDimensions();
+  // Round 3 (john, 3 Dec 2026): the polaroid sits in the middle of the free
+  // space between the author row and the bottom block, so it is measured.
+  const [bottomH, setBottomH] = useState(0);
 
   const openMenu = () => {
     if (!story || !author) return;
@@ -419,7 +422,7 @@ export default function StoryViewer() {
           }}
         />
 
-        <StoryPolaroid item={item} width={width} top={insets.top + 70} />
+        <StoryPolaroid item={item} width={width} from={insets.top + 70} to={height - (bottomH || 160)} />
 
         {/* ── top: progress, author, menu, close ── */}
         <View style={[s.top, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
@@ -483,7 +486,13 @@ export default function StoryViewer() {
         ) : null}
 
         {/* ── bottom: caption, reactions + Swap, reply ── */}
-        <View style={[s.bottom, { paddingBottom: (keyboardUp ? imeHeight : insets.bottom) + 18 }]} pointerEvents="box-none">
+        <View
+          style={[s.bottom, { paddingBottom: (keyboardUp ? imeHeight : insets.bottom) + 18 }]}
+          pointerEvents="box-none"
+          onLayout={(e) => {
+            if (!keyboardUp) setBottomH(e.nativeEvent.layout.height);
+          }}
+        >
           {story.caption && !captionAt ? (
             <Text style={s.captionText} pointerEvents="none">{story.caption}</Text>
           ) : null}
@@ -558,13 +567,16 @@ export default function StoryViewer() {
 }
 
 /** The shared listing as a taped polaroid. Taps fall through to the story's gesture layer. */
-function StoryPolaroid({ item, width, top }: { item: StoryAuthor["stories"][number]["item"]; width: number; top: number }) {
+function StoryPolaroid({ item, width, from, to }: { item: StoryAuthor["stories"][number]["item"]; width: number; from: number; to: number }) {
   const place = useListingPlace(item);
   const cover = item.images[0];
-  const w = Math.min(300, Math.round(width * 0.8));
+  const [h, setH] = useState(0);
+  // As wide as fits, but short enough to leave the free space a margin.
+  const w = Math.max(160, Math.min(300, Math.round(width * 0.8), Math.round(to - from - 90)));
+  const top = h ? Math.max(from, from + (to - from - h) / 2) : from;
   const line = [item.valueLeaves !== null ? bracketLabel(bracketOf(item.valueLeaves)) : item.categoryLabel, place].filter(Boolean).join(" · ");
   return (
-    <View pointerEvents="none" style={[s.pol, { width: w, top, left: (width - w) / 2 }]}>
+    <View pointerEvents="none" onLayout={(e) => setH(e.nativeEvent.layout.height)} style={[s.pol, { width: w, top, left: (width - w) / 2, opacity: h ? 1 : 0 }]}>
       <View style={s.polTape} />
       <View style={[s.polPhoto, { height: w - 16 }]}>
         {cover ? <Image source={{ uri: sizedImage(cover, "card") }} contentFit="cover" style={StyleSheet.absoluteFill} transition={120} /> : null}
