@@ -180,7 +180,7 @@ export default function TradesScreen() {
           </>
         ) : null}
 
-        <Text style={s.h1} accessibilityRole="header">Trades</Text>
+        {/* Round 2: no "Trades" heading; the tabs sit under the top bar and the dock already says Trades. */}
         <FolderTabs shown={shown} counts={counts} onPick={setTab} />
 
         <View style={s.panel}>
@@ -504,9 +504,9 @@ function StubCard({ step, onOpen, onMessage }: { step: Step; onOpen: (href: stri
         ) : null}
         <View style={s.stubBtns}>
           {step.cta ? (
-            <Ticket label={step.cta.label} onPress={() => onOpen(step.cta!.href)} height={40} cutFrom={STUB_BODY} style={s.stubTicket} textStyle={{ fontSize: 15 }} />
+            <Ticket label={step.cta.label} onPress={() => onOpen(step.cta!.href)} height={38} cutFrom={STUB_BODY} style={s.stubTicket} textStyle={s.stubTicketText} />
           ) : null}
-          <Ticket label="Message" tone="white" onPress={onMessage} height={40} cutFrom={STUB_BODY} style={s.stubTicketWhite} textStyle={{ fontSize: 15 }} />
+          <Ticket label="Message" tone="white" onPress={onMessage} height={38} cutFrom={STUB_BODY} style={s.stubTicket} textStyle={s.stubTicketText} />
         </View>
       </View>
     </Tappable>
@@ -575,7 +575,6 @@ const shadow = { shadowColor: "#503c14", shadowOpacity: 0.08, shadowRadius: 5, s
 
 const s = StyleSheet.create({
   page: { paddingHorizontal: 14, paddingTop: 10, paddingBottom: 40, flexGrow: 1 },
-  h1: { fontFamily: rf.display, fontSize: 26, color: rd.ink, paddingHorizontal: 2, marginBottom: 10 },
   tabs: { flexDirection: "row", gap: 4 },
   tab: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", paddingVertical: 10, borderTopLeftRadius: 10, borderTopRightRadius: 10, backgroundColor: "#efe6d4" },
   tabOn: { backgroundColor: rd.yellow },
@@ -605,9 +604,11 @@ const s = StyleSheet.create({
   stamp: { borderWidth: 1.5, borderColor: rd.green, borderRadius: 5, paddingHorizontal: 6, paddingVertical: 1 },
   stampOff: { borderColor: "#ddd6c6" },
   stampText: { fontFamily: rf.bold, fontSize: 10, letterSpacing: 0.8, color: rd.green },
-  stubBtns: { gap: 8, marginTop: 8, alignItems: "flex-start" },
-  stubTicket: { minWidth: 120, paddingHorizontal: 22 },
-  stubTicketWhite: { width: 112 },
+  // Side by side at equal width (round 2): the narrow Message ticket ran its
+  // dashed line into the word.
+  stubBtns: { flexDirection: "row", gap: 6, marginTop: 9 },
+  stubTicket: { flex: 1, paddingHorizontal: 0 },
+  stubTicketText: { fontSize: 13.5 },
   hist: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 16 },
   histText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.green },
   end: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 18 },
