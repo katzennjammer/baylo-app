@@ -73,6 +73,8 @@ export interface HubMapProps {
   attributionAt?: "top" | "bottom";
   /** Draw this hub's pin selected (ringed) from the start. For still previews. */
   highlightHubId?: string;
+  /** Merge close pins into numbered bubbles on a still map. See map-html. */
+  cluster?: boolean;
   /** Open centred on this hub instead of fitted to all of them. */
   focusHubId?: string;
   /** The pin drawn as selected. Controlled — the sheet above owns it. */
@@ -90,6 +92,7 @@ export function HubMap({
   zoomOut = 0,
   attributionAt = "bottom",
   highlightHubId,
+  cluster = false,
   focusHubId,
   selectedHubId = null,
   onSelectHub,
@@ -118,7 +121,7 @@ export function HubMap({
    * rather than rebuilt to be different.
    */
   const html = useMemo(
-    () => buildMapHtml({ hubs, userLocation, focusHubId, interactive, zoomOut, highlightHubId }),
+    () => buildMapHtml({ hubs, userLocation, focusHubId, interactive, zoomOut, highlightHubId, cluster }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       hubs.map((h) => `${h.id}:${h.isActive}:${h.nearby ? 1 : 0}`).join("|"),
@@ -128,6 +131,7 @@ export function HubMap({
       interactive,
       zoomOut,
       highlightHubId,
+      cluster,
     ],
   );
 

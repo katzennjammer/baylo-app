@@ -204,13 +204,11 @@ const PIN = {
 };
 
 /**
- * Cluster bubbles, from the same hand-kept palette: a `color.surface` disc
- * with a 2 px `color.forest` ring and a forest count (#1B4D2B on #FAFAF7,
- * about 9.3:1). Quiet on purpose: the bright green fill competed with the
- * pins, which stay dark forest. Replaces the plugin's default
- * green/yellow/orange, whose stylesheet is deliberately not vendored.
+ * Cluster bubbles (round 2, 3 Dec 2026): a green disc (rd.green, #1F7A3A)
+ * with a white inner ring and a white count, about 5.4:1. Drawn by the
+ * .baylo-cluster CSS below; kept here so the palette stays in one place.
  */
-const CLUSTER = { fill: "#FAFAF7", text: "#1B4D2B", ring: "#1B4D2B" };
+const CLUSTER = { fill: "#1F7A3A", text: "#FFFFFF", ring: "#FFFFFF" };
 
 /** The viewer's position: a plain blue dot, white border, soft halo. */
 const USER_DOT = { fill: "#1167D8", border: "#FFFFFF", halo: "rgba(17, 103, 216, 0.18)" };
@@ -250,6 +248,12 @@ export interface MapHtmlOptions {
    * that has no selection of its own: the hub page's map strip.
    */
   highlightHubId?: string;
+  /**
+   * Merge close pins into numbered bubbles even on a still map. The market
+   * strip uses it so 25 hubs stop stacking their labels (round 2, 3 Dec 2026).
+   * Interactive maps always cluster.
+   */
+  cluster?: boolean;
 }
 
 export function buildMapHtml({
@@ -259,6 +263,7 @@ export function buildMapHtml({
   interactive,
   zoomOut,
   highlightHubId,
+  cluster,
 }: MapHtmlOptions): string {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -270,22 +275,26 @@ export function buildMapHtml({
 <style>
   /* Cluster bubbles: Baylo green, sized by count in iconCreateFunction. */
   .baylo-cluster-wrap { background: none; border: 0; }
-  /* A group of hubs: a dark label, "3 hubs" (4 Nov 2026). */
+  /* A group of hubs: a green bubble with the count (round 2, 3 Dec 2026),
+     the same mark on every map. Tap it, or zoom in, and the pins come back. */
   .baylo-cluster {
     position: absolute;
     left: 0;
     top: 0;
     transform: translate(-50%, -50%);
-    height: 30px;
-    padding: 0 11px;
-    border-radius: 15px;
-    background: #14140F;
+    min-width: 36px;
+    height: 36px;
+    padding: 0 6px;
+    box-sizing: border-box;
+    border-radius: 18px;
+    background: #1F7A3A;
     color: #FFFFFF;
     display: flex;
     align-items: center;
+    justify-content: center;
     white-space: nowrap;
-    font: 800 12px sans-serif;
-    box-shadow: 0 2px 8px rgba(20, 20, 15, 0.3);
+    font: 800 14px sans-serif;
+    box-shadow: inset 0 0 0 2px #FFFFFF, 0 0 0 4px rgba(31, 122, 58, 0.25), 0 2px 6px rgba(20, 20, 15, 0.25);
   }
   html, body { margin: 0; padding: 0; height: 100%; background: #EDEBE3; }
   /* The canvas colour under the tiles. Matches the app's divider grey so the
@@ -428,6 +437,7 @@ export function buildMapHtml({
   var INTERACTIVE = ${interactive ? "true" : "false"};
   var ZOOM_OUT = ${Math.max(0, Math.round(zoomOut ?? 0))};
   var HIGHLIGHT_ID = ${safeJson(highlightHubId ?? null)};
+  var CLUSTERED = ${interactive || cluster ? "true" : "false"};
   var GLYPHS = ${safeJson(GLYPHS)};
   var FALLBACK_GLYPH = ${safeJson(FALLBACK_GLYPH)};
   var PIN = ${safeJson(PIN)};
@@ -594,17 +604,17 @@ export function buildMapHtml({
      deepest zoom, pins at the same spot fan out (spiderfy) instead.
      Interactive map only: the inline preview on item detail shows one
      listing's hubs at a fixed scale and has nothing to zoom into. */
-  var clusters = INTERACTIVE
+  var clusters = CLUSTERED
     ? L.markerClusterGroup({
         maxClusterRadius: ${CLUSTER_RADIUS_PX},
         showCoverageOnHover: false,
         spiderfyOnMaxZoom: true,
-        zoomToBoundsOnClick: true,
+        zoomToBoundsOnClick: INTERACTIVE,
         iconCreateFunction: function (cluster) {
           var n = cluster.getChildCount();
           return L.divIcon({
             className: 'baylo-cluster-wrap',
-            html: '<div class="baylo-cluster" role="img" aria-label="' + n + ' safe hubs">' + n + ' hubs</div>',
+            html: '<div class="baylo-cluster" role="img" aria-label="' + n + ' safe hubs">' + n + '</div>',
             iconSize: null,
             iconAnchor: [0, 0]
           });
