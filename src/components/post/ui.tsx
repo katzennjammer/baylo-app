@@ -14,6 +14,7 @@ import {
 
 import { CheckIcon, LeafIcon } from "../icons";
 import { Tappable } from "../Tappable";
+import { Ticket } from "../paper-kit";
 import { ChevronDownIcon, ClockIcon, InfoIcon } from "./post-icons";
 import {
   fieldSize,
@@ -89,47 +90,7 @@ export function PrimaryButton({
   style?: StyleProp<ViewStyle>;
 }) {
   const off = disabled || loading;
-  return (
-    <Tappable
-      onPress={off ? undefined : onPress}
-      disabled={off}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: off, busy: loading }}
-      accessibilityLabel={label}
-      style={[
-        {
-          height: postSize.button.primary,
-          borderRadius: postRadius.button,
-          backgroundColor: disabled ? postColor.disabledFill : postColor.primary,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: postSize.entry.iconGap,
-        },
-        style,
-      ]}
-      pressedStyle={disabled ? undefined : { backgroundColor: postColor.primaryPressed }}
-    >
-      {loading ? (
-        // The label SWAPS for the spinner rather than sitting beside it: a
-        // button that is 16 px wider while it works is a button that moves under
-        // the thumb that just pressed it.
-        <ActivityIndicator size="small" color={postColor.onGreen} />
-      ) : (
-        <>
-          {icon}
-          <Text
-            style={[
-              textStyle(postType.primaryLabel),
-              { color: disabled ? postColor.inkDisabled : postColor.onGreen },
-            ]}
-          >
-            {label}
-          </Text>
-        </>
-      )}
-    </Tappable>
-  );
+  return <Ticket label={label} onPress={onPress} disabled={disabled} busy={loading} icon={icon} height={postSize.button.primary} style={style} />;
 }
 
 export function OutlineButton({
@@ -145,40 +106,7 @@ export function OutlineButton({
   icon?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
-  return (
-    <Tappable
-      onPress={disabled ? undefined : onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      accessibilityLabel={label}
-      style={[
-        {
-          height: postSize.button.primary,
-          borderRadius: postRadius.button,
-          backgroundColor: postColor.surface,
-          borderWidth: postBorder.field,
-          borderColor: disabled ? postColor.line : postColor.lineStrong,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: postSize.entry.iconGap,
-        },
-        style,
-      ]}
-      pressedStyle={disabled ? undefined : { backgroundColor: postColor.inset }}
-    >
-      {icon}
-      <Text
-        style={[
-          textStyle(postType.outlineLabel),
-          { color: disabled ? postColor.inkDisabled : postColor.ink },
-        ]}
-      >
-        {label}
-      </Text>
-    </Tappable>
-  );
+  return <Ticket label={label} tone="white" onPress={onPress} disabled={disabled} icon={icon} height={postSize.button.primary} style={style} />;
 }
 
 /**

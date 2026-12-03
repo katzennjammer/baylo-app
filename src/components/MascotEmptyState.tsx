@@ -13,7 +13,7 @@ import {
 
 import { preloadMascotImages, MASCOT, type MascotPose } from "../media/mascots";
 import { color, dark, radius, size as tokensSize, space, textStyle, type } from "../theme/tokens";
-import { Tappable } from "./Tappable";
+import { PAPER, Ticket } from "./paper-kit";
 
 void preloadMascotImages();
 
@@ -104,17 +104,14 @@ export function MascotEmptyState({
       </Text>
 
       {action ? (
-        <Tappable
+        <Ticket
+          label={action.label}
           onPress={action.onPress}
-          accessibilityRole="button"
           accessibilityLabel={action.accessibilityLabel ?? action.label}
+          height={tokensSize.control.emptyPrimaryButton}
+          cutFrom={isDark ? dark.surface : PAPER}
           style={s.action}
-          pressedStyle={s.actionPressed}
-        >
-          <Text style={[textStyle(type.emptyPrimaryButton), { color: color.onGreen }]}>
-            {action.label}
-          </Text>
-        </Tappable>
+        />
       ) : null}
       {children}
     </View>
@@ -139,14 +136,5 @@ const s = StyleSheet.create({
     marginTop: space.empty.headlineToBody,
     textAlign: "center",
   },
-  action: {
-    alignSelf: "stretch",
-    height: tokensSize.control.emptyPrimaryButton,
-    borderRadius: radius.emptyPrimaryButton,
-    backgroundColor: color.green,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: space.empty.bodyToButton,
-  },
-  actionPressed: { opacity: 0.85 },
+  action: { alignSelf: "stretch", marginTop: space.empty.bodyToButton },
 });

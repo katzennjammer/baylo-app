@@ -10,6 +10,7 @@ import { LeafIcon } from "../icons";
 import { ClockIcon } from "../post/post-icons";
 import { SwapSeam } from "../SwapSeam";
 import { Tappable } from "../Tappable";
+import { Ticket } from "../paper-kit";
 import { color, font, radius, size, space, textStyle, type } from "../../theme/tokens";
 import { offerBorder, offerColor } from "../../theme/offer-tokens";
 
@@ -371,28 +372,9 @@ function CardButton({
   onPress: () => void;
 }) {
   const ink = tone === "amber" ? color.accentGold : color.forest;
+  void ink;
   return (
-    <Tappable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      hitSlop={6}
-      style={[
-        s.button,
-        solid
-          ? { backgroundColor: color.forest, borderColor: color.forest }
-          : { backgroundColor: color.surface, borderColor: ink },
-      ]}
-      pressedStyle={solid ? { opacity: 0.85 } : { backgroundColor: color.inset }}
-    >
-      <Text
-        style={[textStyle(type.homeSeeAll), { color: solid ? color.onScrim : ink }]}
-        numberOfLines={1}
-        maxFontSizeMultiplier={size.home.headingMaxFontScale}
-      >
-        {label}
-      </Text>
-    </Tappable>
+    <Ticket label={label} tone={solid ? "yellow" : "white"} onPress={onPress} height={38} accessibilityLabel={accessibilityLabel} style={{ paddingHorizontal: 26 }} textStyle={{ fontSize: 14 }} />
   );
 }
 

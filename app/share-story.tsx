@@ -424,9 +424,7 @@ function Message({
       <Text style={[textStyle(type.emptyHeadline), s.centerText, { color: color.ink }]}>{title}</Text>
       <Text style={[textStyle(type.emptyBody), s.centerText, { color: color.inkSecondary }]}>{body}</Text>
       {action ? (
-        <Tappable onPress={action.onPress} accessibilityRole="button" style={s.messageButton} pressedStyle={s.pressedFade}>
-          <Text style={[textStyle(type.primaryButton), { color: color.onGreen }]}>{action.label}</Text>
-        </Tappable>
+        <Ticket label={action.label} onPress={action.onPress} height={50} style={{ alignSelf: "stretch", marginTop: 16 }} />
       ) : null}
     </View>
   );

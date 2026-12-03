@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { Tappable } from "../Tappable";
+import { Ticket } from "../paper-kit";
 import { CheckIcon } from "../icons";
 import { border, color, radius, size, space, textStyle, type } from "../../theme/tokens";
 import { offerBorder } from "../../theme/offer-tokens";
@@ -53,28 +54,18 @@ export function TradeButton({
         ? { backgroundColor: color.surface, borderColor: color.forest, ink: color.forest }
         : { backgroundColor: color.surface, borderColor: color.controlLineStrong, ink: color.ink };
 
+  void look;
   return (
-    <Tappable
-      onPress={disabled ? undefined : onPress}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled }}
-      style={[
-        s.button,
-        {
-          backgroundColor: look.backgroundColor,
-          borderColor: look.borderColor,
-          borderWidth: tone === "outline" && !disabled ? offerBorder.selected : offerBorder.rule,
-        },
-        style,
-      ]}
-      pressedStyle={disabled ? undefined : tone === "solid" ? { opacity: 0.85 } : { backgroundColor: color.inset }}
-    >
-      <Text style={[textStyle(type.primaryButton), { color: look.ink, textAlign: "center" }]}>
-        {label}
-      </Text>
-    </Tappable>
+    <Ticket
+      label={label}
+      tone={tone === "solid" ? "yellow" : "white"}
+      onPress={onPress}
+      disabled={disabled}
+      height={52}
+      accessibilityLabel={accessibilityHint ? `${accessibilityLabel ?? label}. ${accessibilityHint}` : accessibilityLabel ?? label}
+      style={style}
+      textStyle={disabled && disabledInk === "readable" ? { fontSize: 15 } : undefined}
+    />
   );
 }
 

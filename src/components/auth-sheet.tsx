@@ -28,7 +28,7 @@ import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LoginBackground } from "./LoginBackground";
-import { PAPER, PaperDots } from "./paper-kit";
+import { PAPER, PaperDots, Ticket } from "./paper-kit";
 import { Tappable } from "./Tappable";
 import {
   AlertIcon,
@@ -1204,43 +1204,10 @@ export function PrimaryButton({
   const active = !disabled && !busy;
   const ink = active ? sheetColor.onGreen : sheetColor.disabledInk;
 
+  // A ticket (john, 3 Dec 2026): every button in the app is one.
+  void board; void ink;
   return (
-    <Tappable
-      onPress={onPress}
-      disabled={!active}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !active, busy: !!busy }}
-      style={{
-        height: authSize.primaryButton,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: gap.googleGlyphToLabel,
-        borderRadius: authRadius.primaryButton,
-        // The spec has no disabled fill. `color.control` and `color.inkStale`
-        // are lifted from its own disabled-INPUT row rather than invented.
-        backgroundColor: active ? sheetColor.green : sheetColor.disabledFill,
-      }}
-      pressedStyle={{ backgroundColor: sheetColor.pressedGreen }}
-    >
-      {busy ? (
-        <ActivityIndicator color={sheetColor.onGreen} />
-      ) : (
-        <>
-          {leading}
-          <Text
-            style={[
-              authText(board.tight ? authType.primaryLabelTight : authType.primaryLabel),
-              { color: ink },
-            ]}
-            numberOfLines={1}
-          >
-            {label}
-          </Text>
-        </>
-      )}
-    </Tappable>
+    <Ticket label={label} onPress={onPress} disabled={disabled} busy={busy} icon={leading} height={authSize.primaryButton} accessibilityLabel={label} />
   );
 }
 
@@ -1287,38 +1254,9 @@ export function OutlineButton({
 }) {
   const active = !disabled && !busy;
 
+  void active;
   return (
-    <Tappable
-      onPress={onPress}
-      disabled={!active}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !active, busy: !!busy }}
-      style={{
-        height: authSize.outlineButton,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: gap.outlineIconToLabel,
-        borderRadius: authRadius.outlineButton,
-        borderWidth: authSize.outlineBorder,
-        borderColor: sheetColor.outlineLine,
-        backgroundColor: sheetColor.outlineFill,
-        opacity: active ? 1 : 0.45,
-      }}
-      pressedStyle={{ backgroundColor: sheetColor.pressedSurface }}
-    >
-      {busy ? (
-        <ActivityIndicator color={sheetColor.ink} />
-      ) : (
-        <>
-          {leading}
-          <Text style={[authText(authType.outlineLabel), { color: sheetColor.ink }]} numberOfLines={1}>
-            {label}
-          </Text>
-        </>
-      )}
-    </Tappable>
+    <Ticket label={label} tone="white" onPress={onPress} disabled={disabled} busy={busy} icon={leading} height={authSize.outlineButton} accessibilityLabel={label} />
   );
 }
 
