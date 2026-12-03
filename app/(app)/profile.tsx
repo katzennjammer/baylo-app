@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import Svg, { Path } from "react-native-svg";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { fetchAchievements } from "../../src/api/achievements";
@@ -18,6 +19,9 @@ import { useSession } from "../../src/auth/session";
 import { showDialog } from "../../src/components/dialog";
 import { RdChevron, RdGear, RdLogout, RdStarLine, RdSwap, RdTarget, RdTrophy } from "../../src/components/profile/glyphs";
 import { RdFace, RdPremiumTag } from "../../src/components/profile/RdProfile";
+import { tierLabel } from "../../src/components/profile/profile-data";
+import { Gingham, Sparkle } from "../../src/components/home/Scrapbook";
+import { MINT, PAPER, PaperDots, Ticket } from "../../src/components/paper-kit";
 import { RdBookmark, RdPin } from "../../src/components/market/glyphs";
 import { Tappable } from "../../src/components/Tappable";
 import { useRefetchOnFocus } from "../../src/lib/refetch-on-focus";
@@ -29,10 +33,9 @@ import { startTour } from "../../src/tutorial/store";
 /**
  * THE MENU TAB (board 6, phase 5): the three-line tab, like Facebook's.
  *
- * You at the top (opens your profile), a row to switch into each of your
- * shops, six shortcut tiles that fill the screen, then Settings, the tour
- * and Log out at the bottom. It replaced the old account dropdown that sat
- * on the profile.
+ * You at the top (opens your profile), a way to switch into each of your
+ * shops, the shortcuts, then Settings, the tour and Log out at the bottom.
+ * It replaced the old account dropdown that sat on the profile.
  */
 export default function MenuScreen() {
   const router = useRouter();
@@ -96,172 +99,207 @@ export default function MenuScreen() {
   const completed = profile?.counts.completedTrades ?? null;
   const savedCount = liked.isPending ? null : likedCountLabel(liked.items, !!liked.hasNextPage);
 
-  const tiles: { key: string; title: string; sub: string; glyph: React.ReactNode; onPress: () => void }[] = [
+  const tiles: { key: string; title: string; sub: string; glyph: React.ReactNode; bg: string; badge?: number; onPress: () => void }[] = [
     {
       key: "quests",
       title: "Quests",
       sub: questsLeft === null ? "Daily points" : questsLeft === 0 ? "All done today" : `${questsLeft} left today`,
-      glyph: <RdTarget size={26} color={rd.green} />,
+      glyph: <RdTarget size={19} color={rd.green} />,
+      bg: "#d8efd9",
+      badge: questsLeft ?? 0,
       onPress: () => router.push("/(app)/quests"),
+    },
+    {
+      key: "people",
+      title: "People",
+      sub: [
+        newFollowers > 0 ? `${newFollowers} new ${newFollowers === 1 ? "follower" : "followers"}` : null,
+        requestCount > 0 ? `${requestCount} follow ${requestCount === 1 ? "request" : "requests"}` : null,
+        profile && peopleCount === 0 ? `${profile.counts.followers} ${profile.counts.followers === 1 ? "follower" : "followers"} · ${profile.counts.following} following` : null,
+      ].filter(Boolean).join(" · ") || "Followers, following and requests",
+      glyph: <CommunityIcon size={19} color="#1d6fd6" stroke={2} />,
+      bg: "#dbe7fb",
+      badge: peopleCount,
+      onPress: () => router.push("/(app)/people"),
     },
     {
       key: "premium",
       title: "Premium",
       sub: premium ? "Active · brackets 7 and up" : "Brackets 7 and up",
-      glyph: <RdStarLine size={26} color="#b8901c" />,
+      glyph: <RdStarLine size={19} color="#7a5a00" />,
+      bg: "#fdf0c4",
       onPress: () => openPremium(router),
     },
     {
       key: "saved",
       title: "Saved",
       sub: savedCount === null ? "Listings you liked" : `${savedCount} ${savedCount === "1" ? "listing" : "listings"}`,
-      glyph: <RdBookmark size={26} color="#7a3fb0" w={2} />,
+      glyph: <RdBookmark size={19} color="#7a3fb0" w={2} />,
+      bg: "#efe3f8",
       onPress: () => router.push("/activity"),
     },
     {
       key: "achievements",
       title: "Achievements",
       sub: earned === null ? "Your badges" : total ? `${earned} of ${total} earned` : `${earned} earned`,
-      glyph: <RdTrophy size={26} color="#c0581c" />,
+      glyph: <RdTrophy size={19} color="#b0501d" />,
+      bg: "#fde2d4",
       onPress: () => router.push("/achievements"),
     },
     {
       key: "hubs",
       title: "Safe Hubs",
       sub: "Meetup places near you",
-      glyph: <RdPin size={26} color="#1d5fa8" w={2} />,
+      glyph: <RdPin size={19} color="#1d4fa0" w={2} />,
+      bg: "#dbe7fb",
       onPress: () => router.push("/hub-map"),
     },
     {
       key: "history",
       title: "Trade history",
       sub: completed === null ? "Finished trades" : `${completed} completed`,
-      glyph: <RdSwap size={26} color={rd.green} />,
+      glyph: <RdSwap size={19} color={rd.green} />,
+      bg: "#d8efd9",
       onPress: () => router.push("/trades-history"),
     },
-  ];
+  ].filter((t) => !acting || t.key !== "people");
 
+  // The band's three counts. A shop shows only its points: the profile's
+  // trade and follower counts are yours, not the shop's.
+  const counts: [string, string][] = acting
+    ? acting.leaves !== undefined ? [[acting.leaves.toLocaleString(), "points"]] : []
+    : profile
+      ? [
+          [profile.user.leaves.toLocaleString(), "points"],
+          [String(profile.counts.completedTrades), profile.counts.completedTrades === 1 ? "trade" : "trades"],
+          [String(profile.counts.followers), profile.counts.followers === 1 ? "follower" : "followers"],
+        ]
+      : [];
+  const tier = tierLabel(profile?.reputation.tier);
+  const others = shops.filter((o) => o.id !== acting?.id);
+  // One switch fits beside See profile as a ticket; more than one become rows.
+  const oneSwitch = acting ? "me" : others.length === 1 ? others[0] : null;
+
+  // Round 2, version B (john, 3 Dec 2026): a green gingham band like Home,
+  // tickets for your profile and your shop, the shortcuts as one taped white
+  // card, and Settings and Help as two small cards.
   return (
-    <ScrollView
-      style={s.screen}
-      contentContainerStyle={[s.content, { paddingBottom: 12 + dockSpace }]}
-      onScroll={onDockScroll}
-      scrollEventThrottle={16}
-    >
-
-      {/* you, or the shop you are acting as */}
-      <Tappable onPress={() => router.push("/(app)/me")} accessibilityRole="button" accessibilityLabel={acting ? `See ${acting.name}` : "See your profile"} style={[s.card, s.you]}>
-        {acting ? (
-          <ShopMark shop={acting} size={48} />
-        ) : (
-          <RdFace uri={profile?.user.avatar ?? user?.image ?? null} name={name} size={48} bg="#cfe3c8" ink={rd.green} fontSize={20} />
-        )}
-        <View style={s.youText}>
-          <View style={s.youNameRow}>
-            <Text style={s.youName} numberOfLines={1}>{acting ? acting.name : name}</Text>
-            {!acting && premium ? <RdPremiumTag small /> : null}
-          </View>
-          <Text style={s.youSub} numberOfLines={1}>
-            {acting
-              ? `See your shop${acting.leaves !== undefined ? ` · ${acting.leaves.toLocaleString()} points` : ""}`
-              : `See your profile${profile ? ` · ${profile.user.leaves.toLocaleString()} points` : ""}`}
-          </Text>
-        </View>
-        <RdChevron size={20} color={rd.muted} />
-      </Tappable>
-
-      {/* People (30 Nov 2026): follow requests and connections. Its tab left
-          the top row with the floating dock, so it is reached from here. */}
-      {!acting ? (
-        <Tappable
-          onPress={() => router.push("/(app)/people")}
-          accessibilityRole="button"
-          accessibilityLabel={peopleCount > 0 ? `People, ${peopleCount} new` : "People"}
-          style={[s.card, s.you]}
-        >
-          <View style={s.peopleIcon}>
-            <CommunityIcon size={22} color={rd.green} stroke={2} />
-          </View>
-          <View style={s.youText}>
-            <Text style={s.switchTitle}>People</Text>
-            <Text style={s.switchSub} numberOfLines={1}>
-              {[
-                newFollowers > 0 ? `${newFollowers} new ${newFollowers === 1 ? "follower" : "followers"}` : null,
-                requestCount > 0 ? `${requestCount} follow ${requestCount === 1 ? "request" : "requests"}` : null,
-                profile ? `${profile.counts.followers} ${profile.counts.followers === 1 ? "follower" : "followers"}` : null,
-                profile ? `${profile.counts.following} following` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ") || "Followers, following and requests"}
-            </Text>
-          </View>
-          {peopleCount > 0 ? (
-            <View style={s.countPill}>
-              <Text style={s.countText}>{peopleCount > 99 ? "99+" : peopleCount}</Text>
+    <View style={s.screen}>
+      <PaperDots />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={[s.content, { paddingBottom: 12 + dockSpace }]}
+        onScroll={onDockScroll}
+        scrollEventThrottle={16}
+      >
+        <View style={s.band}>
+          <Gingham />
+          <Sparkle size={16} style={{ position: "absolute", right: 22, top: 10 }} />
+          <Sparkle size={11} style={{ position: "absolute", right: 30, top: 62 }} />
+          <Sparkle size={11} style={{ position: "absolute", left: 74, top: 12 }} />
+          <Tappable onPress={() => router.push("/(app)/me")} accessibilityRole="button" accessibilityLabel={acting ? `See ${acting.name}` : "See your profile"} style={s.bandTop}>
+            <View style={s.bandFace}>
+              {acting ? (
+                <ShopMark shop={acting} size={56} />
+              ) : (
+                <RdFace uri={profile?.user.avatar ?? user?.image ?? null} name={name} size={56} bg="#cfe3c8" ink={rd.green} fontSize={24} />
+              )}
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={s.bandName} numberOfLines={1}>{acting ? acting.name : name}</Text>
+              <View style={s.bandTagRow}>
+                {!acting && premium ? <RdPremiumTag small /> : null}
+                <Text style={s.bandSub} numberOfLines={1}>{acting ? "Your shop" : tier ? `${tier} trader` : "Your profile"}</Text>
+              </View>
+            </View>
+          </Tappable>
+          {counts.length > 0 ? (
+            <View style={s.counts}>
+              {counts.map(([n, label]) => (
+                <View key={label} style={s.countBox}>
+                  <Text style={s.countN}>{n}</Text>
+                  <Text style={s.countL}>{label}</Text>
+                </View>
+              ))}
             </View>
           ) : null}
-          <RdChevron size={18} color={rd.muted} />
-        </Tappable>
-      ) : null}
+          <View style={s.stitch} />
+          <Svg width="100%" height={26} viewBox="0 0 360 26" preserveAspectRatio="none" style={s.wave}>
+            <Path d="M0 8 C60 24 120 24 190 12 C250 0 300 2 360 14 L360 26 L0 26 Z" fill={MINT} />
+            <Path d="M0 15 C60 30 120 30 190 19 C250 8 300 10 360 21 L360 26 L0 26 Z" fill={PAPER} />
+          </Svg>
+        </View>
 
-      {/* switch identity */}
-      {acting ? (
-        <SwitchRow
-          mark={<RdFace uri={profile?.user.avatar ?? user?.image ?? null} name={name} size={36} bg="#cfe3c8" ink={rd.green} fontSize={15} />}
-          title={`Switch to ${name}`}
-          sub={`Your personal profile${profile ? ` · ${profile.user.leaves.toLocaleString()} points` : ""}`}
-          busy={switching === "me"}
-          disabled={switching !== null}
-          onPress={() => void switchTo(null)}
-        />
-      ) : null}
-      {shops.filter((o) => o.id !== acting?.id).map((shop) => (
-        <SwitchRow
-          key={shop.id}
-          mark={<ShopMark shop={shop} size={36} square />}
-          title={`Switch to ${shop.name}`}
-          sub={`Your shop${shop.leaves !== undefined ? ` · ${shop.leaves.toLocaleString()} points` : ""}${shop.verified ? "" : shop.verificationStatus === "PENDING" ? " · in review" : ""}`}
-          busy={switching === shop.id}
-          disabled={switching !== null}
-          onPress={() => void switchTo(shop.id)}
-        />
-      ))}
+        <View style={s.tickets}>
+          <Ticket label={acting ? "See shop" : "See profile"} onPress={() => router.push("/(app)/me")} height={46} style={{ flex: 1 }} textStyle={s.ticketText} />
+          {oneSwitch ? (
+            <Ticket
+              label={oneSwitch === "me" ? "Switch to you" : "Switch to shop"}
+              accessibilityLabel={oneSwitch === "me" ? `Switch to ${name}` : `Switch to ${oneSwitch.name}`}
+              tone="white"
+              busy={switching !== null}
+              onPress={() => void switchTo(oneSwitch === "me" ? null : oneSwitch.id)}
+              height={46}
+              style={{ flex: 1 }}
+              textStyle={s.ticketText}
+            />
+          ) : null}
+        </View>
+        {!oneSwitch ? others.map((shop) => (
+          <SwitchRow
+            key={shop.id}
+            mark={<ShopMark shop={shop} size={36} square />}
+            title={`Switch to ${shop.name}`}
+            sub={`Your shop${shop.leaves !== undefined ? ` · ${shop.leaves.toLocaleString()} points` : ""}${shop.verified ? "" : shop.verificationStatus === "PENDING" ? " · in review" : ""}`}
+            busy={switching === shop.id}
+            disabled={switching !== null}
+            onPress={() => void switchTo(shop.id)}
+          />
+        )) : null}
 
-      {/* shortcuts */}
-      <View style={s.grid}>
-        {tiles.map((t) => (
-          <Tappable key={t.key} onPress={t.onPress} accessibilityRole="button" accessibilityLabel={`${t.title}, ${t.sub}`} style={[s.card, s.tile]}>
-            {t.glyph}
-            <Text style={s.tileTitle}>{t.title}</Text>
-            <Text style={s.tileSub} numberOfLines={1}>{t.sub}</Text>
+        {/* shortcuts: one taped card, a row each */}
+        <View style={s.list}>
+          <View style={s.tape} />
+          {tiles.map((t, i) => (
+            <Tappable key={t.key} onPress={t.onPress} accessibilityRole="button" accessibilityLabel={`${t.title}, ${t.sub}`} style={[s.row, i < tiles.length - 1 && s.rowLine]}>
+              <View style={[s.sticker, { backgroundColor: t.bg }]}>{t.glyph}</View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={s.rowTitle}>{t.title}</Text>
+                <Text style={s.rowSub} numberOfLines={1}>{t.sub}</Text>
+              </View>
+              {t.badge ? (
+                <View style={s.countPill}>
+                  <Text style={s.countText}>{t.badge > 99 ? "99+" : t.badge}</Text>
+                </View>
+              ) : null}
+              <RdChevron size={16} color="#a59f90" />
+            </Tappable>
+          ))}
+        </View>
+
+        {/* settings and help */}
+        <View style={s.small}>
+          <Tappable onPress={() => router.push("/settings")} accessibilityRole="button" accessibilityLabel="Settings and privacy" style={s.smallCard}>
+            <RdGear size={18} color={rd.ink} />
+            <Text style={s.smallText}>Settings</Text>
           </Tappable>
-        ))}
-      </View>
-
-      {/* settings, help, log out */}
-      <View style={[s.card, s.list]}>
-        <Tappable onPress={() => router.push("/settings")} accessibilityRole="button" style={[s.row, s.rowLine]}>
-          <View style={s.rowIcon}><RdGear size={18} color={rd.ink} /></View>
-          <Text style={s.rowText}>Settings and privacy</Text>
-          <RdChevron size={18} color={rd.muted} />
+          <Tappable onPress={replayTour} accessibilityRole="button" accessibilityLabel="Help and tour with Chiggy" style={s.smallCard}>
+            <Image source={MASCOT.waveWebp} contentFit="contain" style={s.chiggy} accessibilityIgnoresInvertColors />
+            <Text style={s.smallText}>Help</Text>
+          </Tappable>
+        </View>
+        <Tappable onPress={confirmLogOut} accessibilityRole="button" style={s.logOutRow}>
+          <RdLogout size={17} color="#a32d16" />
+          <Text style={s.logOut}>Log out</Text>
         </Tappable>
-        <Tappable onPress={replayTour} accessibilityRole="button" style={[s.row, s.rowLine, s.rowChiggy]}>
-          <Image source={MASCOT.waveWebp} contentFit="contain" style={s.chiggy} accessibilityLabel="Chiggy waving" />
-          <Text style={s.rowText}>Help and tour with Chiggy</Text>
-          <RdChevron size={18} color={rd.muted} />
-        </Tappable>
-        <Tappable onPress={confirmLogOut} accessibilityRole="button" style={s.row}>
-          <View style={[s.rowIcon, { backgroundColor: "#fbe9e4" }]}><RdLogout size={18} color="#a32d16" /></View>
-          <Text style={[s.rowText, s.logOut]}>Log out</Text>
-        </Tappable>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
 function SwitchRow({ mark, title, sub, busy, disabled, onPress }: { mark: React.ReactNode; title: string; sub: string; busy: boolean; disabled: boolean; onPress: () => void }) {
   return (
-    <Tappable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled, busy }} style={[s.card, s.switch]}>
+    <Tappable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled, busy }} style={s.switch}>
       {mark}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={s.switchTitle} numberOfLines={1}>{title}</Text>
@@ -285,33 +323,41 @@ function ShopMark({ shop, size, square = false }: { shop: ActingOrg; size: numbe
   );
 }
 
-const shadow = { shadowColor: "#12140f", shadowOpacity: 0.08, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 };
+const shadow = { shadowColor: "#503c14", shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 };
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.lineSoft },
-  content: { flexGrow: 1, paddingTop: 10, paddingHorizontal: 12, paddingBottom: 12, gap: 8 },
-  peopleIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: "#e7f3e9", alignItems: "center", justifyContent: "center" },
-  countPill: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: rd.red, alignItems: "center", justifyContent: "center" },
-  countText: { fontFamily: rf.bold, fontSize: 11, color: rd.white },
-  card: { backgroundColor: rd.white, borderRadius: 14, ...shadow },
-  you: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 12 },
-  youText: { flex: 1, minWidth: 0, gap: 2 },
-  youNameRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  youName: { flexShrink: 1, fontFamily: rf.bold, fontSize: 16, color: rd.ink },
-  youSub: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
-  switch: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 12 },
+  screen: { flex: 1, backgroundColor: PAPER },
+  content: { flexGrow: 1, paddingHorizontal: 12, gap: 10 },
+  band: { marginHorizontal: -12, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 40, overflow: "hidden" },
+  bandTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  bandFace: { borderRadius: 32, borderWidth: 3, borderColor: rd.white },
+  bandName: { fontFamily: rf.display, fontSize: 20, color: rd.white },
+  bandTagRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 },
+  bandSub: { flexShrink: 1, fontFamily: rf.regular, fontSize: 12.5, color: "rgba(255,255,255,0.9)" },
+  counts: { flexDirection: "row", gap: 8, marginTop: 14 },
+  countBox: { flex: 1, alignItems: "center", paddingVertical: 7, borderRadius: 10, backgroundColor: "rgba(255,255,255,0.12)" },
+  countN: { fontFamily: rf.display, fontSize: 17, color: rd.white },
+  countL: { fontFamily: rf.regular, fontSize: 11, color: "rgba(255,255,255,0.85)" },
+  stitch: { position: "absolute", left: 10, right: 10, bottom: 28, borderTopWidth: 2, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.45)" },
+  wave: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  tickets: { flexDirection: "row", gap: 10, marginTop: -4 },
+  ticketText: { fontSize: 14.5 },
+  switch: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: rd.white, borderRadius: 14, ...shadow },
   switchTitle: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
   switchSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
-  grid: { flexGrow: 1, flexDirection: "row", flexWrap: "wrap", gap: 8, alignContent: "stretch" },
-  tile: { width: "48.8%", flexGrow: 1, minHeight: 96, padding: 12, gap: 6, alignItems: "flex-start" },
-  tileTitle: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
-  tileSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
-  list: { overflow: "hidden" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 11, paddingHorizontal: 14 },
-  rowLine: { borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
-  rowChiggy: { paddingVertical: 6, paddingLeft: 8 },
-  rowIcon: { width: 34, height: 34, borderRadius: 17, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
-  chiggy: { width: 46, height: 46 },
-  rowText: { flex: 1, fontFamily: rf.semi, fontSize: 15, color: rd.ink },
-  logOut: { fontFamily: rf.bold, color: "#a32d16" },
+  list: { marginTop: 8, backgroundColor: rd.white, borderRadius: 14, paddingHorizontal: 12, ...shadow },
+  tape: { position: "absolute", top: -9, left: "50%", marginLeft: -30, width: 60, height: 18, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
+  rowLine: { borderBottomWidth: 1.5, borderStyle: "dashed", borderBottomColor: "#ece3cf" },
+  sticker: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: rd.white, shadowColor: "#000", shadowOpacity: 0.1, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  rowTitle: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
+  rowSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
+  countPill: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: rd.red, alignItems: "center", justifyContent: "center" },
+  countText: { fontFamily: rf.bold, fontSize: 11, color: rd.white },
+  small: { flexDirection: "row", gap: 10 },
+  smallCard: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, height: 48, borderRadius: 12, backgroundColor: rd.white, ...shadow },
+  smallText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  chiggy: { width: 30, height: 30 },
+  logOutRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10 },
+  logOut: { fontFamily: rf.bold, fontSize: 14, color: "#a32d16" },
 });

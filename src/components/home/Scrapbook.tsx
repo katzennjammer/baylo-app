@@ -120,7 +120,7 @@ export function ScrapbookTop({ children }: { children?: ReactNode }) {
 }
 
 /** Green gingham: two washes of white stripes crossing on the brand green. */
-function Gingham() {
+export function Gingham() {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Svg width="100%" height="100%">
@@ -134,6 +134,15 @@ function Gingham() {
         <Rect x={0} y={0} width="100%" height="100%" fill="url(#gingham)" />
       </Svg>
     </View>
+  );
+}
+
+/** A small yellow four-point sparkle for the gingham band. */
+export function Sparkle({ size, style }: { size: number; style?: object }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" style={style} pointerEvents="none">
+      <Path d="M12 1 C12.8 8 16 11.2 23 12 C16 12.8 12.8 16 12 23 C11.2 16 8 12.8 1 12 C8 11.2 11.2 8 12 1 Z" fill="#f6d35a" />
+    </Svg>
   );
 }
 
