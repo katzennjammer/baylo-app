@@ -267,11 +267,14 @@ export default function MessagesScreen() {
   // The people strip: whoever you talked to last (Chiggy removed, john, 30 Nov 2026),
   // with whoever is online now first and a green dot on them (1 Dec 2026).
   const stripPeople = [...conversations.slice(0, 8)].sort((a, b) => Number(isOnline(b.partnerLastSeenAt)) - Number(isOnline(a.partnerLastSeenAt)));
+  const anyOnline = stripPeople.some((c) => isOnline(c.partnerLastSeenAt));
   const strip = (
+    <View>
+    <Text style={styles.stripLabel} accessibilityRole="header">{anyOnline ? "ONLINE NOW" : "RECENT"}</Text>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
       {stripPeople.map((c) => (
         <Tappable key={c.partnerId} onPress={() => openThread(c)} accessibilityRole="button" accessibilityLabel={`Chat with ${c.partnerName}${isOnline(c.partnerLastSeenAt) ? ", online now" : ""}`} style={styles.stripItem}>
-          <View style={{ width: 56, height: 56 }}>
+          <View style={styles.stripRing}>
             {avatar(c.partnerId, c.partnerName, c.partnerAvatar, 56)}
             <OnlineDot lastSeenAt={c.partnerLastSeenAt} size={16} inset={1} />
           </View>
@@ -279,6 +282,7 @@ export default function MessagesScreen() {
         </Tappable>
       ))}
     </ScrollView>
+    </View>
   );
 
   return (
@@ -304,6 +308,7 @@ export default function MessagesScreen() {
         keyExtractor={(item) => item.partnerId}
         ListHeaderComponent={q ? null : strip}
         contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
+        ListFooterComponent={!q && shown.length > 0 ? <Text style={styles.footer}>that&apos;s all your chats</Text> : null}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -314,7 +319,7 @@ export default function MessagesScreen() {
             <MascotEmptyState pose="search" size={110} title="No matches" message={`No chats match "${query.trim()}".`} />
           </View>
         }
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           // A system event is written as a pair of rows, so the newest one is
           // often "from" the viewer. It is nobody's message: no "You: " on it.
           const system = item.system ?? /"type":"(trade_completed|offer_update|meetup_update)"/.test(item.content);
@@ -326,17 +331,24 @@ export default function MessagesScreen() {
             <Tappable
               onPress={() => openThread(item)}
               onLongPress={() => router.push({ pathname: "/user", params: { id: item.partnerId } })}
-              style={styles.row}
-              pressedStyle={{ backgroundColor: rd.lineSoft }}
+              style={[
+                styles.row,
+                unread && styles.rowUnread,
+                index === 0 && styles.rowFirst,
+                index === shown.length - 1 && styles.rowLast,
+                index > 0 && styles.rowSep,
+              ]}
+              pressedStyle={{ opacity: 0.85 }}
               accessibilityRole="button"
               accessibilityLabel={`Open conversation with ${item.partnerName}${unread ? ", unread" : ""}`}
             >
+              {index === 0 ? <View style={styles.tape} /> : null}
               <View style={{ width: 56, height: 56 }}>
                 {avatar(item.partnerId, item.partnerName, item.partnerAvatar, 56)}
                 {tag?.image ? (
                   <Image source={{ uri: sizedImage(tag.image, "thumb") }} style={styles.itemBadge} />
                 ) : null}
-                <OnlineDot lastSeenAt={item.partnerLastSeenAt} size={15} inset={1} top={!!tag?.image} />
+                <OnlineDot lastSeenAt={item.partnerLastSeenAt} size={15} inset={1} />
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <View style={styles.nameRow}>
@@ -355,7 +367,11 @@ export default function MessagesScreen() {
               </View>
               <View style={{ alignItems: "flex-end", gap: 6 }}>
                 <Text style={styles.time}>{chatTime(item.lastMessageAt)}</Text>
-                {unread ? <View style={styles.dot} /> : null}
+                {unread ? (
+                  <View style={styles.count} accessibilityLabel={`${item.unreadCount} unread`}>
+                    <Text style={styles.countText}>{item.unreadCount > 9 ? "9+" : item.unreadCount}</Text>
+                  </View>
+                ) : null}
               </View>
             </Tappable>
           );
@@ -375,18 +391,27 @@ const styles = StyleSheet.create({
   newBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
   search: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 999, paddingHorizontal: 14, height: 42, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8", backgroundColor: "#fffdf6" },
   searchInput: { flex: 1, fontFamily: rf.regular, fontSize: 15, color: rd.ink, paddingVertical: 0 },
-  strip: { gap: 14, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
+  strip: { gap: 14, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 },
+  stripLabel: { fontFamily: rf.bold, fontSize: 11.5, letterSpacing: 1.6, color: rd.muted, paddingHorizontal: 16, paddingTop: 14 },
+  stripRing: { width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: rd.white, alignItems: "center", justifyContent: "center", shadowColor: "#503c14", shadowOpacity: 0.1, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   stripItem: { width: 62, alignItems: "center", gap: 4 },
   stripName: { fontFamily: rf.regular, fontSize: 12, color: rd.ink, textAlign: "center" },
   initial: { alignItems: "center", justifyContent: "center" },
   initialText: { fontFamily: rf.bold, fontSize: 20, color: rd.ink },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 },
-  itemBadge: { position: "absolute", right: -4, bottom: -4, width: 26, height: 26, borderRadius: 6, borderWidth: 2, borderColor: rd.white, backgroundColor: rd.field },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14, marginHorizontal: 12, backgroundColor: rd.white },
+  rowUnread: { backgroundColor: "#fdf6dc" },
+  rowFirst: { borderTopLeftRadius: 12, borderTopRightRadius: 12, marginTop: 6 },
+  rowLast: { borderBottomLeftRadius: 12, borderBottomRightRadius: 12 },
+  rowSep: { borderTopWidth: 1, borderTopColor: "#f1ebdd" },
+  tape: { position: "absolute", top: -9, left: "50%", marginLeft: -24, width: 48, height: 16, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  itemBadge: { position: "absolute", right: -5, top: -4, width: 26, height: 26, borderRadius: 3, borderWidth: 2, borderColor: rd.white, backgroundColor: rd.field, transform: [{ rotate: "8deg" }] },
+  count: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: "#c8361d", alignItems: "center", justifyContent: "center" },
+  countText: { fontFamily: rf.bold, fontSize: 11, color: rd.white },
+  footer: { fontFamily: rf.medium, fontSize: 13, color: rd.muted, paddingHorizontal: 18, paddingTop: 14 },
   name: { fontFamily: rf.bold, fontSize: 15.5, color: rd.ink, flexShrink: 1 },
   preview: { fontFamily: rf.regular, fontSize: 14, color: rd.muted },
   previewUnread: { fontFamily: rf.bold, color: rd.ink },
   time: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: rd.green },
   screen: { flex: 1, backgroundColor: PAPER },
   centered: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 24, backgroundColor: PAPER },
   headline: { marginTop: 16, fontFamily: font.displayBold, fontSize: 22, lineHeight: 28, color: color.ink, textAlign: "center" },
