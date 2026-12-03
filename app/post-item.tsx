@@ -609,10 +609,12 @@ function Wizard({ actingShop, ownedShop, onSwitch }: { actingShop?: ActingOrg; o
     try {
       created = await createItem.mutateAsync({
         title: state.title.trim(),
-        // There is no description field in this flow. The server falls back to
-        // the title when this is empty, and a listing whose description is its
-        // own title reads better than one whose description is "null".
-        description: (state.description ?? "").trim() || state.title.trim(),
+        // Sent as typed, blank included (2 Dec 2026). A blank or few-word
+        // description on a standard listing is written out by the server from
+        // the condition, category, value, "comes with" and wants. Sending the
+        // title in its place used to stop that: a title of 20+ characters was
+        // saved as the whole description.
+        description: (state.description ?? "").trim(),
         category: state.category as Category,
         condition: state.condition as Condition,
         valueLeaves: value,

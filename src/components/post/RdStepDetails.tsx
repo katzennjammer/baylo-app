@@ -45,6 +45,15 @@ export function RdStepDetails({ titleRef, onFieldBlur, retryDetection, relist, o
   const top3 = state.detection.original?.categoryTop3 ?? [];
   const error = titleError(state);
   const brand = state.detection.original?.brand;
+  // Where the condition came from (3 Dec 2026), until the person picks one.
+  // An unsure guess is not shown as an answer: the field starts at Good and
+  // this asks them to check. Older servers send no conditionSure: no note.
+  const sure = state.detection.original?.conditionSure;
+  const conditionNote = !state.conditionPrefilled || sure === undefined
+    ? null
+    : sure
+      ? "Baylo picked this from your photos. Change it if it's off."
+      : "Baylo couldn't tell the condition from your photos, so it starts at Good. Pick the one that fits.";
   const brandMissing = !!brand && !!state.detection.original?.brandEvidence && !state.title.toLowerCase().includes(brand.toLowerCase()) && `${brand} ${state.title}`.length <= rules.titleMax;
   const limit = state.rateLimit?.action === "detect" ? state.rateLimit : null;
   const secondsLeft = useCountdown(limit?.until ?? null, () => dispatch({ type: "rate-limit/clear" }));
@@ -164,6 +173,7 @@ export function RdStepDetails({ titleRef, onFieldBlur, retryDetection, relist, o
               onChange={(c) => dispatch({ type: "field/condition", value: c })}
             />
             <Text style={rdPost.small}>{CONDITIONS.find((c) => c.value === state.condition)?.description}</Text>
+            {conditionNote ? <Text style={rdPost.small}>{conditionNote}</Text> : null}
           </View>
           <ComesWith onFocusInput={onComesWithFocus} />
           <View style={rdPost.block}>
@@ -173,7 +183,7 @@ export function RdStepDetails({ titleRef, onFieldBlur, retryDetection, relist, o
               value={state.description ?? ""}
               onChangeText={(v) => dispatch({ type: "field/description", value: v })}
               onBlur={onFieldBlur}
-              placeholder="How it works, what's included, any marks"
+              placeholder="Leave blank and Baylo writes it from your details"
               maxLength={DESCRIPTION_MAX}
             />
           </View>
