@@ -213,11 +213,12 @@ const s = StyleSheet.create({
   plusText: { fontFamily: rf.bold, fontSize: 16, lineHeight: 18, color: rd.white },
   addBadge: { position: "absolute", top: 46, right: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: GREEN, borderWidth: 2, borderColor: rd.white, alignItems: "center", justifyContent: "center" },
   // Board "Scrapbook": a sticker with a white edge and a soft shadow. 52
-  // since round 2 (john, 3 Dec 2026): 66 read as too big.
+  // since round 2 (john, 3 Dec 2026): 66 read as too big; 62 since round 3
+  // (john, same day): 52 read as too small.
   sticker: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 62,
+    height: 62,
+    borderRadius: 31,
     borderWidth: 3,
     borderColor: rd.white,
     backgroundColor: rd.white,
@@ -227,11 +228,11 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 3,
   },
-  faceRound: { borderRadius: 23 },
-  itemSmall: { width: 58, gap: 4 },
-  nameSmall: { fontSize: 11, maxWidth: 58 },
-  addBadgeSmall: { top: 34, right: 0, width: 20, height: 20, borderRadius: 10 },
-  lonely: { justifyContent: "center", height: 52, paddingLeft: 4 },
+  faceRound: { borderRadius: 28 },
+  itemSmall: { width: 68, gap: 5 },
+  nameSmall: { fontSize: 12, maxWidth: 68 },
+  addBadgeSmall: { top: 42, right: 0, width: 22, height: 22, borderRadius: 11 },
+  lonely: { justifyContent: "center", height: 62, paddingLeft: 4 },
   lonelyText: { fontFamily: rf.semi, fontSize: 12.5, lineHeight: 17, color: "#c8361d", transform: [{ rotate: "-2deg" }] },
   newTag: {
     position: "absolute",
