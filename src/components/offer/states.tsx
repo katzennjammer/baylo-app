@@ -1,11 +1,10 @@
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 
-import { MASCOT } from "../../media/mascots";
 import { sizedImage } from "../../media/image-url";
-import { color, font } from "../../theme/tokens";
-import { PinIcon } from "../icons";
-import { Tappable } from "../Tappable";
+import { SwapIcon } from "../icons";
+import { DASH, MINT, PAPER, Stamp, Ticket } from "../paper-kit";
+import { rd, rf } from "../../theme/redesign";
 
 import { LockIcon, WarningTriangleIcon } from "./icons";
 import { ItemRow, NumberedStep, RecordRow } from "./rows";
@@ -142,154 +141,134 @@ export function PendingOfferState({
   withdrawing: boolean;
 }) {
   const given = offeredItems[0] ?? null;
+  // Board 10 (3 Dec 2026): a stamp, the two items as taped polaroids, the
+  // terms on a white card, then where it goes from here.
   return (
     <View style={pending.body}>
-      {/* Where it stands, as three steps: sent, they reply, you meet. */}
+      <View style={{ alignItems: "center" }}>
+        <Stamp label="OFFER SENT" rotate={-3} />
+      </View>
+      <View style={pending.pols}>
+        <Polaroid title={given?.title ?? "Your item"} sub="You give" image={given?.image ?? null} tilt="-4deg" />
+        <View style={pending.disc} importantForAccessibility="no-hide-descendants">
+          <SwapIcon size={18} stroke={2.4} color={rd.white} />
+        </View>
+        <Polaroid title={target.title} sub="You get" image={target.image} tilt="4deg" tape={MINT} />
+      </View>
+
       <View style={pending.card}>
-        <View style={pending.statusRow}>
-          <Image source={MASCOT.search} contentFit="contain" style={pending.duck} accessible={false} />
-          <View style={{ flex: 1 }}>
-            <Text style={pending.statusTitle}>Waiting for {owner}</Text>
-            <Text style={[textStyle(offerType.bodyDense), { color: offerColor.inkSecondary }]}>
-              Sent {copy.sentAgo(sentIso)}. {owner} has until {copy.replyBy(sentIso)} to reply, then it expires on its own.
-            </Text>
-          </View>
-        </View>
-        <View style={pending.steps} accessibilityLabel={`Offer progress: sent, waiting for ${owner} to reply`}>
-          <View style={pending.stepLine} />
-          <Step label="Sent" state="done" />
-          <Step label={`${owner} replies`} state="now" />
-          <Step label="You meet" state="later" />
-        </View>
+        <Row label="Waiting for" value={`${owner} · until ${copy.replyBy(sentIso)}`} />
+        {hubName ? <Row label="You meet at" value={hubName} /> : null}
+        <Row label="Terms" value={termsLine} last={!message} />
+        {message ? <Row label="Your note" value={`"${message}"`} last /> : null}
       </View>
 
-      {/* What you offered, compact. */}
-      <View style={[pending.card, pending.summary]}>
-        <View style={pending.stack}>
-          <View style={[pending.thumb, { left: 0 }]}>
-            {given?.image ? <Image source={{ uri: sizedImage(given.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
-          </View>
-          <View style={[pending.thumb, pending.thumbFront]}>
-            {target.image ? <Image source={{ uri: sizedImage(target.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
-          </View>
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={pending.summaryTitle} numberOfLines={2}>
-            {given ? `${given.title} for ${target.title}` : target.title}
-          </Text>
-          <Text style={[textStyle(offerType.helper), { color: offerColor.inkSecondary }]} numberOfLines={2}>
-            {termsLine}
-          </Text>
-          {message ? (
-            <Text style={[textStyle(offerType.helper), { color: offerColor.inkSecondary, marginTop: 4 }]} numberOfLines={3}>
-              “{message}”
-            </Text>
-          ) : null}
-        </View>
+      <View style={pending.card} accessibilityLabel={`Offer progress: sent ${copy.sentAgo(sentIso)}, waiting for ${owner} to answer`}>
+        <TimelineStep n={1} state="done" title="Offer sent" sub={`Sent ${copy.sentAgo(sentIso)}`} />
+        <TimelineStep n={2} state="now" title={`${owner} answers`} sub="Accept, counter, or decline" />
+        <TimelineStep n={3} state="later" title="Plan the meetup" sub="Pick a time at the hub" />
+        <TimelineStep n={4} state="later" title="Swap codes" sub="Read each other's codes at the hub" last />
       </View>
 
-      {hubName ? (
-        <View style={[pending.card, pending.summary]}>
-          <PinIcon size={20} stroke={1.9} color={color.forest} />
-          <View style={{ flex: 1 }}>
-            <Text style={pending.hubName}>{hubName}</Text>
-            <Text style={[textStyle(offerType.helper), { color: offerColor.inkSecondary }]}>
-              Where you&apos;ll meet if {owner} accepts
-            </Text>
-          </View>
-        </View>
-      ) : null}
-
-      {/* Clear next steps: talk to them, change it, or take it back. */}
-      <View style={{ gap: 8, marginTop: 4 }}>
-        <Tappable onPress={onMessage} accessibilityRole="button" style={pending.primary}>
-          <Text style={pending.primaryText}>Message {owner}</Text>
-        </Tappable>
+      <View style={{ gap: 10, marginTop: 4 }}>
+        <Ticket label={`Message ${owner}`} onPress={onMessage} height={52} cutFrom={PAPER} />
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <Tappable
-            onPress={withdrawing ? () => undefined : onChange}
-            accessibilityRole="button"
+          <Ticket
+            label={withdrawing ? "Withdrawing" : "Withdraw offer"}
+            tone="red"
+            onPress={withdrawing ? undefined : onWithdraw}
+            busy={withdrawing}
+            height={48}
+            cutFrom={PAPER}
+            style={{ flex: 1 }}
+            textStyle={{ fontSize: 15 }}
+          />
+          <Ticket
+            label="Change offer"
+            tone="green"
+            onPress={withdrawing ? undefined : onChange}
             accessibilityLabel="Change offer: withdraws this one so you can send a new one"
-            style={pending.secondary}
-          >
-            <Text style={pending.secondaryText}>Change offer</Text>
-          </Tappable>
-          <Tappable
-            onPress={withdrawing ? () => undefined : onWithdraw}
-            accessibilityRole="button"
-            style={[pending.secondary, { borderColor: color.urgentLine }]}
-          >
-            <Text style={[pending.secondaryText, { color: color.urgent }]}>{withdrawing ? "Withdrawing" : "Withdraw"}</Text>
-          </Tappable>
+            height={48}
+            cutFrom={PAPER}
+            style={{ flex: 1 }}
+            textStyle={{ fontSize: 15 }}
+          />
         </View>
+        <Text style={pending.foot}>{`Withdraw puts your ${given?.title ?? "item"} back on the Market.`}</Text>
       </View>
     </View>
   );
 }
 
-function Step({ label, state }: { label: string; state: "done" | "now" | "later" }) {
+function Polaroid({ title, sub, image, tilt, tape = "rgba(246,211,90,0.85)" }: { title: string; sub: string; image: string | null; tilt: string; tape?: string }) {
   return (
-    <View style={pending.step}>
+    <View style={[pending.pol, { transform: [{ rotate: tilt }] }]} accessible accessibilityLabel={`${sub}: ${title}`}>
+      <View style={[pending.polTape, { backgroundColor: tape }]} />
+      <View style={pending.polPhoto}>
+        {image ? <Image source={{ uri: sizedImage(image, "card") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+      </View>
+      <Text style={pending.polTitle} numberOfLines={2}>{title}</Text>
+      <Text style={pending.polSub}>{sub}</Text>
+    </View>
+  );
+}
+
+function Row({ label, value, last }: { label: string; value: string; last?: boolean }) {
+  return (
+    <View style={[pending.row, !last && pending.rowRule]}>
+      <Text style={pending.rowLabel}>{label}</Text>
+      <Text style={pending.rowValue} numberOfLines={3}>{value}</Text>
+    </View>
+  );
+}
+
+function TimelineStep({ n, state, title, sub, last }: { n: number; state: "done" | "now" | "later"; title: string; sub: string; last?: boolean }) {
+  return (
+    <View style={[pending.tl, !last && { paddingBottom: 12 }]}>
       <View
         style={[
-          pending.dot,
-          state === "done"
-            ? { backgroundColor: color.forest }
-            : state === "now"
-              ? { backgroundColor: color.searchSurface, borderWidth: 2, borderColor: color.forest }
-              : { backgroundColor: color.searchSurface, borderWidth: 1.5, borderColor: color.dashed },
+          pending.tlDot,
+          state === "done" ? pending.tlDone : state === "now" ? pending.tlNow : pending.tlLater,
         ]}
-      />
-      <Text
-        style={[
-          pending.stepLabel,
-          state === "now" ? { color: color.forest, fontWeight: "700" } : state === "later" ? { color: color.inkSecondary, fontWeight: "400" } : null,
-        ]}
-        numberOfLines={1}
       >
-        {label}
-      </Text>
+        {state === "done" ? (
+          <Text style={pending.tlCheck}>✓</Text>
+        ) : (
+          <Text style={[pending.tlNum, state === "later" && { color: rd.muted }]}>{n}</Text>
+        )}
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[pending.tlTitle, state === "later" && { color: rd.ink2 }]}>{title}</Text>
+        <Text style={pending.tlSub}>{sub}</Text>
+      </View>
     </View>
   );
 }
 
 const pending = StyleSheet.create({
-  body: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 28, gap: 12 },
-  card: {
-    padding: 14,
-    borderRadius: 18,
-    backgroundColor: color.searchSurface,
-    borderWidth: 1,
-    borderColor: color.controlLine,
-    gap: 12,
-  },
-  statusRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  duck: { width: 44, height: 60 },
-  statusTitle: { fontFamily: font.displayBold, fontSize: 19, color: color.ink },
-  steps: { flexDirection: "row" },
-  stepLine: { position: "absolute", left: "16.6%", right: "16.6%", top: 6, height: 2, backgroundColor: color.controlLine },
-  step: { flex: 1, alignItems: "center", gap: 6 },
-  dot: { width: 14, height: 14, borderRadius: 7 },
-  stepLabel: { fontSize: 12, fontWeight: "600", color: color.ink },
-  summary: { flexDirection: "row", alignItems: "center", padding: 12 },
-  stack: { width: 70, height: 46 },
-  thumb: { position: "absolute", width: 46, height: 46, borderRadius: 10, overflow: "hidden", backgroundColor: color.control },
-  thumbFront: { left: 24, borderWidth: 2, borderColor: color.searchSurface },
-  summaryTitle: { fontSize: 14, fontWeight: "700", color: color.ink },
-  hubName: { fontSize: 14, fontWeight: "600", color: color.ink },
-  primary: { height: 52, borderRadius: 16, backgroundColor: color.green, alignItems: "center", justifyContent: "center" },
-  primaryText: { fontSize: 16, fontWeight: "700", color: color.onGreen },
-  secondary: {
-    flex: 1,
-    height: 46,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: color.controlLineStrong,
-    backgroundColor: color.searchSurface,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  secondaryText: { fontSize: 14, fontWeight: "600", color: color.ink },
+  body: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 28, gap: 14 },
+  pols: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingTop: 8 },
+  pol: { width: 132, backgroundColor: rd.white, padding: 7, paddingBottom: 9, gap: 2, shadowColor: "#503c14", shadowOpacity: 0.14, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  polTape: { position: "absolute", top: -9, alignSelf: "center", width: 46, height: 15, zIndex: 2, transform: [{ rotate: "-3deg" }] },
+  polPhoto: { height: 96, overflow: "hidden", backgroundColor: rd.field, marginBottom: 4 },
+  polTitle: { fontFamily: rf.bold, fontSize: 13, lineHeight: 16, color: rd.ink },
+  polSub: { fontFamily: rf.regular, fontSize: 11.5, color: rd.muted },
+  disc: { width: 36, height: 36, borderRadius: 18, backgroundColor: rd.green, alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: rd.white, zIndex: 3 },
+  card: { backgroundColor: rd.white, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, shadowColor: "#503c14", shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  row: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 9 },
+  rowRule: { borderBottomWidth: 1.5, borderBottomColor: "#efe6d2", borderStyle: "dashed" },
+  rowLabel: { fontFamily: rf.regular, fontSize: 13.5, color: rd.muted },
+  rowValue: { flexShrink: 1, textAlign: "right", fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
+  tl: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
+  tlDot: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center", marginTop: 1 },
+  tlDone: { backgroundColor: "#3DBE5A", borderWidth: 2, borderColor: rd.green },
+  tlNow: { backgroundColor: rd.yellow, borderWidth: 2, borderColor: "#b8901a" },
+  tlLater: { backgroundColor: rd.white, borderWidth: 2, borderColor: DASH },
+  tlCheck: { fontFamily: rf.bold, fontSize: 13, color: rd.white },
+  tlNum: { fontFamily: rf.bold, fontSize: 12.5, color: rd.ink },
+  tlTitle: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
+  tlSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 1 },
+  foot: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, textAlign: "center" },
 });
 
 /* ────────────────────────── §1.10 / §5.2 failures ───────────────────── */
