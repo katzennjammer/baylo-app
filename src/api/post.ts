@@ -327,6 +327,14 @@ export interface IdentifyResult {
   /** For a perishable: how many / how much the photo shows, when it can tell. */
   quantity?: number | null;
   unit?: "PCS" | "KG" | "LITERS" | null;
+  /** 0..100 for the condition guess. Absent on older servers. */
+  conditionConfidence?: number | null;
+  /**
+   * False when the photo model was not confident about the condition
+   * (3 Dec 2026): `condition` is then the neutral GOOD and the step asks the
+   * person to check it. Absent on older servers.
+   */
+  conditionSure?: boolean;
   /** 0..100 for `category` (Baylo's own model, 29 Nov 2026). Absent on older servers. */
   categoryConfidence?: number;
   /** The model's three best categories with their confidence, best first. */
@@ -354,12 +362,15 @@ export interface IdentifyResult {
  */
 export async function identifyPhoto(
   imageUrl: string,
+  /** The listing's other uploaded photos, two at most; only the condition guess reads them (3 Dec 2026). */
+  moreImageUrls: string[] = [],
   signal?: AbortSignal,
 ): Promise<IdentifyResult> {
   const res = await request("/api/ai/identify", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ imageUrl }),
+    // An older server ignores the extra field.
+    body: JSON.stringify(moreImageUrls.length > 0 ? { imageUrl, moreImageUrls: moreImageUrls.slice(0, 2) } : { imageUrl }),
     signal,
   });
   if (!res.ok) return legacyFailure(res, "Could not identify this photo");
@@ -746,10 +757,9 @@ export interface CreatedItem {
  * above that is saved as asked and PARKED in `PENDING_REVIEW` — the response's
  * `valueReview` says which, and the posted dialog repeats it.
  *
- * `description` falls back to the title server-side when it is empty, so the
- * wizard sends the title for it: the flow has no description field, and a
- * listing whose description is its own title reads better than one whose
- * description is the string "null".
+ * `description` is sent as typed, and may be blank: the server writes a
+ * standard listing's description from what it knows when it is blank or
+ * short (see src/post/auto-description.ts for the preview of it).
  */
 export async function createItem(input: CreateItemInput): Promise<CreatedItem> {
   const res = await request("/api/items", {
