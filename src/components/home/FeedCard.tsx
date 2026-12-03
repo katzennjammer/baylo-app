@@ -658,7 +658,7 @@ function OfferButton({
       accessibilityLabel={`Offer a trade for ${title}`}
       tone="green"
       onPress={onPress}
-      icon={<SwapIcon size={16} stroke={icon.offer.stroke} color={color.onGreen} />}
+      icon={<SwapIcon size={16} stroke={icon.offer.stroke} color="#ffffff" />}
       height={inline ? 36 : 44}
       cutFrom={rd.white}
       style={inline ? s.offerInline : s.offerPill}
