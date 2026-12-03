@@ -188,6 +188,35 @@ function PageEdge() {
 }
 
 /**
+ * The notebook page outside the sheet (3 Dec 2026): the post screen shows a
+ * listing's comments inline, in a ScrollView, so the same ruled page is drawn
+ * here as a plain column rather than a FlatList.
+ */
+export function NotebookComments({ comments, ownerId, ownerFirst, onReply, onAuthor }: { comments: ItemComment[]; ownerId: string; ownerFirst: string; onReply: (comment: ItemComment, replyName: string, isReply: boolean) => void; onAuthor: (id: string) => void }) {
+  if (comments.length === 0) {
+    return (
+      <View style={[s.state, { paddingVertical: 60 }]}>
+        <View style={s.emptyNote}>
+          <View style={[s.tape, { backgroundColor: "rgba(160,190,235,0.85)" }]} />
+          <Sticker source={MASCOT.search} width={70} height={84} style={s.emptyDuck} />
+          <Text style={s.emptyTitle}>No questions yet</Text>
+          <Text style={s.emptyBody}>Ask the owner anything you need to know before you offer.</Text>
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={[s.page, { marginHorizontal: 12 }]}>
+      <PageEdge />
+      {comments.map((c) => (
+        <CommentRow key={c.id} comment={c} ownerId={ownerId} ownerFirst={ownerFirst} onReply={(_id, name, _text, isReply) => onReply(c, name, !!isReply)} onAuthor={onAuthor} />
+      ))}
+      <View style={{ height: LINE * 3 }}><Ruled /></View>
+    </View>
+  );
+}
+
+/**
  * One question on the notebook page: the comment, its replies indented
  * under it, and a red handwritten "waiting for X's answer" while the owner
  * has not replied to someone else's question.
