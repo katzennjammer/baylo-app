@@ -84,7 +84,7 @@ import { offerHref } from "../../src/components/trades/present";
 import { Highlight, MINT, NOTE, PAPER, Stamp, Ticket } from "../../src/components/paper-kit";
 import { CONDITIONS, type Category } from "../../src/api/post";
 import { FALLBACK_CATEGORY_ICON, HOME_CATEGORY_ICONS } from "../../src/components/home-redesign/category-icon-map";
-import { ownerWords } from "../../src/post/auto-description";
+import { aboutText } from "../../src/post/auto-description";
 
 /**
  * The listing screen. Every listing opens here, whatever its kind: a person's
@@ -365,7 +365,7 @@ export default function ItemDetailScreen() {
   const wanted = item.wanted?.trim() ?? "";
   const condIndex = CONDITIONS.findIndex((c) => c.value === item.condition);
   const condition = condIndex >= 0 ? CONDITIONS[condIndex]! : null;
-  const own_words = ownerWords(item.description, item.title);
+  const own_words = aboutText(item.description, item.title);
 
   /**
    * A reason was picked. The menu stays up while the request is in flight —
@@ -636,8 +636,9 @@ export default function ItemDetailScreen() {
 
           {/* Details, design A (john, 3 Dec 2026): one taped card. Condition
               gets its own spot with the post flow's five steps; Comes with and
-              Looking for are icon chips, once each; the text is only what the
-              owner typed. No category, and never the leaves value. */}
+              Looking for are icon chips; "About this item" is the
+              listing's description, minus the old template's list lines.
+              No category label, and never the leaves value. */}
           <View style={s.detailsCard}>
             <View style={s.detailsTape} />
             <Highlight style={s.h2}>Details</Highlight>
@@ -700,7 +701,7 @@ export default function ItemDetailScreen() {
             ) : null}
             {own_words ? (
               <View>
-                <Text style={s.kicker}>FROM THE OWNER</Text>
+                <Text style={s.kicker}>ABOUT THIS ITEM</Text>
                 <View style={s.ownerSlip}>
                   <Text style={s.ownerText}>{own_words}</Text>
                 </View>

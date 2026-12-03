@@ -20,6 +20,9 @@ const CONDITION_LINE: Record<string, string> = {
   POOR: "In poor condition: heavy wear or damage. Best for parts or repair.",
 };
 
+const joinAnd = (xs: string[]) =>
+  xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+
 const sentence = (s: string) => {
   const t = s.trim();
   return /[.!?]$/.test(t) ? t : `${t}.`;
@@ -40,32 +43,34 @@ export function previewDescription(input: {
   const lines = [own ? `${sentence(title)} ${sentence(own)}` : sentence(title)];
   const cond = CONDITION_LINE[input.condition];
   if (cond) lines.push(cond);
-  // Title and condition only (3 Dec 2026): the listing page shows the
-  // category, bracket, "Comes with" and "Looking for" itself, and never
-  // the leaves value.
+  // Plain sentences, as the server writes them (3 Dec 2026): no category
+  // label, no bracket, never the leaves value, no Safe Hub line.
+  const included = input.included.map((x) => x.trim()).filter(Boolean);
+  if (included.length > 0) lines.push(`Comes with ${joinAnd(included)}.`);
+  const wants = input.wanted.trim().replace(/[.\s]+$/, "");
+  if (wants) lines.push(`Open to ${wants} in exchange.`);
   return lines.join("\n");
 }
 
 /**
- * Only the owner's own words from a listing's description (3 Dec 2026).
+ * The description as the listing page shows it (3 Dec 2026).
  *
- * The template above (and the server's `describeListing()`) adds lines that
- * the listing page already shows on its own: the category, the bracket WITH
- * its leaves value (which other people must not see), "Comes with",
- * "Looking for", the condition sentence and "Swap at a Baylo Safe Hub."
- * Listings posted before the template was trimmed still carry them, so the
- * page strips them when it shows the text. What is left is what the owner
- * typed; "" when that is nothing but the title.
+ * Listings posted before the template was rewritten carry lines the page
+ * must not show: "Category: …. Bracket N on Baylo (N leaves)." gives away
+ * the leaves value, and "Comes with: …", "Looking for: …" and "Swap at a
+ * Baylo Safe Hub." repeat the chips and the map in list form. Those lines
+ * are dropped; everything else, the owner's words and the plain sentences,
+ * is kept. "" when what is left is only the title.
  */
-const TEMPLATE_LINES = [/^Category:/i, /^Bracket \d+ on Baylo/i, /^Comes with:/i, /^Looking for:/i, /^Swap at a Baylo Safe Hub\.?$/i];
-const CONDITION_SENTENCES = new Set(Object.values(CONDITION_LINE));
+const OLD_TEMPLATE_LINES = [/^Category:/i, /^Bracket \d+ on Baylo/i, /^Comes with:/i, /^Looking for:/i, /^Swap at a Baylo Safe Hub\.?$/i];
 
-export function ownerWords(description: string, title: string): string {
+export function aboutText(description: string, title: string): string {
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const kept = description
+  const text = description
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter((l) => l && !TEMPLATE_LINES.some((re) => re.test(l)) && !CONDITION_SENTENCES.has(l));
-  const text = kept.join("\n").trim();
-  return norm(text) === norm(title) || norm(text) === "" ? "" : text;
+    .filter((l) => l && !OLD_TEMPLATE_LINES.some((re) => re.test(l)))
+    .join("\n")
+    .trim();
+  return norm(text) === norm(title) ? "" : text;
 }
