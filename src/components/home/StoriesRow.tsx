@@ -129,7 +129,7 @@ function OwnCard({
   const count = own?.stories.length ?? 0;
   const pic = me.avatar ?? coverOf(own);
   return (
-    <View style={s.item}>
+    <View style={[s.item, sticker && s.itemSmall]}>
       <Pressable
         onPress={onOpen}
         accessibilityRole="button"
@@ -138,10 +138,10 @@ function OwnCard({
       >
         <Face uri={pic} name={me.name} round={sticker} />
       </Pressable>
-      <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel="Share a listing to your story" hitSlop={8} style={[s.addBadge, dark && s.addBadgeDark]}>
-        <Text style={[s.plusText, dark && { color: rd.ink }]}>+</Text>
+      <Pressable onPress={onAdd} accessibilityRole="button" accessibilityLabel="Share a listing to your story" hitSlop={8} style={[s.addBadge, dark && s.addBadgeDark, sticker && s.addBadgeSmall]}>
+        <Text style={[s.plusText, dark && { color: rd.ink }, sticker && { fontSize: 14, lineHeight: 16 }]}>+</Text>
       </Pressable>
-      <Text style={[s.name, dark && s.nameDark]} numberOfLines={1}>Your story</Text>
+      <Text style={[s.name, dark && s.nameDark, sticker && s.nameSmall]} numberOfLines={1}>Your story</Text>
     </View>
   );
 }
@@ -155,7 +155,7 @@ function AuthorCard({ author, onPress, dark, sticker }: { author: StoryAuthor; o
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`${author.user.name}'s story${seen ? "" : ", new"}. Open`}
-      style={s.item}
+      style={[s.item, sticker && s.itemSmall]}
     >
       {sticker ? (
         <View style={s.sticker}>
@@ -171,7 +171,7 @@ function AuthorCard({ author, onPress, dark, sticker }: { author: StoryAuthor; o
           <Face uri={pic} name={author.user.name} />
         </View>
       )}
-      <Text style={[s.name, dark && s.nameDark]} numberOfLines={1}>{author.user.org ? author.user.name : author.user.name.trim().split(/\s+/)[0]}</Text>
+      <Text style={[s.name, dark && s.nameDark, sticker && s.nameSmall]} numberOfLines={1}>{author.user.org ? author.user.name : author.user.name.trim().split(/\s+/)[0]}</Text>
     </Pressable>
   );
 }
@@ -212,12 +212,13 @@ const s = StyleSheet.create({
   railDark: { paddingTop: 0, paddingBottom: 4, paddingHorizontal: 18 },
   plusText: { fontFamily: rf.bold, fontSize: 16, lineHeight: 18, color: rd.white },
   addBadge: { position: "absolute", top: 46, right: 0, width: 24, height: 24, borderRadius: 12, backgroundColor: GREEN, borderWidth: 2, borderColor: rd.white, alignItems: "center", justifyContent: "center" },
-  // Board "Scrapbook": a 66 sticker with a 4 px white edge and a soft shadow.
+  // Board "Scrapbook": a sticker with a white edge and a soft shadow. 52
+  // since round 2 (john, 3 Dec 2026): 66 read as too big.
   sticker: {
-    width: 66,
-    height: 66,
-    borderRadius: 33,
-    borderWidth: 4,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 3,
     borderColor: rd.white,
     backgroundColor: rd.white,
     shadowColor: "#000",
@@ -226,14 +227,17 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 3,
   },
-  faceRound: { borderRadius: 29 },
-  lonely: { justifyContent: "center", height: 66, paddingLeft: 4 },
+  faceRound: { borderRadius: 23 },
+  itemSmall: { width: 58, gap: 4 },
+  nameSmall: { fontSize: 11, maxWidth: 58 },
+  addBadgeSmall: { top: 34, right: 0, width: 20, height: 20, borderRadius: 10 },
+  lonely: { justifyContent: "center", height: 52, paddingLeft: 4 },
   lonelyText: { fontFamily: rf.semi, fontSize: 12.5, lineHeight: 17, color: "#c8361d", transform: [{ rotate: "-2deg" }] },
   newTag: {
     position: "absolute",
     right: -8,
     top: -6,
-    backgroundColor: "#ff7a59",
+    backgroundColor: rd.red,
     borderRadius: 999,
     borderWidth: 2,
     borderColor: rd.white,

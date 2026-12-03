@@ -30,6 +30,8 @@ import { Tappable } from "../Tappable";
  */
 
 export const PAPER = "#fbf7ee";
+/** The board's waving Chiggy: a still frame, not the animated Duck_wave. */
+const WAVING = require("../../../assets/mascots/Tour_duck_waving.webp");
 const DOT = "#e3dccb";
 const HAND = "#c8361d";
 const TAPES = ["rgba(246,211,90,0.72)", "rgba(246,170,190,0.72)", "rgba(150,205,160,0.72)", "rgba(160,190,235,0.72)"];
@@ -90,25 +92,40 @@ export function ScrapbookTop({ children }: { children?: ReactNode }) {
   const points = acting ? acting.leaves : viewer?.leaves;
 
   // Board 1 (3 Dec 2026): a green gingham band with a wave, Chiggy waving.
+  // Round 2 (john, 3 Dec 2026), matched to the board: the waving Chiggy,
+  // smaller so his feet show; a gold underline on the name; points in a
+  // rounded yellow pill; the dashed stitch line and yellow sparkles.
   return (
     <View>
       <View style={s.hero}>
         <Gingham />
+        <Sparkle size={16} style={{ position: "absolute", left: 150, top: 14 }} />
+        <Sparkle size={11} style={{ position: "absolute", left: 196, top: 88 }} />
+        <View style={s.stitch} />
         <View style={s.top}>
           <Text style={s.date}>{date}</Text>
           <Text style={s.hello} accessibilityRole="header" accessibilityLabel={first ? `${greeting(now)}, ${first}` : greeting(now)}>
             {first ? `${greeting(now)},` : greeting(now)}
           </Text>
           {first ? (
-            <Text style={s.hello} numberOfLines={1} importantForAccessibility="no">{first}</Text>
+            <View style={s.nameWrap} importantForAccessibility="no-hide-descendants">
+              <View style={s.nameLine} />
+              <Text style={s.hello} numberOfLines={1}>{first}</Text>
+            </View>
           ) : null}
           {points !== undefined ? (
-            <Text style={s.points}>
-              You've got <Text style={s.chip}>{` ${points.toLocaleString()} points `}</Text> ready for your next trade
-            </Text>
+            <View style={s.pointsWrap} accessible accessibilityLabel={`You've got ${points.toLocaleString()} points ready for your next trade`}>
+              <View style={s.pointsRow}>
+                <Text style={s.points}>{"You've got "}</Text>
+                <View style={s.chip}>
+                  <Text style={s.chipText}>{`${points.toLocaleString()} points`}</Text>
+                </View>
+              </View>
+              <Text style={s.points}>ready for your next trade</Text>
+            </View>
           ) : null}
         </View>
-        <Sticker source={MASCOT.celebrate} width={112} height={124} style={s.chiggy} />
+        <Sticker source={WAVING} width={88} height={114} style={s.chiggy} />
         <Svg width="100%" height={30} viewBox="0 0 360 30" preserveAspectRatio="none" style={s.wave}>
           <Path d="M0 8 C60 26 120 26 180 14 C240 2 300 2 360 16 L360 30 L0 30 Z" fill="#9fd3a8" />
           <Path d="M0 16 C60 32 120 32 180 22 C240 12 300 12 360 24 L360 30 L0 30 Z" fill={PAPER} />
@@ -309,7 +326,7 @@ export function ScrapbookFast() {
               <Text style={s.link}>Post something</Text>
             </Tappable>
           </View>
-          <Sticker source={MASCOT.box} width={78} height={126} style={s.emptyDuck} />
+          <Sticker source={MASCOT.box} width={62} height={100} style={s.emptyDuck} />
         </View>
       </View>
     );
@@ -336,13 +353,19 @@ export function ScrapbookFast() {
 }
 
 const s = StyleSheet.create({
-  hero: { overflow: "hidden", paddingBottom: 34 },
-  top: { paddingTop: 16, paddingHorizontal: 18, paddingRight: 128 },
+  hero: { overflow: "hidden", paddingBottom: 44 },
+  top: { paddingTop: 16, paddingHorizontal: 18, paddingRight: 112 },
   date: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 1.5, color: "rgba(255,255,255,0.75)" },
   hello: { fontFamily: rf.display, fontSize: 29, lineHeight: 31, color: "#ffffff", letterSpacing: -0.3 },
-  points: { fontFamily: rf.regular, fontSize: 13, lineHeight: 19, color: "rgba(255,255,255,0.9)", marginTop: 8 },
-  chip: { fontFamily: rf.bold, color: rd.ink, backgroundColor: rd.yellow },
-  chiggy: { position: "absolute", right: 10, top: 8, transform: [{ rotate: "6deg" }] },
+  nameWrap: { alignSelf: "flex-start", maxWidth: "100%" },
+  nameLine: { position: "absolute", left: -2, right: -2, bottom: 1, height: "40%", backgroundColor: "#e9b93a" },
+  pointsWrap: { marginTop: 8 },
+  pointsRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
+  points: { fontFamily: rf.regular, fontSize: 13, lineHeight: 19, color: "rgba(255,255,255,0.9)" },
+  chip: { backgroundColor: rd.yellow, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 },
+  chipText: { fontFamily: rf.bold, fontSize: 13, lineHeight: 18, color: rd.ink },
+  chiggy: { position: "absolute", right: 12, top: 8 },
+  stitch: { position: "absolute", left: 10, right: 10, bottom: 30, borderTopWidth: 2, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.45)" },
   wave: { position: "absolute", left: 0, right: 0, bottom: 0 },
 
   head: { flexDirection: "row", alignItems: "flex-end", gap: 10, paddingTop: 14, paddingHorizontal: 14 },
@@ -396,11 +419,11 @@ const s = StyleSheet.create({
   more: { fontFamily: rf.display, fontSize: 20, color: rd.ink, marginTop: 8 },
   stackNote: { position: "absolute", left: -6, bottom: -24, fontFamily: rf.semi, fontSize: 12, color: HAND, transform: [{ rotate: "-3deg" }] },
 
-  emptyWrap: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, paddingRight: 100 },
+  emptyWrap: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6, paddingRight: 84 },
   empty: {
     backgroundColor: "#fffdf6",
-    padding: 16,
-    paddingTop: 18,
+    padding: 12,
+    paddingTop: 14,
     transform: [{ rotate: "-1.5deg" }],
     shadowColor: "#503c14",
     shadowOpacity: 0.1,
@@ -408,8 +431,8 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 5 },
     elevation: 3,
   },
-  emptyTitle: { fontFamily: rf.display, fontSize: 18, color: rd.ink },
+  emptyTitle: { fontFamily: rf.display, fontSize: 16, color: rd.ink },
   emptyBody: { fontFamily: rf.regular, fontSize: 12.5, lineHeight: 18, color: rd.ink2, marginTop: 4 },
   emptyLinkWrap: { marginTop: 10, alignSelf: "flex-start" },
-  emptyDuck: { position: "absolute", right: 14, top: 20, transform: [{ rotate: "6deg" }] },
+  emptyDuck: { position: "absolute", right: 12, top: 12, transform: [{ rotate: "6deg" }] },
 });
