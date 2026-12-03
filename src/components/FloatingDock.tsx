@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Circle, Path } from "react-native-svg";
 
 import { useHome } from "../api/home";
+import { getActingOrgId } from "../api/org-context";
+import { orgLogoUrl, useOrganizations } from "../api/organizations";
 import { useNewFollowers } from "../api/notifications";
 import { useQuests } from "../api/quests";
 import { useNeedsTodayCount } from "../api/trades";
@@ -67,6 +69,11 @@ export function FloatingDock() {
   // Five tabs: the open tab's name only shows where the pill has room for it.
   const labels = width >= 380;
   const { viewer, acting } = useHome();
+  // Round 3 (john, 3 Dec 2026): in shop mode the face is the shop's logo.
+  // Read from the shops list by the acting id, which is set the moment the
+  // switch happens, rather than waiting for Home to refetch.
+  const actingId = getActingOrgId();
+  const actingShop = useOrganizations().data?.data.organizations.find((o) => o.id === actingId) ?? null;
   const hidden = useDockHidden();
   const [menu, setMenu] = useState(false);
   const dial = useRef(new Animated.Value(0)).current;
@@ -189,8 +196,8 @@ export function FloatingDock() {
                 {tab.key === "profile" ? (
                   <View style={[s.face, { borderColor: on ? rd.ink : rd.white }]}>
                     <RdFace
-                      uri={acting ? null : (viewer?.avatar ?? null)}
-                      name={acting?.name ?? viewer?.name ?? ""}
+                      uri={actingShop ? orgLogoUrl(actingShop.logoUrl) : acting ? null : (viewer?.avatar ?? null)}
+                      name={actingShop?.name ?? acting?.name ?? viewer?.name ?? ""}
                       size={26}
                       bg="#cfe3c8"
                       ink={rd.green}

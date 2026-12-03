@@ -9,7 +9,7 @@ import { fetchAchievements } from "../../src/api/achievements";
 import { likedCountLabel, useLikedItems } from "../../src/api/liked";
 import { getActingOrgId } from "../../src/api/org-context";
 import { switchToOrganization, useOrganizations, type ActingOrg } from "../../src/api/organizations";
-import { useProfileMe } from "../../src/api/profile";
+import { useProfileMe, usePublicProfile } from "../../src/api/profile";
 import { useFollowRequests } from "../../src/api/follow-requests";
 import { useNewFollowers } from "../../src/api/notifications";
 import { CommunityIcon } from "../../src/components/icons";
@@ -55,6 +55,10 @@ export default function MenuScreen() {
   const shops = (orgsData?.data.organizations ?? []).filter((o) => !!o.orgUserId);
   const actingId = getActingOrgId();
   const acting = actingId ? shops.find((o) => o.id === actingId) : undefined;
+  // Round 3 (john, 3 Dec 2026): in shop mode every number is the shop's.
+  // /profile/me is always the person, so the shop's own counts come from
+  // its public profile (its backing account).
+  const shopProfile = usePublicProfile(acting?.orgUserId).data ?? null;
   const requests = useFollowRequests();
   const requestCount = requests.data?.length ?? 0;
   const newFollowers = useNewFollowers().count;
@@ -93,10 +97,12 @@ export default function MenuScreen() {
   };
 
   const questsLeft = quests.data ? quests.data.quests.filter((q) => !q.completed).length : null;
-  const earned = catalogue.data?.achievements.filter((a) => a.unlocked).length ?? profile?.achievementCount ?? null;
-  const total = catalogue.data?.achievements.length ?? null;
+  const earned = acting
+    ? shopProfile?.counts.achievements ?? null
+    : catalogue.data?.achievements.filter((a) => a.unlocked).length ?? profile?.achievementCount ?? null;
+  const total = acting ? null : catalogue.data?.achievements.length ?? null;
   const premium = hasPremiumAccess(profile?.reputation);
-  const completed = profile?.counts.completedTrades ?? null;
+  const completed = acting ? shopProfile?.counts.completedTrades ?? null : profile?.counts.completedTrades ?? null;
   const savedCount = liked.isPending ? null : likedCountLabel(liked.items, !!liked.hasNextPage);
 
   const tiles: { key: string; title: string; sub: string; glyph: React.ReactNode; bg: string; badge?: number; onPress: () => void }[] = [
@@ -162,12 +168,22 @@ export default function MenuScreen() {
       bg: "#d8efd9",
       onPress: () => router.push("/trades-history"),
     },
-  ].filter((t) => !acting || t.key !== "people");
+  ]
+    // People, Premium and Saved are the person's own (their follow requests,
+    // their subscription, their likes), so a shop leaves them out.
+    .filter((t) => !acting || (t.key !== "people" && t.key !== "premium" && t.key !== "saved"));
 
-  // The band's three counts. A shop shows only its points: the profile's
-  // trade and follower counts are yours, not the shop's.
+  // The band's three counts, the shop's own in shop mode.
   const counts: [string, string][] = acting
-    ? acting.leaves !== undefined ? [[acting.leaves.toLocaleString(), "points"]] : []
+    ? [
+        ...(acting.leaves !== undefined ? [[acting.leaves.toLocaleString(), "points"] as [string, string]] : []),
+        ...(shopProfile
+          ? [
+              [String(shopProfile.counts.completedTrades), shopProfile.counts.completedTrades === 1 ? "trade" : "trades"] as [string, string],
+              [String(shopProfile.counts.followers), shopProfile.counts.followers === 1 ? "follower" : "followers"] as [string, string],
+            ]
+          : []),
+      ]
     : profile
       ? [
           [profile.user.leaves.toLocaleString(), "points"],
