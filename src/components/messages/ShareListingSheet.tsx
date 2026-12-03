@@ -15,6 +15,7 @@ import { rd, rf } from "../../theme/redesign";
 import { useKeyboardState } from "../auth-sheet";
 import { showDialog } from "../dialog";
 import { Tappable } from "../Tappable";
+import { Ticket } from "../paper-kit";
 import { useDragToClose } from "../../lib/drag-to-close";
 
 /**
@@ -188,19 +189,18 @@ export function ShareListingSheet({ item, onClose }: { item: ShareItem; onClose:
                     </View>
                   )}
                   <Text style={s.name} numberOfLines={2}>{p.name}</Text>
-                  <Tappable
-                    onPress={() => sendTo(p.id)}
-                    disabled={done || sending !== null}
-                    accessibilityRole="button"
+                  <Ticket
+                    label={done ? "Sent" : "Send"}
+                    tone={done ? "white" : "green"}
+                    onPress={done ? undefined : () => sendTo(p.id)}
+                    disabled={!done && sending !== null}
+                    busy={sending === p.id}
+                    height={32}
+                    cutFrom={rd.white}
                     accessibilityLabel={done ? `Sent to ${p.name}` : `Send to ${p.name}`}
-                    style={[s.send, done && s.sent]}
-                  >
-                    {sending === p.id ? (
-                      <ActivityIndicator size="small" color={rd.white} />
-                    ) : (
-                      <Text style={[s.sendText, done && s.sentText]}>{done ? "Sent ✓" : "Send"}</Text>
-                    )}
-                  </Tappable>
+                    style={{ alignSelf: "stretch" }}
+                    textStyle={{ fontSize: 12.5 }}
+                  />
                 </View>
               );
             })}
@@ -240,10 +240,6 @@ const s = StyleSheet.create({
   face: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   initials: { fontFamily: rf.bold, fontSize: 16, color: rd.ink },
   name: { fontFamily: rf.semi, fontSize: 12, color: rd.ink, textAlign: "center", lineHeight: 14.5, height: 29 },
-  send: { alignSelf: "stretch", height: 30, borderRadius: 8, backgroundColor: rd.green, alignItems: "center", justifyContent: "center" },
-  sent: { backgroundColor: rd.control },
-  sendText: { fontFamily: rf.bold, fontSize: 12.5, color: rd.white },
-  sentText: { color: rd.ink },
   rule: { borderTopWidth: 1, borderTopColor: rd.line, paddingTop: 12 },
   outside: { flex: 1, alignItems: "center", gap: 6 },
   outsideIcon: { width: 48, height: 48, borderRadius: 24, backgroundColor: rd.lineSoft, alignItems: "center", justifyContent: "center" },

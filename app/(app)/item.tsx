@@ -81,7 +81,7 @@ import { sizedImage } from "../../src/media/image-url";
 import { useQueryClient } from "@tanstack/react-query";
 import { confirmRelist } from "../../src/api/relist";
 import { offerHref } from "../../src/components/trades/present";
-import { MINT, PAPER } from "../../src/components/paper-kit";
+import { MINT, PAPER, Ticket } from "../../src/components/paper-kit";
 
 function normalizeListingText(value: string): string {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
@@ -1174,11 +1174,9 @@ function BottomBar({
       </Text>
     </View>
   );
-  const message = (
-    <Tappable onPress={onMessage} accessibilityRole="button" style={s.secondary} pressedStyle={s.pressed}>
-      <Text style={s.secondaryText}>Message</Text>
-    </Tappable>
-  );
+  // Ticket buttons (john, 3 Dec 2026): the main action is the yellow ticket,
+  // Message and Edit the white one.
+  const message = <Ticket label="Message" tone="white" height={52} onPress={onMessage} style={s.ticketSide} textStyle={s.ticketSideText} />;
   const save = (
     <Tappable
       onPress={onLike}
@@ -1202,18 +1200,7 @@ function BottomBar({
     </View>
   );
   const green = (label: string, onPress: () => void, disabled = false) => (
-    <Tappable
-      onPress={onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      style={s.main}
-      pressedStyle={s.pressed}
-    >
-      <Text style={s.mainText} numberOfLines={2}>
-        {label}
-      </Text>
-    </Tappable>
+    <Ticket label={label} onPress={onPress} disabled={disabled} height={52} style={{ flex: 1 }} textStyle={s.ticketMainText} />
   );
 
   if (own) {
@@ -1229,24 +1216,14 @@ function BottomBar({
       return (
         <View style={s.barRow}>
           {green("Relist", onRelist)}
-          <Tappable
-            onPress={deleting ? undefined : onDelete}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: deleting }}
-            style={[s.secondary, deleting && { opacity: 0.5 }]}
-            pressedStyle={s.pressed}
-          >
-            <Text style={[s.secondaryText, { color: rd.red }]}>Remove</Text>
-          </Tappable>
+          <Ticket label="Remove" tone="white" height={52} onPress={onDelete} busy={deleting} style={s.ticketSide} textStyle={[s.ticketSideText, { color: rd.red }]} />
         </View>
       );
     }
     return (
       <View style={s.barRow}>
         {green("See offers", onSeeOffers)}
-        <Tappable onPress={onEdit} accessibilityRole="button" accessibilityLabel="Edit listing" style={s.secondary} pressedStyle={s.pressed}>
-          <Text style={s.secondaryText}>Edit</Text>
-        </Tappable>
+        <Ticket label="Edit" tone="white" height={52} onPress={onEdit} accessibilityLabel="Edit listing" style={s.ticketSide} textStyle={s.ticketSideText} />
       </View>
     );
   }
@@ -1830,12 +1807,13 @@ const s = StyleSheet.create({
   miniTitle: { fontFamily: rf.semi, fontSize: 14, color: rd.ink },
   miniMeta: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
   scrolledThumb: { width: 32, height: 32, borderRadius: 6, backgroundColor: rd.field },
-  main: { flex: 1, minHeight: 48, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 12, backgroundColor: rd.yellow, alignItems: "center", justifyContent: "center" },
+  main: { flex: 1, minHeight: 52, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 12, backgroundColor: rd.yellow, alignItems: "center", justifyContent: "center" },
   mainInert: { backgroundColor: rd.control },
   mainDark: { backgroundColor: rd.ink, flexDirection: "row", gap: 8 },
   mainText: { fontFamily: rf.display, fontSize: 16, color: rd.ink, textAlign: "center" },
-  secondary: { minHeight: 48, borderRadius: 10, paddingHorizontal: 18, backgroundColor: rd.white, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8", alignItems: "center", justifyContent: "center" },
-  secondaryText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
-  save: { width: 48, minHeight: 48, borderRadius: 10, backgroundColor: rd.white, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8", alignItems: "center", justifyContent: "center" },
+  save: { width: 52, minHeight: 52, borderRadius: 10, backgroundColor: rd.white, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8", alignItems: "center", justifyContent: "center" },
+  ticketMainText: { fontSize: 16 },
+  ticketSide: { paddingHorizontal: 26 },
+  ticketSideText: { fontFamily: rf.bold, fontSize: 15 },
   barNote: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 6 },
 });
