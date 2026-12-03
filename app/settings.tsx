@@ -16,7 +16,7 @@ import type { ViewerReputation } from "../src/api/types";
 import { useSession } from "../src/auth/session";
 import { showDialog } from "../src/components/dialog";
 import { RdBack, RdPin, RdSearch } from "../src/components/market/glyphs";
-import { HowTradingWorksSheet } from "../src/components/offer/OfferSheet";
+import { HowTradingWorks } from "../src/components/market/HowTradingWorks";
 import { RdChevron, RdIdCard, RdPadlock, RdPerson, RdShop, RdStarLine } from "../src/components/profile/glyphs";
 import { Tappable } from "../src/components/Tappable";
 import { goBack } from "../src/lib/go-back";
@@ -259,7 +259,7 @@ export default function SettingsScreen() {
         </SettingsQuery.Provider>
       </ScrollView>
 
-      {explainerOpen ? <HowTradingWorksSheet onGotIt={() => setExplainerOpen(false)} /> : null}
+      {explainerOpen ? <HowTradingWorks reachablePhoto={null} fadedPhoto={null} onGotIt={() => setExplainerOpen(false)} /> : null}
     </View>
   );
 }
