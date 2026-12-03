@@ -6,7 +6,7 @@ import { sizedImage } from "../../media/image-url";
 import type { ActiveTrade, LiveOffer } from "../../api/types";
 import { Tappable } from "../Tappable";
 import { SwapIcon } from "../icons";
-import { NOTE, Ticket } from "../paper-kit";
+import { NOTE, Stamp, Ticket } from "../paper-kit";
 import * as copy from "../trades/copy";
 import * as present from "../trades/present";
 import type { CardSide } from "../trades/present";
@@ -98,6 +98,8 @@ export function ChatOfferCard({
         ? { label: copy.chatOffer.accepted, tone: "green" }
         : effective === "DECLINED"
           ? { label: copy.chatOffer.declined, tone: "grey" }
+          : effective === "COUNTERED"
+            ? { label: mine ? `${partner} countered this offer` : "You countered this offer", tone: "grey" }
           : { label: sentenceCase(effective), tone: "grey" };
 
   const pendingDecision = canDecide && !flow.decided;
@@ -113,9 +115,18 @@ export function ChatOfferCard({
    */
   const get = short(sides.get.title);
   const give = short(sides.give.title);
-  const sentence = mine
-    ? `You offered your ${lowerFirst(give)} for ${partner}'s ${lowerFirst(get)}`
-    : `${partner} sent an offer on your ${lowerFirst(give)}`;
+  // Round 3 (john, 3 Dec 2026): a counter says so on both sides. The
+  // counter is a new offer the other way round; the one it answered shows
+  // a COUNTERED stamp.
+  const isCounter = !!live?.counterOf;
+  const countered = effective === "COUNTERED";
+  const sentence = isCounter
+    ? mine
+      ? `You sent a counter-offer: your ${lowerFirst(give)} for ${partner}'s ${lowerFirst(get)}`
+      : `${partner} countered: they'd rather have your ${lowerFirst(give)}`
+    : mine
+      ? `You offered your ${lowerFirst(give)} for ${partner}'s ${lowerFirst(get)}`
+      : `${partner} sent an offer on your ${lowerFirst(give)}`;
   // "Bracket 2 for 2 · no fee": the offered item's bracket, then the
   // listing's, then who pays the bridging fee. Both brackets come with the
   // live offer, so the line shows only while it is pending.
@@ -126,10 +137,13 @@ export function ChatOfferCard({
     : "no fee";
   const bracketLine =
     live && live.offeredBracket != null && live.targetBracket != null ? `Bracket ${live.offeredBracket} for ${live.targetBracket} · ${fee}` : null;
-  const kicker = pendingDecision && !flow.unavailable ? "NEW OFFER" : mine ? "YOUR OFFER" : "OFFER";
+  const kicker = isCounter
+    ? pendingDecision && !flow.unavailable ? "NEW COUNTER-OFFER" : mine ? "YOUR COUNTER" : "COUNTER-OFFER"
+    : pendingDecision && !flow.unavailable ? "NEW OFFER" : mine ? "YOUR OFFER" : "OFFER";
   return (
     <View style={s.card}>
       <View style={s.tape} />
+      {countered ? <Stamp label="COUNTERED" color={rd.red} rotate={8} style={s.stamp} /> : null}
       <Tappable
         onPress={toTrade ? () => onOpenTrade(toTrade) : onOpen}
         accessibilityRole="button"
@@ -206,6 +220,7 @@ const s = StyleSheet.create({
     elevation: 3,
   },
   tape: { position: "absolute", top: -8, left: "50%", marginLeft: -24, width: 48, height: 16, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  stamp: { position: "absolute", right: 8, top: 10, zIndex: 3 },
   kicker: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 1.6, color: "#c8361d" },
   pair: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10, marginBottom: 10 },
   pol: { width: 80, backgroundColor: rd.white, padding: 5, paddingBottom: 6, shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 2 }, elevation: 2 },

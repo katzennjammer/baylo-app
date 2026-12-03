@@ -14,6 +14,7 @@ import { offerTerms } from "../../lib/trade-rules";
 import { sizedImage } from "../../media/image-url";
 import { rd, rf } from "../../theme/redesign";
 import { showDialog } from "../dialog";
+import { DASH, NOTE, PAPER } from "../paper-kit";
 import { Tappable } from "../Tappable";
 import { firstName } from "./listing-ui";
 
@@ -50,7 +51,7 @@ export function CounterSheet({ offer, open, onClose, onSent }: { offer: LiveOffe
     }
     if (terms.fee === 0) return { it, ok: true, line: `${bracketLabel(theirs)} · same bracket, no fee`, tone: "green" as const, gap };
     const who = terms.payer === "proposer" ? "You pay" : `${partner} pays`;
-    return { it, ok: true, line: `${bracketLabel(theirs)} · ${who} a ${terms.fee} Leaves fee`, tone: "muted" as const, gap };
+    return { it, ok: true, line: `${bracketLabel(theirs)} · ${who} a ${terms.fee}-point fee`, tone: "muted" as const, gap };
   });
   const inRange = rows.filter((r) => r.ok).sort((a, b) => a.gap - b.gap);
   const outOfRange = rows.filter((r) => !r.ok).sort((a, b) => a.gap - b.gap);
@@ -105,6 +106,7 @@ export function CounterSheet({ offer, open, onClose, onSent }: { offer: LiveOffe
           <ScrollView style={{ maxHeight: 460 }} contentContainerStyle={{ paddingTop: 6, paddingBottom: 4 }}>
             {mine !== null ? (
               <View style={s.range}>
+                <View style={s.rangeTape} />
                 <View style={s.rangePhoto}>
                   {offer.post.image ? <Image source={{ uri: sizedImage(offer.post.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
                 </View>
@@ -183,17 +185,18 @@ const OFF = "#9a9e95";
 
 const s = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: rd.sheetScrim },
-  sheet: { backgroundColor: rd.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 16, paddingTop: 8 },
+  sheet: { backgroundColor: PAPER, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingHorizontal: 16, paddingTop: 8 },
   grab: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: rd.line, marginBottom: 12 },
-  title: { fontFamily: rf.bold, fontSize: 18, color: rd.ink },
+  title: { fontFamily: rf.display, fontSize: 21, color: rd.ink },
   sub: { fontFamily: rf.regular, fontSize: 13.5, color: rd.muted, marginTop: 4 },
   center: { paddingVertical: 32, alignItems: "center" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 4, borderRadius: 10 },
-  photo: { width: 52, height: 52, borderRadius: 10, overflow: "hidden", backgroundColor: rd.field },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 10, marginTop: 8, borderRadius: 10, backgroundColor: rd.white, shadowColor: "#503c14", shadowOpacity: 0.08, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  photo: { width: 52, height: 52, borderWidth: 3, borderColor: rd.white, overflow: "hidden", backgroundColor: rd.field, transform: [{ rotate: "-3deg" }], shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   rowTitle: { fontFamily: rf.semi, fontSize: 15, color: rd.ink },
   rowSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
   rowSubGreen: { color: rd.green, fontFamily: rf.semi },
-  range: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4, marginBottom: 2, padding: 10, borderRadius: 12, backgroundColor: "#f2f6ef", borderWidth: 1, borderColor: "#dbe6d4" },
+  range: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 12, marginBottom: 2, padding: 12, borderRadius: 3, backgroundColor: NOTE, transform: [{ rotate: "-0.8deg" }], shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  rangeTape: { position: "absolute", top: -8, left: "50%", marginLeft: -24, width: 48, height: 15, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }] },
   rangePhoto: { width: 36, height: 36, borderRadius: 8, overflow: "hidden", backgroundColor: rd.field },
   rangeTitle: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
   bar: { flexDirection: "row", gap: 3, marginTop: 6 },
@@ -201,11 +204,11 @@ const s = StyleSheet.create({
   barOk: { backgroundColor: "#9cc7a5" },
   barMine: { backgroundColor: rd.green },
   section: { fontFamily: rf.bold, fontSize: 11.5, letterSpacing: 0.7, color: rd.muted, marginTop: 14, marginBottom: 2, marginHorizontal: 4 },
-  askBtn: { backgroundColor: rd.yellow, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14 },
+  askBtn: { backgroundColor: rd.yellow, borderRadius: 8, borderWidth: 1.5, borderStyle: "dashed", borderColor: "rgba(122,90,0,0.45)", paddingVertical: 6, paddingHorizontal: 14 },
   askText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
   photoOff: { backgroundColor: rd.lineSoft },
   off: { color: OFF },
-  lock: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: rd.line, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 9 },
+  lock: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1.5, borderStyle: "dashed", borderColor: DASH, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 9 },
   lockText: { fontFamily: rf.semi, fontSize: 12, color: OFF },
 });
 
