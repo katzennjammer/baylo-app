@@ -217,7 +217,7 @@ export default function NotificationsScreen({ embedded = false }: { embedded?: b
                   style={[st.chip, on && st.chipOn]}
                   pressedStyle={{ opacity: 0.8 }}
                 >
-                  <Text style={[st.chipText, on && { color: rd.white }]}>
+                  <Text style={[st.chipText, on && { color: rd.ink }]}>
                     {f === "all" ? "All" : unreadCount > 0 ? `Unread · ${unreadCount}` : "Unread"}
                   </Text>
                 </Tappable>
@@ -547,12 +547,13 @@ const st = StyleSheet.create({
   h1: { flex: 1, fontFamily: rf.display, fontSize: 24, color: rd.ink },
   markAll: { fontFamily: rf.bold, fontSize: 14, color: rd.green },
   chips: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
-  chip: { backgroundColor: rd.control, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 6 },
-  chipOn: { backgroundColor: rd.ink },
+  chip: { backgroundColor: rd.white, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 6 },
+  chipOn: { backgroundColor: rd.yellow },
   chipText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
-  section: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 4, fontFamily: rf.bold, fontSize: 16, color: rd.ink },
-  row: { flexDirection: "row", gap: 12, paddingVertical: 10, paddingHorizontal: 16, backgroundColor: rd.white },
-  rowNew: { backgroundColor: "#f3f5f1" },
+  section: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 4, fontFamily: rf.display, fontSize: 18, color: rd.ink },
+  row: { flexDirection: "row", gap: 12, paddingVertical: 10, paddingHorizontal: 16 },
+  // New ones on a white card on the paper (style C).
+  rowNew: { backgroundColor: rd.white, marginHorizontal: 8, borderRadius: 14, paddingHorizontal: 8 },
   pic: { width: 52, height: 52 },
   face: { width: 52, height: 52, borderRadius: 26, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   faceText: { fontFamily: rf.bold, fontSize: 18, color: rd.ink },

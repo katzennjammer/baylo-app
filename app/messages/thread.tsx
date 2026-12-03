@@ -559,6 +559,8 @@ export default function MessagesThreadScreen() {
   ].map((trade) => [trade.id, trade]));
 
   const palette = dark ? darkColors : lightColors;
+  // Style C (3 Dec 2026): the chat sits on the cream paper in light mode.
+  const surface = dark ? palette.surface : "#fbf7ee";
 
   const confirmBlock = () => {
     if (!partner) return;
@@ -666,8 +668,8 @@ export default function MessagesThreadScreen() {
     : [];
 
   return (
-    <View style={[styles.screen, { backgroundColor: palette.surface, paddingBottom: Math.max(insets.bottom, 8) }]}>
-      <View style={[styles.header, { paddingTop: insets.top, height: insets.top + HEADER_HEIGHT, backgroundColor: palette.surface, borderBottomColor: palette.divider }]}>
+    <View style={[styles.screen, { backgroundColor: surface, paddingBottom: Math.max(insets.bottom, 8) }]}>
+      <View style={[styles.header, { paddingTop: insets.top, height: insets.top + HEADER_HEIGHT, backgroundColor: surface, borderBottomColor: dark ? palette.divider : "transparent" }]}>
         <Tappable onPress={() => router.back()} style={styles.iconButton} pressedStyle={{ backgroundColor: palette.control }} accessibilityLabel="Go back">
           <RdBack size={22} color={palette.ink} />
         </Tappable>
@@ -680,7 +682,7 @@ export default function MessagesThreadScreen() {
         >
           <View>
             {avatarNode(40)}
-            <OnlineDot lastSeenAt={partnerSeen} size={13} ring={palette.surface} />
+            <OnlineDot lastSeenAt={partnerSeen} size={13} ring={surface} />
           </View>
           <View style={styles.identityText}>
             <PremiumName premium={partnerProfile.data?.user.premium === true} style={[styles.title, { color: palette.ink }]}>{otherName}</PremiumName>
@@ -710,7 +712,7 @@ export default function MessagesThreadScreen() {
 
       {/* In-chat search: matches step from newest to oldest. */}
       {searchOpen ? (
-        <View style={[styles.searchBar, { borderBottomColor: palette.divider, backgroundColor: palette.surface }]}>
+        <View style={[styles.searchBar, { borderBottomColor: palette.divider, backgroundColor: surface }]}>
           <TextInput
             value={searchText}
             onChangeText={(t) => {
@@ -1000,7 +1002,7 @@ export default function MessagesThreadScreen() {
               ))}
             </ScrollView>
           ) : null}
-          <View style={[styles.composer, { backgroundColor: palette.surface, marginBottom: keyboardUp ? Math.max(imeHeight, 8) : 8 }]}>
+          <View style={[styles.composer, { backgroundColor: surface, marginBottom: keyboardUp ? Math.max(imeHeight, 8) : 8 }]}>
             <Tappable
               onPress={() => setToolsOpen((v) => !v)}
               style={styles.plus}

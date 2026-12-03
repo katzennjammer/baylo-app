@@ -290,7 +290,7 @@ function useCountdown(iso: string | undefined): string | undefined {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#fbfaf6" },
+  screen: { flex: 1, backgroundColor: "#fbf7ee" },
   bar: { flexDirection: "row", alignItems: "center", gap: 4, paddingVertical: 8, paddingRight: 12, paddingLeft: 4 },
   backBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   barTitle: { flex: 1, fontFamily: rf.bold, fontSize: 19, color: rd.ink },
