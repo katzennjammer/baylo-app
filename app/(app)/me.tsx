@@ -173,8 +173,7 @@ export default function ProfileScreen() {
         onBack={back}
         backLabel="Back to Menu"
         buttons={[
-          { kind: "search", label: "Search your listings", onPress: () => router.push("/my-listings") },
-          { kind: "settings", label: "Settings", onPress: () => router.push("/settings") },
+          { kind: "search", label: "Search your listings", onPress: () => router.push({ pathname: "/my-listings", params: { search: "1" } }) },
           { kind: "share", label: "Share your profile", onPress: () => void shareProfile() },
         ]}
       />
@@ -468,8 +467,7 @@ function ShopView({ orgUserId, onBack, onSwitchShop }: { orgUserId: string; onBa
         onBack={onBack}
         backLabel="Back to Menu"
         buttons={[
-          { kind: "search", label: "Search your listings", onPress: () => router.push("/my-listings") },
-          { kind: "settings", label: "Settings", onPress: () => router.push("/settings") },
+          { kind: "search", label: "Search your listings", onPress: () => router.push({ pathname: "/my-listings", params: { search: "1" } }) },
           { kind: "share", label: "Share your shop", onPress: shareShop },
         ]}
       />
