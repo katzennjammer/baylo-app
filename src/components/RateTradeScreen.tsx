@@ -27,6 +27,8 @@ import { tradeSides } from "./trades/present";
 import { rd, rf } from "../theme/redesign";
 
 const labels = ["", "Poor", "Fair", "Good", "Great", "Excellent"];
+/** Waits between refetches while a just-finished trade is not in history yet. */
+const MISSING_RETRY_DELAYS = [0, 1000, 2000, 3000, 4000, 5000];
 
 export default function RateTradeScreen() {
   const router = useRouter();
@@ -41,7 +43,6 @@ export default function RateTradeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState(false);
   const [checkedMissingTradeId, setCheckedMissingTradeId] = useState<string | null>(null);
-  const missingTradeRefreshId = useRef<string | null>(null);
 
   const colors = useMemo(
     () => dark
@@ -75,20 +76,25 @@ export default function RateTradeScreen() {
   const trade = history.data?.trades.find((item) => item.id === id) ?? null;
   const partnerName = trade?.counterparty.name ?? "your trading partner";
 
+  // The last code can land BEFORE the trade is COMPLETED: the swap codes are
+  // marked used first, then the completion transaction runs (rewards, items,
+  // messages). The partner's screen sees "both codes used", opens this screen,
+  // and the history list does not have the trade yet. One refetch was not
+  // enough (3 Dec 2026, "Trade details unavailable" right after a swap), so it
+  // keeps asking for about 15 seconds before it says the trade is missing.
+  const missingAttempts = useRef<{ id: string; count: number } | null>(null);
   useEffect(() => {
-    if (
-      !id ||
-      !history.data ||
-      trade ||
-      history.isFetching ||
-      history.isError ||
-      missingTradeRefreshId.current === id
-    ) {
+    if (!id || !history.data || trade || history.isFetching || history.isError) return;
+    if (missingAttempts.current?.id !== id) missingAttempts.current = { id, count: 0 };
+    const attempt = missingAttempts.current;
+    if (attempt.count >= MISSING_RETRY_DELAYS.length) {
+      setCheckedMissingTradeId(id);
       return;
     }
-
-    missingTradeRefreshId.current = id;
-    void history.refetch().then(() => setCheckedMissingTradeId(id));
+    const delay = MISSING_RETRY_DELAYS[attempt.count]!;
+    attempt.count += 1;
+    const timer = setTimeout(() => void history.refetch(), delay);
+    return () => clearTimeout(timer);
   }, [history.data, history.isError, history.isFetching, history.refetch, id, trade]);
 
   function goBack() {
