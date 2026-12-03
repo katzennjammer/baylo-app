@@ -116,6 +116,16 @@ export function ChatOfferCard({
   const sentence = mine
     ? `You offered your ${lowerFirst(give)} for ${partner}'s ${lowerFirst(get)}`
     : `${partner} sent an offer on your ${lowerFirst(give)}`;
+  // "Bracket 2 for 2 · no fee": the offered item's bracket, then the
+  // listing's, then who pays the bridging fee. Both brackets come with the
+  // live offer, so the line shows only while it is pending.
+  const fee = live?.bridgeFeeLeaves
+    ? (live.bridgeFeePayer === "proposer") === mine
+      ? `you pay ${live.bridgeFeeLeaves} points`
+      : `${partner} pays ${live.bridgeFeeLeaves} points`
+    : "no fee";
+  const bracketLine =
+    live && live.offeredBracket != null && live.targetBracket != null ? `Bracket ${live.offeredBracket} for ${live.targetBracket} · ${fee}` : null;
   const kicker = pendingDecision && !flow.unavailable ? "NEW OFFER" : mine ? "YOUR OFFER" : "OFFER";
   return (
     <View style={s.card}>
@@ -136,6 +146,7 @@ export function ChatOfferCard({
           <Polaroid image={sides.give.image} label={`Your ${lowerFirst(give)}`} tilt="4deg" />
         </View>
         <Text style={s.title} numberOfLines={3}>{sentence}</Text>
+        {bracketLine ? <Text style={s.bracket}>{bracketLine}</Text> : null}
         <Text style={[s.state, { color: tone }]} numberOfLines={1}>
           {flow.unavailable ? "Item no longer available" : chip.label}
         </Text>
@@ -202,6 +213,7 @@ const s = StyleSheet.create({
   polLabel: { fontFamily: rf.bold, fontSize: 11, color: rd.ink, textAlign: "center", marginTop: 4 },
   swap: { width: 28, height: 28, borderRadius: 14, backgroundColor: rd.green, alignItems: "center", justifyContent: "center" },
   title: { fontFamily: rf.bold, fontSize: 14, lineHeight: 19, color: rd.ink, textAlign: "center" },
+  bracket: { fontFamily: rf.bold, fontSize: 12.5, color: rd.green, marginTop: 3, textAlign: "center" },
   state: { fontFamily: rf.semi, fontSize: 12.5, marginTop: 3, textAlign: "center" },
   note: { paddingTop: 8, fontFamily: rf.regular, fontSize: 13, color: rd.ink2, textAlign: "center" },
   actions: { gap: 6, marginTop: 12 },
