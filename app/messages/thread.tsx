@@ -45,7 +45,7 @@ import { Tappable } from "../../src/components/Tappable";
 import { SheetRow, SheetRows, SheetShell } from "../../src/components/sheet-ui";
 import { ChatBubble, useBubbleContentMax, type GroupPosition } from "../../src/components/messages/ChatBubble";
 import { previewFromContent, renderMessageBody } from "../../src/components/messages/MessagePayloads";
-import { chatTradeFor, offerHref, tradeHref } from "../../src/components/trades/present";
+import { chatTradeFor, fromChat, offerHref, tradeHref } from "../../src/components/trades/present";
 import { color, font, radius, textStyle } from "../../src/theme/tokens";
 import { showDialog } from "../../src/components/dialog";
 import { sizedImage } from "../../src/media/image-url";
@@ -904,9 +904,9 @@ export default function MessagesThreadScreen() {
                       // An offer opens its trade screen; an offer_update's
                       // "Open trade" passes the trade id it carries.
                       onOfferPress: (id) => {
-                        router.push(isOfferUpdate ? tradeHref(id) : offerHref(id));
+                        router.push(fromChat(isOfferUpdate ? tradeHref(id) : offerHref(id)));
                       },
-                      onOpenTrade: (tradeId) => router.push(tradeHref(tradeId)),
+                      onOpenTrade: (tradeId) => router.push(fromChat(tradeHref(tradeId))),
                       offerTradeId,
                       offerTrade,
                       partnerName: otherName,

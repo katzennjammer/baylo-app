@@ -358,6 +358,8 @@ const enc = encodeURIComponent;
 /** The one trade screen, for a trade row or for an offer that is not a trade yet. */
 export const tradeHref = (tradeId: string) => `/trade?id=${enc(tradeId)}`;
 export const offerHref = (offerId: string) => `/trade?offer=${enc(offerId)}`;
+/** The same screens opened from a chat (3 Dec 2026): no Message button there. */
+export const fromChat = (href: string) => `${href}&from=chat`;
 
 /**
  * The four-step track for ANY trade, not only a "Your move" card — the trade

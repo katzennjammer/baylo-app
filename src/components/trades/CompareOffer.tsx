@@ -11,14 +11,15 @@ import { sizedImage } from "../../media/image-url";
 import { rd, rf } from "../../theme/redesign";
 import { showDialog } from "../dialog";
 import { MessageIcon, SwapIcon } from "../icons";
-import { RdBack } from "../market/glyphs";
+import { RdBack, RdCheckBadge } from "../market/glyphs";
+import { MASCOT } from "../../media/mascots";
 import { MascotEmptyState } from "../MascotEmptyState";
 import { Tappable } from "../Tappable";
 import { Face, firstName, offerRelation } from "./listing-ui";
 import { FailurePopup } from "../FailurePopup";
 import { PremiumName } from "../PremiumName";
 import { CounterSheet } from "./CounterSheet";
-import { Ticket as TicketButton } from "../paper-kit";
+import { MINT, PAPER, PaperDots, Stamp, Ticket as TicketButton } from "../paper-kit";
 
 /**
  * The received-offer view of /trade (Nov 2026): one offer, compared side by
@@ -67,7 +68,8 @@ export function CompareOffer({
   others: number;
   onBack: () => void;
   onNext: (() => void) | null;
-  onChat: () => void;
+  /** Null when opened from their chat: no Message button then. */
+  onChat: (() => void) | null;
   onOpenTrade: (tradeId: string) => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -134,29 +136,29 @@ export function CompareOffer({
   const subtitle = position ? `Offer ${position.index + 1} of ${position.total} · ${mine.title}` : mine.title;
   const who = offer.counterparty;
   const reviews = who.reviewCount ?? 0;
+  // No "ID verified" chip (3 Dec 2026): the blue check beside the name says it.
   const whoLine = [
-    who.idVerified ? "ID verified" : null,
-    reviews > 0 && (who.rating ?? 0) > 0 ? (who.rating ?? 0).toFixed(1) : null,
+    reviews > 0 && (who.rating ?? 0) > 0 ? `★ ${(who.rating ?? 0).toFixed(1)}` : null,
     who.tradeCount ? `${who.tradeCount} ${who.tradeCount === 1 ? "trade" : "trades"}` : null,
-    reviews > 0 ? `${reviews} ${reviews === 1 ? "review" : "reviews"}` : who.tradeCount ? null : "New trader",
+    reviews > 0 ? null : who.tradeCount ? null : "New trader",
   ]
     .filter(Boolean)
     .join(" · ");
-  const brackets =
+  // Board 5: what the facts card said, as two stamps.
+  const bracketStamp =
     myBracket != null && theirBracket != null
-      ? myBracket === theirBracket
-        ? `Both Bracket ${myBracket}`
-        : `Yours ${myBracket} · theirs ${theirBracket}`
-      : "Not known yet";
-  const fee =
+      ? `BRACKET ${theirBracket} FOR ${myBracket}`
+      : "BRACKET NOT KNOWN YET";
+  const feeStamp =
     rel.kind === "same"
-      ? "None"
+      ? "NO BRIDGING FEE"
       : rel.kind === "below"
-        ? `${partner} pays ${rel.fee ?? "the"} points`
-        : `You pay ${rel.fee ?? "the"} points`;
+        ? `${partner.toUpperCase()} PAYS ${rel.fee ?? "THE"} POINTS`
+        : `YOU PAY ${rel.fee ?? "THE"} POINTS`;
 
   return (
     <View style={[s.screen, { paddingTop: insets.top }]}>
+      <PaperDots />
       <Header
         title={title}
         subtitle={subtitle}
@@ -192,46 +194,76 @@ export function CompareOffer({
             </View>
           </View>
         ) : null}
-        {/* The trade, as two equal tickets: what you give, what you get. */}
+        {/* The trade, as two taped polaroids: what you give, what you get. */}
         <View style={s.tickets}>
-          <Ticket label="YOU GIVE" title={mine.title} image={mine.image ?? null} bracket={myBracket} />
+          <Polaroid label="You give" title={mine.title} image={mine.image ?? null} bracket={myBracket} tilt="-2deg" />
           <View style={s.disc} importantForAccessibility="no-hide-descendants">
-            <SwapIcon size={16} stroke={2.2} color={rd.ink} />
+            <SwapIcon size={18} stroke={2.4} color={rd.white} />
           </View>
-          <Ticket label="YOU GET" title={theirs?.title ?? "An item"} image={theirs?.image ?? null} bracket={theirBracket} highlight />
+          <Polaroid label="You get" title={theirs?.title ?? "An item"} image={theirs?.image ?? null} bracket={theirBracket} tilt="2deg" tape={MINT} />
         </View>
 
-        <View style={s.facts}>
-          <Fact label="Brackets" value={brackets} />
-          <Fact label="Bridging fee" value={fee} last={!offer.message} />
-          {offer.message ? <Fact label="Message" value={`"${offer.message}"`} last /> : null}
+        <View style={s.stamps}>
+          <Stamp label={bracketStamp} rotate={-3} />
+          <Stamp label={feeStamp} rotate={2} />
         </View>
+
+        {offer.message ? (
+          <View style={s.say} accessible accessibilityLabel={`${partner} wrote: ${offer.message}`}>
+            <Face name={who.name} avatar={who.avatar} size={34} />
+            <View style={s.bubble}>
+              <Text style={s.bubbleText}>{`"${offer.message}"`}</Text>
+            </View>
+          </View>
+        ) : null}
 
         <Tappable
           onPress={() => router.push({ pathname: "/user", params: { id: who.id } })}
           accessibilityRole="button"
-          accessibilityLabel={`View ${who.name}'s profile. ${whoLine}`}
+          accessibilityLabel={`View ${who.name}'s profile.${who.idVerified ? " ID verified." : ""} ${whoLine}`}
           style={s.person}
-          pressedStyle={{ backgroundColor: rd.canvas }}
+          pressedStyle={{ opacity: 0.9 }}
         >
-          <Face name={who.name} avatar={who.avatar} size={40} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <PremiumName premium={who.premium} style={s.personName}>
-              {who.name}
-            </PremiumName>
-            <Text style={s.personSub} numberOfLines={1}>
-              {whoLine}
-            </Text>
+          <Face name={who.name} avatar={who.avatar} size={42} />
+          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, minWidth: 0 }}>
+              <PremiumName premium={who.premium} style={s.personName} rowStyle={{ flexShrink: 1 }}>
+                {who.name}
+              </PremiumName>
+              {who.idVerified ? <RdCheckBadge size={15} /> : null}
+            </View>
+            {whoLine ? (
+              <Text style={s.personSub} numberOfLines={1}>
+                {whoLine}
+              </Text>
+            ) : null}
           </View>
-          <Tappable onPress={onChat} accessibilityRole="button" accessibilityLabel={`Message ${who.name}`} style={s.chat}>
-            <MessageIcon size={18} stroke={1.9} color={rd.ink} />
-          </Tappable>
+          {/* Hidden when this screen was opened from their chat: Message
+              would only lead back to where you came from. */}
+          {onChat ? (
+            <TicketButton
+              label="Message"
+              tone="white"
+              icon={<MessageIcon size={15} stroke={2} color={rd.ink} />}
+              onPress={onChat}
+              accessibilityLabel={`Message ${who.name}`}
+              height={40}
+              cutFrom={rd.white}
+              style={{ paddingHorizontal: 22 }}
+              textStyle={{ fontSize: 14 }}
+            />
+          ) : null}
         </Tappable>
 
         {others > 0 ? (
-          <Text style={s.meta}>
-            {`Accepting this declines the other ${others} offer${others === 1 ? "" : "s"} on your ${mine.title}.`}
-          </Text>
+          <View style={s.warn}>
+            <Image source={MASCOT.worry} contentFit="contain" style={s.warnDuck} accessible={false} />
+            <Text style={s.warnText}>
+              {"Accepting this declines the other "}
+              <Text style={{ fontFamily: rf.bold }}>{`${others} offer${others === 1 ? "" : "s"}`}</Text>
+              {` on your ${mine.title}.`}
+            </Text>
+          </View>
         ) : null}
 
         <FailurePopup message={flow.failure} title="Could not finish that" />
@@ -245,7 +277,7 @@ export function CompareOffer({
           disabled={flow.busy}
           accessibilityLabel={`Decline ${partner}'s offer`}
           height={50}
-          cutFrom={rd.white}
+          cutFrom={PAPER}
           style={flow.unavailable ? { flex: 1 } : s.decline}
           textStyle={s.declineText}
         />
@@ -258,14 +290,14 @@ export function CompareOffer({
             disabled={flow.busy}
             accessibilityLabel={`Counter ${partner}'s offer`}
             height={50}
-            cutFrom={rd.white}
+            cutFrom={PAPER}
             style={s.decline}
             textStyle={s.declineText}
           />
         )}
         {/* The item went away: Decline is the only thing left to do. */}
         {flow.unavailable ? null : (
-          <TicketButton label={flow.receiverPays ? `Accept · pay ${flow.fee} points` : "Accept trade"} onPress={confirmAccept} busy={flow.busy} height={50} cutFrom={rd.white} style={{ flex: 1 }} textStyle={{ fontSize: 15.5 }} />
+          <TicketButton label={flow.receiverPays ? `Accept · pay ${flow.fee} points` : "Accept trade"} onPress={confirmAccept} busy={flow.busy} height={50} cutFrom={PAPER} style={{ width: "100%" }} textStyle={{ fontSize: 16 }} />
         )}
       </View>
       <CounterSheet offer={offer} open={countering} onClose={() => setCountering(false)} onSent={() => { setCountering(false); onBack(); }} />
@@ -302,107 +334,103 @@ function Header({
   );
 }
 
-function Ticket({
+function Polaroid({
   label,
   title,
   image,
   bracket,
-  highlight,
+  tilt,
+  tape = "rgba(246,211,90,0.85)",
 }: {
   label: string;
   title: string;
   image: string | null;
   bracket: number | null;
-  highlight?: boolean;
+  tilt: string;
+  tape?: string;
 }) {
   return (
-    <View style={[s.ticket, highlight && s.ticketGet]} accessible accessibilityLabel={`${label.toLowerCase()}: ${title}${bracket ? `, Bracket ${bracket}` : ""}`}>
-      <Text style={s.ticketLabel}>{label}</Text>
-      <View style={s.ticketPhoto}>
+    <View style={[s.pol, { transform: [{ rotate: tilt }] }]} accessible accessibilityLabel={`${label}: ${title}${bracket ? `, Bracket ${bracket}` : ""}`}>
+      <View style={[s.polTape, { backgroundColor: tape }]} />
+      <View style={s.polPhoto}>
         {image ? <Image source={{ uri: sizedImage(image, "card") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
       </View>
-      <Text style={s.ticketTitle} numberOfLines={2}>
+      <Text style={s.polTitle} numberOfLines={2}>
         {title}
       </Text>
-      <Text style={s.ticketSub}>{bracket ? `Bracket ${bracket}` : "No value yet"}</Text>
-    </View>
-  );
-}
-
-function Fact({ label, value, last }: { label: string; value: string; last?: boolean }) {
-  return (
-    <View style={[s.fact, !last && s.factRule]}>
-      <Text style={s.factLabel}>{label}</Text>
-      <Text style={s.factValue} numberOfLines={3}>
-        {value}
-      </Text>
+      <Text style={s.polSub}>{bracket ? `${label} · Bracket ${bracket}` : `${label} · no value yet`}</Text>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
     paddingVertical: 8,
-    paddingLeft: 4,
+    paddingLeft: 12,
     paddingRight: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: rd.line,
+    backgroundColor: PAPER,
   },
-  back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontFamily: rf.bold, fontSize: 17, color: rd.ink },
+  back: { width: 38, height: 38, borderRadius: 19, backgroundColor: rd.white, alignItems: "center", justifyContent: "center", shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
+  headerTitle: { fontFamily: rf.display, fontSize: 19, color: rd.ink },
   headerSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
   next: { padding: 8 },
-  nextText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
-  body: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 24, gap: 12 },
-  tickets: { flexDirection: "row", gap: 10, alignItems: "stretch" },
-  ticket: { flex: 1, minWidth: 0, borderWidth: 1, borderColor: rd.line, borderRadius: 14, padding: 8, gap: 6 },
-  ticketGet: { borderWidth: 2, borderColor: rd.green },
-  ticketLabel: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 0.6, color: rd.muted },
-  ticketPhoto: { height: 118, borderRadius: 10, overflow: "hidden", backgroundColor: rd.field },
-  ticketTitle: { fontFamily: rf.bold, fontSize: 14, lineHeight: 18, color: rd.ink },
-  ticketSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.ink2 },
+  nextText: { fontFamily: rf.bold, fontSize: 14, color: rd.green },
+  body: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24, gap: 14 },
+  tickets: { flexDirection: "row", gap: 8, alignItems: "center" },
+  pol: { flex: 1, minWidth: 0, backgroundColor: rd.white, padding: 7, paddingBottom: 10, gap: 3, shadowColor: "#503c14", shadowOpacity: 0.14, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  polTape: { position: "absolute", top: -9, alignSelf: "center", width: 50, height: 16, zIndex: 2, transform: [{ rotate: "-3deg" }] },
+  polPhoto: { height: 112, overflow: "hidden", backgroundColor: rd.field, marginBottom: 4 },
+  polTitle: { fontFamily: rf.bold, fontSize: 13.5, lineHeight: 17, color: rd.ink },
+  polSub: { fontFamily: rf.regular, fontSize: 11.5, color: rd.muted },
   disc: {
-    alignSelf: "center",
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: rd.field,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: rd.green,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 3,
+    borderColor: rd.white,
   },
-  facts: { borderWidth: 1, borderColor: rd.line, borderRadius: 12, paddingVertical: 2, paddingHorizontal: 12 },
-  fact: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 9 },
-  factRule: { borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
-  factLabel: { fontFamily: rf.regular, fontSize: 13.5, color: rd.muted },
-  factValue: { flexShrink: 1, textAlign: "right", fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
+  stamps: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 },
+  say: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
+  bubble: { flex: 1, backgroundColor: rd.white, borderRadius: 16, borderBottomLeftRadius: 4, paddingHorizontal: 14, paddingVertical: 10, shadowColor: "#503c14", shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  bubbleText: { fontFamily: rf.medium, fontSize: 14.5, lineHeight: 20, color: rd.ink },
   person: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    borderWidth: 1,
-    borderColor: rd.line,
-    borderRadius: 12,
-    paddingVertical: 10,
+    gap: 12,
+    backgroundColor: rd.white,
+    borderRadius: 14,
+    paddingVertical: 12,
     paddingHorizontal: 12,
+    shadowColor: "#503c14",
+    shadowOpacity: 0.07,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
-  personName: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
+  personName: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
   personSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
-  chat: { width: 38, height: 38, borderRadius: 19, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
+  warn: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#fff3c4", borderRadius: 4, paddingVertical: 10, paddingHorizontal: 12, transform: [{ rotate: "-0.6deg" }], shadowColor: "#503c14", shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  warnDuck: { width: 46, height: 52 },
+  warnText: { flex: 1, fontFamily: rf.regular, fontSize: 13.5, lineHeight: 19, color: "#7a3d00" },
   meta: { fontFamily: rf.regular, fontSize: 12.5, lineHeight: 18, color: rd.muted },
   bar: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 8,
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: rd.line,
-    backgroundColor: rd.white,
+    borderTopColor: "#efe6d2",
+    backgroundColor: PAPER,
   },
-  decline: { width: 108 },
+  decline: { flex: 1 },
   declineText: { fontSize: 15 },
   // A counter, said plainly (1 Dec 2026): what was offered, struck, and what
   // they asked for instead. A rule on the left, no tinted box.

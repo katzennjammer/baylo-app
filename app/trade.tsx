@@ -118,6 +118,8 @@ export default function TradeScreen() {
     order?: string;
     /** "1" from the Trades tab's I'm here button: ask "Are you at <hub>?" at once. */
     here?: string;
+    /** "chat" when opened from a chat: the offer screens drop their Message button. */
+    from?: string;
   }>();
   const tradeId = params.id;
   const offerId = params.offer;
@@ -291,7 +293,7 @@ export default function TradeScreen() {
                   )
               : null
           }
-          onChat={() =>
+          onChat={params.from === "chat" ? null : () =>
             // Straight into THEIR chat (13 Nov 2026), the way the profile's
             // Message button does; the old link only opened the Messages tab.
             router.push({

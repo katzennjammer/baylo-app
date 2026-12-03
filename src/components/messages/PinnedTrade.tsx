@@ -7,7 +7,7 @@ import { sizedImage } from "../../media/image-url";
 import { rd, rf } from "../../theme/redesign";
 import { bracketOf } from "../../lib/brackets";
 import { SwapIcon } from "../icons";
-import { offerHref, tradeHref, tradeProgress } from "../trades/present";
+import { fromChat, offerHref, tradeHref, tradeProgress } from "../trades/present";
 import { Tappable } from "../Tappable";
 
 /**
@@ -46,7 +46,7 @@ export function PinnedTrade({
       : "offer waiting on you";
   const short = (t: string) => t.split(/[,(]/)[0]!.trim();
   const title = give && get ? `${short(give.title)} for ${short(get.title)}` : short((get ?? give)?.title ?? "");
-  const href = trade ? tradeHref(trade.id) : offerHref(offer!.id);
+  const href = fromChat(trade ? tradeHref(trade.id) : offerHref(offer!.id));
   const bracket = (x: object | null | undefined) => {
     const v = x && "valueLeaves" in x ? (x as { valueLeaves?: number | null }).valueLeaves : null;
     return typeof v === "number" ? bracketOf(v) : null;
