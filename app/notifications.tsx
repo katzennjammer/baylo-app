@@ -34,7 +34,7 @@ import {
   offerSpace,
 } from "../src/theme/offer-tokens";
 import { useDockScroll, useDockSpace } from "../src/lib/dock";
-import { PAPER } from "../src/components/paper-kit";
+import { MINT, NOTE, PAPER, PaperDots, Ticket } from "../src/components/paper-kit";
 
 /**
  * The bell's destination.
@@ -161,6 +161,7 @@ export default function NotificationsScreen({ embedded = false }: { embedded?: b
 
   return (
     <View style={[st.screen, { paddingTop: embedded ? 0 : insets.top }]}>
+      <PaperDots />
       <View style={[st.head, embedded && { paddingLeft: 16, paddingTop: 12 }]}>
         {embedded ? null : (
           <Tappable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Back" style={st.back}>
@@ -170,19 +171,11 @@ export default function NotificationsScreen({ embedded = false }: { embedded?: b
         <Text style={st.h1} accessibilityRole="header">
           Notifications
         </Text>
-        {showMarkAll ? (
-          <Tappable
-            onPress={markAll.isPending || !anyUnread ? undefined : markAllRead}
-            disabled={!anyUnread}
-            accessibilityRole="button"
-            accessibilityLabel={anyUnread ? "Mark all notifications as read" : "All notifications are read"}
-            accessibilityState={{ disabled: !anyUnread }}
-            hitSlop={8}
-          >
-            <Text style={[st.markAll, (markAll.isPending || !anyUnread) && { color: rd.muted }]}>
-              {markAll.isPending ? "Marking…" : anyUnread ? "Mark all as read" : "All read"}
-            </Text>
-          </Tappable>
+        {unreadCount > 0 ? (
+          <View style={st.cheer} accessible={false}>
+            <Text style={st.cheerText}>{unreadCount === 1 ? "1 new thing for you!" : `${unreadCount} new things for you!`}</Text>
+            <Image source={MASCOT.celebrate} contentFit="contain" style={st.cheerMascot} />
+          </View>
         ) : null}
       </View>
 
@@ -217,23 +210,40 @@ export default function NotificationsScreen({ embedded = false }: { embedded?: b
                   style={[st.chip, on && st.chipOn]}
                   pressedStyle={{ opacity: 0.8 }}
                 >
-                  <Text style={[st.chipText, on && { color: rd.ink }]}>
-                    {f === "all" ? "All" : unreadCount > 0 ? `Unread · ${unreadCount}` : "Unread"}
-                  </Text>
+                  <View style={[st.chipDash, on && st.chipDashOn]}>
+                    <Text style={st.chipText}>
+                      {f === "all" ? "All" : unreadCount > 0 ? `Unread · ${unreadCount}` : "Unread"}
+                    </Text>
+                  </View>
                 </Tappable>
               );
             })}
+            <View style={{ flex: 1 }} />
+            {showMarkAll ? (
+              <Tappable
+                onPress={markAll.isPending || !anyUnread ? undefined : markAllRead}
+                disabled={!anyUnread}
+                accessibilityRole="button"
+                accessibilityLabel={anyUnread ? "Mark all notifications as read" : "All notifications are read"}
+                accessibilityState={{ disabled: !anyUnread }}
+                hitSlop={8}
+              >
+                <Text style={[st.markAll, (markAll.isPending || !anyUnread) && { color: rd.muted }]}>
+                  {markAll.isPending ? "Marking…" : anyUnread ? "Mark all as read" : "All read"}
+                </Text>
+              </Tappable>
+            ) : null}
           </View>
           {rows.length === 0 ? (
             <View style={{ paddingTop: 40 }}>
               <MascotEmptyState pose="search" size={110} title="You're all caught up" message="New offers, trades and followers show up here." />
             </View>
           ) : null}
-          {fresh.length > 0 ? <Text style={st.section}>New</Text> : null}
+          {fresh.length > 0 ? <SectionTape label="NEW" color={MINT} tilt="-2deg" /> : null}
           {fresh.map((n) => (
             <NotificationRow key={n.id} item={n} wasUnread onOpen={(path) => router.push(path as never)} />
           ))}
-          {earlier.length > 0 ? <Text style={[st.section, { paddingTop: 10 }]}>Earlier</Text> : null}
+          {earlier.length > 0 ? <SectionTape label="EARLIER" color="#c9daf2" tilt="1.5deg" /> : null}
           {earlier.map((n) => (
             <NotificationRow key={n.id} item={n} wasUnread={false} onOpen={(path) => router.push(path as never)} />
           ))}
@@ -269,6 +279,31 @@ const BADGE: Record<Kind, string> = {
   message: rd.green,
   other: rd.muted,
 };
+
+/** New rows sit on a card tinted by kind, under a red pin (board 2, 3 Dec 2026). */
+const CARD_NEW: Record<Kind, string> = {
+  offer: NOTE,
+  meetup: "#eaf2fd",
+  review: "#fdeeea",
+  comment: rd.white,
+  follow: "#f4ecfb",
+  expired: NOTE,
+  message: rd.white,
+  other: rd.white,
+};
+
+/** "NEW" and "EARLIER" as strips of washi tape. */
+function SectionTape({ label, color, tilt }: { label: string; color: string; tilt: string }) {
+  return (
+    <View style={st.sectionRow}>
+      <View style={[st.tape, { backgroundColor: color, transform: [{ rotate: tilt }] }]}>
+        <Text style={st.tapeText} accessibilityRole="header">
+          {label}
+        </Text>
+      </View>
+    </View>
+  );
+}
 
 const TINTS = ["#e7d3f5", "#f6d35a", "#cfe3c8", "#fde2d4", "#f4efe4"];
 
@@ -370,25 +405,23 @@ function NotificationRow({
   const rest = name && item.message.startsWith(name) ? item.message.slice(name.length).trimStart() : item.message;
   const line = name ? `${name} ${rest}` : rest;
 
+  const card = wasUnread ? CARD_NEW[kind] : rd.white;
   const actions =
     kind === "expired" && item.entityId ? (
       <View style={st.actions}>
-        <RelistButton itemId={item.entityId} />
-        <RemoveButton itemId={item.entityId} />
+        <RelistButton itemId={item.entityId} cutFrom={card} />
+        <RemoveButton itemId={item.entityId} cutFrom={card} />
       </View>
     ) : kind === "offer" && wasUnread && target && !later ? (
       <View style={st.actions}>
-        <Tappable onPress={() => onOpen(target)} accessibilityRole="button" style={[st.btn, st.btnGreen]} pressedStyle={{ opacity: 0.85 }}>
-          <Text style={st.btnText}>See offer</Text>
-        </Tappable>
-        <Tappable onPress={() => setLater(true)} accessibilityRole="button" style={st.btn} pressedStyle={{ opacity: 0.85 }}>
-          <Text style={st.btnText}>Later</Text>
-        </Tappable>
+        <Ticket label="See offer" onPress={() => onOpen(target)} height={40} cutFrom={card} style={st.ticket} textStyle={st.ticketText} />
+        <Ticket label="Later" tone="white" onPress={() => setLater(true)} height={40} cutFrom={card} style={st.ticket} textStyle={st.ticketText} />
       </View>
     ) : null;
 
   const body = (
-    <View style={[st.row, wasUnread && st.rowNew]}>
+    <View style={[st.row, { backgroundColor: card }]}>
+      {wasUnread ? <View style={st.pin} /> : null}
       <RowPicture item={item} kind={kind} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={st.line} numberOfLines={target ? 3 : undefined}>
@@ -398,7 +431,6 @@ function NotificationRow({
         <Text style={[st.time, wasUnread && st.timeNew]}>{when(item.createdAt)}</Text>
         {actions}
       </View>
-      {wasUnread ? <View style={st.dot} /> : null}
     </View>
   );
 
@@ -476,7 +508,7 @@ function BadgeGlyph({ kind }: { kind: Kind }) {
   }
 }
 
-function RelistButton({ itemId }: { itemId: string }) {
+function RelistButton({ itemId, cutFrom }: { itemId: string; cutFrom: string }) {
   const router = useRouter();
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -509,14 +541,12 @@ function RelistButton({ itemId }: { itemId: string }) {
   };
 
   return (
-    <Tappable onPress={() => void relist()} accessibilityRole="button" accessibilityLabel="Relist" style={[st.btn, st.btnGreen]} pressedStyle={{ opacity: 0.85 }}>
-      <Text style={st.btnText}>{busy ? "Opening…" : "Relist"}</Text>
-    </Tappable>
+    <Ticket label="Relist" busy={busy} onPress={() => void relist()} height={40} cutFrom={cutFrom} style={st.ticket} textStyle={st.ticketText} />
   );
 }
 
 /** Board 4d's Remove: deletes the expired listing for good, after asking. */
-function RemoveButton({ itemId }: { itemId: string }) {
+function RemoveButton({ itemId, cutFrom }: { itemId: string; cutFrom: string }) {
   const del = useDeleteItem();
   const [gone, setGone] = useState(false);
   if (gone) return <Text style={[st.time, { alignSelf: "center" }]}>Removed</Text>;
@@ -534,9 +564,17 @@ function RemoveButton({ itemId }: { itemId: string }) {
       },
     ]);
   return (
-    <Tappable onPress={del.isPending ? undefined : remove} accessibilityRole="button" accessibilityLabel="Remove listing" style={st.btn} pressedStyle={{ opacity: 0.85 }}>
-      <Text style={st.btnText}>{del.isPending ? "Removing…" : "Remove"}</Text>
-    </Tappable>
+    <Ticket
+      label="Remove"
+      tone="white"
+      busy={del.isPending}
+      onPress={remove}
+      height={40}
+      cutFrom={cutFrom}
+      style={st.ticket}
+      textStyle={st.ticketText}
+      accessibilityLabel="Remove listing"
+    />
   );
 }
 
@@ -545,15 +583,45 @@ const st = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", gap: 4, paddingTop: 8, paddingBottom: 4, paddingLeft: 4, paddingRight: 16 },
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   h1: { flex: 1, fontFamily: rf.display, fontSize: 24, color: rd.ink },
-  markAll: { fontFamily: rf.bold, fontSize: 14, color: rd.green },
-  chips: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 8 },
-  chip: { backgroundColor: rd.white, borderRadius: 999, paddingHorizontal: 13, paddingVertical: 6 },
+  markAll: { fontFamily: rf.bold, fontSize: 13.5, color: rd.green, textDecorationLine: "underline" },
+  cheer: { flexDirection: "row", alignItems: "center", gap: 2 },
+  cheerText: { fontFamily: rf.bold, fontSize: 12.5, color: "#c8361d", transform: [{ rotate: "-4deg" }] },
+  cheerMascot: { width: 54, height: 54 },
+  chips: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 6 },
+  chip: { backgroundColor: rd.white, borderRadius: 8, padding: 3, shadowColor: "#000", shadowOpacity: 0.06, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
   chipOn: { backgroundColor: rd.yellow },
-  chipText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
-  section: { paddingHorizontal: 16, paddingTop: 6, paddingBottom: 4, fontFamily: rf.display, fontSize: 18, color: rd.ink },
-  row: { flexDirection: "row", gap: 12, paddingVertical: 10, paddingHorizontal: 16 },
-  // New ones on a white card on the paper (style C).
-  rowNew: { backgroundColor: rd.white, marginHorizontal: 8, borderRadius: 14, paddingHorizontal: 8 },
+  chipDash: { borderWidth: 1.5, borderStyle: "dashed", borderColor: "#d9cfb8", borderRadius: 6, paddingHorizontal: 10, paddingVertical: 4 },
+  chipDashOn: { borderColor: "rgba(122,90,0,0.5)" },
+  chipText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
+  sectionRow: { flexDirection: "row", paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8 },
+  tape: { paddingHorizontal: 12, paddingVertical: 3, opacity: 0.95 },
+  tapeText: { fontFamily: rf.bold, fontSize: 11.5, letterSpacing: 1.5, color: rd.ink2 },
+  row: {
+    flexDirection: "row",
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    marginHorizontal: 14,
+    marginBottom: 10,
+    borderRadius: 4,
+    shadowColor: "#000",
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
+  pin: {
+    position: "absolute",
+    top: -6,
+    left: "50%",
+    marginLeft: -6,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: "#e0533b",
+    borderWidth: 1,
+    borderColor: "#b23a24",
+  },
   pic: { width: 52, height: 52 },
   face: { width: 52, height: 52, borderRadius: 26, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   faceText: { fontFamily: rf.bold, fontSize: 18, color: rd.ink },
@@ -573,9 +641,7 @@ const st = StyleSheet.create({
   b: { fontFamily: rf.bold },
   time: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 2 },
   timeNew: { fontFamily: rf.bold, color: rd.green },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: rd.green, alignSelf: "center" },
-  actions: { flexDirection: "row", gap: 8, marginTop: 8 },
-  btn: { backgroundColor: rd.control, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 7 },
-  btnGreen: { backgroundColor: rd.yellow },
-  btnText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
+  actions: { flexDirection: "row", gap: 10, marginTop: 10 },
+  ticket: { width: 112 },
+  ticketText: { fontSize: 15 },
 });
