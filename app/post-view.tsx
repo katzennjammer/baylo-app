@@ -18,9 +18,11 @@ import { RdFace } from "../src/components/profile/RdProfile";
 import { RdScreenHead } from "../src/components/trades/RdScreenHead";
 import { Tappable } from "../src/components/Tappable";
 import { Ticket } from "../src/components/paper-kit";
+import { Ionicons } from "@expo/vector-icons";
+import { NotebookComments } from "../src/components/home/CommentsSheet";
 import { goBack } from "../src/lib/go-back";
 import { rd, rf } from "../src/theme/redesign";
-import { PAPER } from "../src/components/paper-kit";
+import { NOTE, PAPER } from "../src/components/paper-kit";
 
 /** "3d", "5h", "12m", "now": Facebook's short post time. */
 function shortTime(iso: string): string {
@@ -117,21 +119,22 @@ export default function PostViewScreen() {
         <View style={s.rule} />
 
         <View style={{ paddingTop: 8 }}>
-          {comments.comments.map((c) => (
-            <View key={c.id}>
-              <CommentRow comment={c} onReply={() => { setReplyTo(c); setDraft(""); }} onUser={() => router.push({ pathname: "/user", params: { id: c.user.id } })} />
-              {(c.replies ?? []).map((r) => (
-                <View key={r.id} style={{ paddingLeft: 40 }}>
-                  <CommentRow comment={r} onReply={() => { setReplyTo(c); setDraft(""); }} onUser={() => router.push({ pathname: "/user", params: { id: r.user.id } })} />
-                </View>
-              ))}
-            </View>
-          ))}
+          {/* The notebook page, the same as the comments sheet (john, 3 Dec 2026). */}
+          {!comments.isPending ? (
+            <NotebookComments
+              comments={comments.comments}
+              ownerId={owner.id}
+              ownerFirst={first}
+              onReply={(c, name, isReply) => {
+                setReplyTo(c);
+                setDraft(isReply ? `@${name} ` : "");
+              }}
+              onAuthor={(uid) => router.push({ pathname: "/user", params: { id: uid } })}
+            />
+          ) : null}
           {comments.isPending ? <ActivityIndicator color={rd.green} style={{ marginTop: 12 }} /> : null}
           {comments.hasNextPage ? (
-            <Tappable onPress={() => void comments.fetchNextPage()} accessibilityRole="button" style={s.moreComments}>
-              <Text style={s.moreCommentsText}>View more comments</Text>
-            </Tappable>
+            <Ticket label="View more comments" tone="white" onPress={() => void comments.fetchNextPage()} height={40} style={{ alignSelf: "center", marginTop: 12, paddingHorizontal: 26 }} textStyle={{ fontSize: 14 }} />
           ) : null}
         </View>
       </ScrollView>
@@ -151,7 +154,7 @@ export default function PostViewScreen() {
             <TextInput
               value={draft}
               onChangeText={setDraft}
-              placeholder="Write a comment…"
+              placeholder={replyTo ? `Reply to ${replyTo.user.name}` : "Write a question…"}
               placeholderTextColor={rd.muted}
               style={s.input}
               multiline
@@ -159,8 +162,8 @@ export default function PostViewScreen() {
               accessibilityLabel="Write a comment"
             />
             {draft.trim() ? (
-              <Tappable onPress={send} disabled={add.isPending} accessibilityRole="button" style={s.send}>
-                {add.isPending ? <ActivityIndicator color={rd.white} size="small" /> : <Text style={s.sendText}>Post</Text>}
+              <Tappable onPress={send} disabled={add.isPending} accessibilityRole="button" accessibilityLabel="Post comment" style={s.send}>
+                {add.isPending ? <ActivityIndicator color={rd.white} size="small" /> : <Ionicons name="paper-plane-outline" size={18} color={rd.white} />}
               </Tappable>
             ) : null}
           </View>
@@ -247,13 +250,13 @@ const s = StyleSheet.create({
   commentMetaText: { fontFamily: rf.semi, fontSize: 12, color: rd.muted },
   moreComments: { paddingVertical: 8, paddingHorizontal: 14 },
   moreCommentsText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.muted },
-  composerWrap: { borderTopWidth: 1, borderTopColor: rd.line, backgroundColor: rd.white },
-  replyBar: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, marginHorizontal: 12, borderLeftWidth: 3, borderLeftColor: rd.green, paddingLeft: 8 },
+  composerWrap: { borderTopWidth: 1, borderTopColor: rd.line, backgroundColor: PAPER },
+  replyBar: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 8, marginHorizontal: 12, paddingVertical: 7, paddingHorizontal: 10, backgroundColor: NOTE, transform: [{ rotate: "-0.5deg" }] },
   replyText: { flex: 1, fontFamily: rf.semi, fontSize: 12.5, color: rd.ink2 },
   replyCancel: { fontFamily: rf.semi, fontSize: 12.5, color: rd.muted },
   composer: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 8, paddingHorizontal: 12 },
   input: { flex: 1, maxHeight: 110, borderRadius: 18, paddingVertical: 8, paddingHorizontal: 14, fontFamily: rf.regular, fontSize: 14.5, color: rd.ink, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8", backgroundColor: "#fffdf6" },
-  send: { backgroundColor: rd.green, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, minWidth: 56, alignItems: "center" },
+  send: { width: 40, height: 40, borderRadius: 20, backgroundColor: rd.green, alignItems: "center", justifyContent: "center" },
   sendText: { fontFamily: rf.bold, fontSize: 14, color: rd.white },
   ownBar: { flexDirection: "row", gap: 8, paddingTop: 10, paddingHorizontal: 14, borderTopWidth: 1, borderTopColor: rd.line, backgroundColor: rd.white },
   ownButton: { flex: 1, backgroundColor: rd.control, borderRadius: 10, paddingVertical: 12, alignItems: "center", justifyContent: "center" },
