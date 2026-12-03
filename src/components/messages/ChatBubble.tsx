@@ -178,8 +178,14 @@ const s = StyleSheet.create({
   bubbleMine: {
     backgroundColor: rd.green,
   },
+  // White on the chat's cream paper (style C, 3 Dec 2026).
   bubbleTheir: {
-    backgroundColor: "#eef1ec",
+    backgroundColor: rd.white,
+    shadowColor: "#503c14",
+    shadowOpacity: 0.06,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+    elevation: 1,
   },
   footerRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 3, marginRight: 2 },
   footer: {

@@ -37,16 +37,17 @@ import * as copy from "../src/components/offer/copy";
 import { OFFER_REPLY_DAYS } from "../src/components/offer/copy";
 import { OfferSheet, PickerBody } from "../src/components/offer/OfferSheet";
 import { PickerRow } from "../src/components/offer/PickerRow";
-import { ChangeLink, ItemRow } from "../src/components/offer/rows";
+import { ItemRow } from "../src/components/offer/rows";
 import {
   LoadFailedPanel,
   NoItemsState,
+  NoneInRangeNote,
   PendingOfferState,
   PremiumLockedPanel,
   SendFailedPanel,
   SettlementSkeleton,
 } from "../src/components/offer/states";
-import { bracketLabel } from "../src/lib/brackets";
+import { BRACKET_COUNT, bracketLabel, bracketOf } from "../src/lib/brackets";
 import { Tappable } from "../src/components/Tappable";
 import { displayedBridgeFee, openPremium, premiumGateReason } from "../src/lib/premium";
 import { grouped, shelfMisses } from "../src/lib/gap";
@@ -58,6 +59,7 @@ import {
   offerType,
   textStyle,
 } from "../src/theme/offer-tokens";
+import { NOTE, PAPER, PaperDots, Stamp, Ticket } from "../src/components/paper-kit";
 
 /**
  * The offer flow, bracket-based. One scrolling screen.
@@ -438,24 +440,23 @@ export default function OfferScreen() {
         <ScrollView>
           <ListingHeader context={context} />
           <Hairline />
-          <LoadFailedPanel
-            heading={
-              context.targetBracket === null
-                ? "This listing has no value yet"
-                : copy.noneInRange.heading(context.targetBracket)
-            }
-            body={
-              context.targetBracket === null
-                ? "An offer is judged on brackets, and a listing with no value has none. Ask the owner to set one."
-                : `${copy.noneInRange.body} ${miss === "above" ? copy.noneInRange.above : miss === "below" ? copy.noneInRange.below : ""}`.trim()
-            }
-            onRetry={() => router.back()}
-          />
-          {context.targetBracket !== null ? (
-            <Section pad={offerSpace.section.offering}>
-              <ChangeLink onPress={() => setPicker(true)} />
-            </Section>
-          ) : null}
+          {context.targetBracket === null ? (
+            <LoadFailedPanel
+              heading="This listing has no value yet"
+              body="An offer is judged on brackets, and a listing with no value has none. Ask the owner to set one."
+              onRetry={() => router.back()}
+            />
+          ) : (
+            <NoneInRangeNote
+              heading={copy.noneInRange.heading(context.targetBracket)}
+              body={`${copy.noneInRange.body} ${miss === "above" ? copy.noneInRange.above : miss === "below" ? copy.noneInRange.below : ""}`.trim()}
+              listingBracket={context.targetBracket}
+              shelfBrackets={context.myItems.map((i) => i.valueLeaves).filter((v): v is number => v !== null).map(bracketOf)}
+              bracketCount={BRACKET_COUNT}
+              onTryAgain={() => router.back()}
+              onChange={() => setPicker(true)}
+            />
+          )}
         </ScrollView>
         {picker ? <Picker context={context} chosen={chosen} owner={owner} onPick={(id) => { setChosenId(id); }} onClose={() => setPicker(false)} /> : null}
       </OfferScreenHost>
@@ -525,10 +526,13 @@ export default function OfferScreen() {
         : copy.consent.shortBody(proposerFee, context.balance)
       : receiverFee > 0
         ? copy.footnote.theyPay(owner)
-        : `${owner} has ${OFFER_REPLY_DAYS} days to answer. You can withdraw any time before that.`;
+        : "You can withdraw any time before they answer.";
 
   return (
     <View style={[rs.screen, { paddingTop: insets.top }]} pointerEvents={sending ? "none" : "auto"}>
+      {/* Round 3 (john, 3 Dec 2026): the paper look. Taped polaroids around a
+          swap disc, the terms on a taped note, picked stamps, dashed hubs. */}
+      <PaperDots />
       <View style={rs.nav}>
         {sending ? (
           <View style={rs.navBack} />
@@ -554,7 +558,7 @@ export default function OfferScreen() {
         ) : null}
 
         {/* Their item and yours, side by side. */}
-        <View style={[rs.card, rs.swap]}>
+        <View style={rs.swap}>
           <Side
             label="You give"
             title={chosen.title}
@@ -564,19 +568,21 @@ export default function OfferScreen() {
             onPress={sending ? undefined : () => setPicker(true)}
           />
           <View style={rs.arrow} importantForAccessibility="no-hide-descendants">
-            <SwapIcon size={20} stroke={2} color={rd.muted} />
+            <SwapIcon size={18} stroke={2.6} color={rd.white} />
           </View>
-          <Side label="You get" title={context.item.title} image={context.item.images[0] ?? null} bracket={theirBracket} />
+          <Side label="You get" title={context.item.title} image={context.item.images[0] ?? null} bracket={theirBracket} tilt="4deg" />
         </View>
 
         {/* The terms, plain like a receipt. */}
-        <View style={[rs.card, { paddingVertical: 4, paddingHorizontal: 14 }]}>
+        <View style={rs.note}>
+          <View style={rs.tape} />
           <Term label="Brackets" value={`${yourBracket} for ${theirBracket}`} />
           <Term
             label="Bridging fee"
             value={proposerFee > 0 ? `You pay ${grouped(proposerFee)} points` : receiverFee > 0 ? `${owner} pays ${grouped(receiverFee)} points` : "None"}
           />
           <Term label="Offer open for" value={`${OFFER_REPLY_DAYS} days`} last />
+          <Text style={rs.hand}>{`${owner} has ${OFFER_REPLY_DAYS} days to answer`}</Text>
         </View>
 
         {/* Another of yours. Out of range ones are shown faded, with why. */}
@@ -591,7 +597,7 @@ export default function OfferScreen() {
               ) : null}
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              <MiniPick item={chosen} label={`Selected · B${yourBracket}`} selected />
+              <MiniPick item={chosen} label={`B${yourBracket}`} selected />
               {others.map((i) => {
                 const pending = context.pendingOfferedItemIds.has(i.id);
                 const ok = !pending && !!termsFor(context, i)?.allowed;
@@ -658,9 +664,7 @@ export default function OfferScreen() {
         {sending ? (
           <SendingButton label={copy.sending.label} />
         ) : (
-          <Tappable onPress={onPrimary} accessibilityRole="button" style={rs.send} pressedStyle={{ opacity: 0.85 }}>
-            <Text style={rs.sendText}>{proposerFee > 0 ? copy.button.sendWithFee(proposerFee) : "Send offer"}</Text>
-          </Tappable>
+          <Ticket label={proposerFee > 0 ? copy.button.sendWithFee(proposerFee) : "Send offer"} onPress={onPrimary} />
         )}
         {footnote ? <Text style={rs.foot}>{footnote}</Text> : null}
       </View>
@@ -702,6 +706,7 @@ function Side({
   bracket,
   mine,
   onPress,
+  tilt = "-4deg",
 }: {
   label: string;
   title: string;
@@ -709,21 +714,21 @@ function Side({
   bracket: number;
   mine?: boolean;
   onPress?: () => void;
+  tilt?: string;
 }) {
   const body = (
     <>
-      <View style={[rs.sidePhoto, mine && rs.sidePhotoMine]}>
+      <View style={[rs.sidePhoto, { transform: [{ rotate: tilt }] }]}>
+        <View style={[rs.sideTape, mine && { backgroundColor: "rgba(150,205,160,0.85)" }]} />
         <View style={rs.sidePhotoInner}>
           {image ? <Image source={{ uri: sizedImage(image, "card") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
         </View>
+        <Text style={rs.sideTitle} numberOfLines={2}>
+          {title}
+        </Text>
       </View>
-      <Text style={rs.sideLabel}>{label}</Text>
-      <Text style={rs.sideTitle} numberOfLines={2}>
-        {title}
-      </Text>
-      <View style={rs.chip}>
-        <Text style={rs.chipText}>{bracketLabel(bracket)}</Text>
-      </View>
+      <Text style={rs.sideLabel}>{mine && onPress ? `${label} · tap to change` : label}</Text>
+      <Stamp label={bracketLabel(bracket).toUpperCase()} color={mine ? rd.green : "#7a5a00"} rotate={mine ? -5 : 4} />
     </>
   );
   return onPress ? (
@@ -768,8 +773,11 @@ function MiniPick({
       accessibilityLabel={`${item.title}. ${label}`}
       style={[{ width: 84, gap: 4 }, faded && { opacity: 0.45 }]}
     >
-      <View style={[rs.mini, selected && rs.miniOn]}>
-        {item.image ? <Image source={{ uri: sizedImage(item.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+      <View style={[rs.miniPol, { transform: [{ rotate: selected ? "-3deg" : "2deg" }] }]}>
+        <View style={rs.mini}>
+          {item.image ? <Image source={{ uri: sizedImage(item.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+        </View>
+        {selected ? <Stamp label="PICKED" color={rd.green} rotate={-8} size={9} style={rs.picked} /> : null}
       </View>
       <Text style={[rs.miniText, selected && { fontFamily: rf.bold }]} numberOfLines={1}>
         {label}
@@ -779,47 +787,43 @@ function MiniPick({
 }
 
 const rs = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.field },
-  nav: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    padding: 8,
-    backgroundColor: rd.white,
-    borderBottomWidth: 1,
-    borderBottomColor: rd.line,
-  },
-  navBack: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  navTitle: { flex: 1, fontFamily: rf.bold, fontSize: 18, color: rd.ink },
-  body: { paddingTop: 10, paddingHorizontal: 12, paddingBottom: 16, gap: 10 },
-  card: { backgroundColor: rd.white, borderRadius: 14, padding: 12 },
-  swap: { flexDirection: "row", alignItems: "center", gap: 6 },
-  side: { flex: 1, minWidth: 0, alignItems: "center", gap: 6 },
-  sidePhoto: { width: 128, height: 118, borderRadius: 14, padding: 4, alignItems: "center", justifyContent: "center" },
-  sidePhotoMine: { borderWidth: 3, borderColor: rd.green },
-  sidePhotoInner: { width: 120, height: 110, borderRadius: 12, overflow: "hidden", backgroundColor: rd.field },
+  screen: { flex: 1, backgroundColor: PAPER },
+  nav: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  navBack: { width: 42, height: 42, borderRadius: 21, backgroundColor: rd.white, alignItems: "center", justifyContent: "center", shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  navTitle: { flex: 1, fontFamily: rf.display, fontSize: 20, color: rd.ink },
+  body: { paddingTop: 10, paddingHorizontal: 12, paddingBottom: 16, gap: 14 },
+  card: { backgroundColor: rd.white, borderRadius: 14, padding: 12, shadowColor: "#503c14", shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  swap: { flexDirection: "row", alignItems: "center", gap: 2, paddingTop: 14 },
+  side: { flex: 1, minWidth: 0, alignItems: "center", gap: 8 },
+  sidePhoto: { width: 140, backgroundColor: rd.white, padding: 6, paddingBottom: 8, shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 5, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  sideTape: { position: "absolute", top: -9, left: "50%", marginLeft: -24, width: 48, height: 16, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  sidePhotoInner: { width: "100%", aspectRatio: 1, overflow: "hidden", backgroundColor: rd.field },
   sideLabel: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
-  sideTitle: { fontFamily: rf.bold, fontSize: 14, lineHeight: 17, color: rd.ink, textAlign: "center" },
-  chip: { backgroundColor: rd.field, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 },
-  chipText: { fontFamily: rf.bold, fontSize: 12, color: rd.ink },
-  arrow: { width: 36, alignItems: "center" },
+  sideTitle: { fontFamily: rf.bold, fontSize: 13, lineHeight: 16, color: rd.ink, textAlign: "center", marginTop: 6 },
+  arrow: { width: 34, height: 34, borderRadius: 17, backgroundColor: rd.green, alignItems: "center", justifyContent: "center", marginTop: -40, zIndex: 3, borderWidth: 3, borderColor: PAPER },
+  note: { backgroundColor: NOTE, borderRadius: 3, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 12, transform: [{ rotate: "-0.8deg" }], shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  tape: { position: "absolute", top: -8, left: "50%", marginLeft: -26, width: 52, height: 16, backgroundColor: "rgba(246,170,190,0.85)", transform: [{ rotate: "-3deg" }] },
+  hand: { alignSelf: "flex-start", marginTop: 6, fontFamily: rf.semi, fontSize: 13, color: rd.red, transform: [{ rotate: "-2deg" }] },
   term: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 10 },
-  termRule: { borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
+  termRule: { borderBottomWidth: 1.5, borderStyle: "dashed", borderBottomColor: "rgba(122,90,0,0.25)" },
   termLabel: { fontFamily: rf.regular, fontSize: 14, color: rd.muted },
   termValue: { flexShrink: 1, textAlign: "right", fontFamily: rf.semi, fontSize: 14, color: rd.ink },
   h2: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
   link: { fontFamily: rf.semi, fontSize: 13.5, color: rd.green },
   label: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
-  mini: { width: 84, height: 70, borderRadius: 8, overflow: "hidden", backgroundColor: rd.field },
-  miniOn: { borderWidth: 3, borderColor: rd.green },
+  miniPol: { backgroundColor: rd.white, padding: 4, shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 2 }, elevation: 2, marginTop: 4 },
+  mini: { width: 76, height: 64, overflow: "hidden", backgroundColor: rd.field },
+  picked: { position: "absolute", left: 6, bottom: 6 },
   miniText: { fontFamily: rf.semi, fontSize: 11.5, color: rd.ink },
-  hub: { borderWidth: 1, borderColor: "#d5dbd0", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-  hubOn: { backgroundColor: rd.green, borderColor: rd.green },
+  hub: { borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8", backgroundColor: "#fffdf6", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7 },
+  hubOn: { backgroundColor: rd.green, borderColor: rd.green, borderStyle: "solid" },
   hubText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink },
   struck: { textDecorationLine: "line-through" },
   input: {
-    borderWidth: 1,
-    borderColor: "#d5dbd0",
+    borderWidth: 2,
+    borderStyle: "dashed",
+    borderColor: "#e0d3b8",
+    backgroundColor: "#fffdf6",
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -827,7 +831,7 @@ const rs = StyleSheet.create({
     fontSize: 14,
     color: rd.ink,
   },
-  bar: { backgroundColor: rd.white, borderTopWidth: 1, borderTopColor: rd.line, paddingTop: 12, paddingHorizontal: 16, gap: 6 },
+  bar: { backgroundColor: PAPER, paddingTop: 12, paddingHorizontal: 16, gap: 6 },
   send: { backgroundColor: rd.green, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
   sendText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
   foot: { fontFamily: rf.regular, fontSize: 12, color: rd.muted, textAlign: "center" },

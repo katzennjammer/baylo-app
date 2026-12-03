@@ -1,19 +1,10 @@
-import { View } from "react-native";
+import { Text, View } from "react-native";
 
-import {
-  AuthScreen,
-  BandBackButton,
-  BandRow,
-  Body,
-  Headline,
-  PrimaryButton,
-  RejectionMark,
-  RejectionPanel,
-  TextButton,
-  Wordmark,
-  bandHeight,
-  gap,
-} from "./auth-sheet";
+import { AuthScreen } from "./auth-sheet";
+import { BOARD_SHEET, BoardBand, BoardLink, BoardPrimary } from "./auth-board";
+import { PAPER_INK2 } from "./paper-kit";
+import { MASCOT } from "../media/mascots";
+import { rd, rf } from "../theme/redesign";
 import { MIN_AGE, currentAge, formatLongDate, todayParts, type DateParts } from "../lib/dob";
 
 /**
@@ -65,40 +56,38 @@ export function UnderAgeSheet({
 
   return (
     <AuthScreen
-      scrim="rejected"
-      band={bandHeight.rejected}
+      look="board"
+      scrim="board"
+      band={300}
+      padTop={BOARD_SHEET.padTop}
       bandContent={
-        <BandRow leading={<BandBackButton onPress={onBack} label="Back" />}>
-          <Wordmark />
-        </BandRow>
+        <BoardBand
+          title={`You need to be ${MIN_AGE}`}
+          sub={`Baylo is an ${MIN_AGE}+ marketplace, so we cannot open an account on this date of birth. If you picked the wrong year, go back and change it.`}
+          onBack={onBack}
+          mascot={MASCOT.worry}
+          badgeColor="#f3c9bf"
+          layout="center"
+        />
       }
     >
-      <RejectionMark />
+      <View style={{ backgroundColor: "#fff", borderRadius: 12, paddingHorizontal: 14, paddingVertical: 4, borderWidth: 2, borderStyle: "dashed", borderColor: "#f3c9bf" }}>
+        {rows.map((r, i) => (
+          <View
+            key={r.label}
+            style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 9, borderTopWidth: i ? 1 : 0, borderStyle: "dashed", borderColor: "#ece3cf" }}
+          >
+            <Text style={{ fontFamily: rf.regular, fontSize: 13.5, color: PAPER_INK2 }}>{r.label}</Text>
+            <Text style={{ fontFamily: r.label === "Age" ? rf.display : rf.bold, fontSize: r.label === "Age" ? 16 : 13.5, color: r.label === "Age" ? rd.red : rd.ink }}>{r.value}</Text>
+          </View>
+        ))}
+      </View>
 
-      <View style={{ height: gap.rejectionIconToHeadline }} />
-      <Headline variant="rejected">You need to be {MIN_AGE}</Headline>
-
-      <View style={{ height: gap.headlineToBody }} />
-      <Body>
-        Baylo is an {MIN_AGE}+ marketplace, so we cannot open an account on this date of birth. If
-        you picked the wrong year, go back and change it.
-      </Body>
-
-      {/* The spec's gap table stops at the screens with a field stack; body →
-          panel is read off the artboard and matches the Google step's 24. */}
-      <View style={{ height: gap.bodyToControl.googleDob }} />
-      <RejectionPanel rows={rows} />
-
-      <View style={{ height: gap.declarationToPrimaryGoogleDob }} />
-      <PrimaryButton label="Correct my date of birth" onPress={onCorrect} />
-
-      <View style={{ height: gap.primaryToTextButton }} />
-      <TextButton
-        label={secondary.label}
-        size="footer"
-        onPress={secondary.onPress}
-        align="center"
-      />
+      <View style={{ flexGrow: 1, minHeight: 24 }} />
+      <BoardPrimary label="Correct my date of birth" onPress={onCorrect} />
+      <View style={{ marginTop: 12, marginBottom: 8 }}>
+        <BoardLink label={secondary.label} onPress={secondary.onPress} />
+      </View>
     </AuthScreen>
   );
 }

@@ -38,11 +38,11 @@ export function ChiggyCard({ name }: { name: string | null | undefined }) {
       <View style={s.actions}>
         {needs > 0 ? (
           <Tappable onPress={() => router.push("/trades")} accessibilityRole="button" style={[s.btn, s.primary]} pressedStyle={{ opacity: 0.85 }}>
-            <Text style={[s.btnText, { color: rd.white }]}>{needs === 1 ? "See offer" : "See offers"}</Text>
+            <Text style={s.btnText}>{needs === 1 ? "See offer" : "See offers"}</Text>
           </Tappable>
         ) : (
           <Tappable onPress={() => router.push("/marketplace")} accessibilityRole="button" style={[s.btn, s.primary]} pressedStyle={{ opacity: 0.85 }}>
-            <Text style={[s.btnText, { color: rd.white }]}>Browse Market</Text>
+            <Text style={s.btnText}>Browse Market</Text>
           </Tappable>
         )}
         <Tappable onPress={() => router.push("/quests")} accessibilityRole="button" style={[s.btn, s.secondary]} pressedStyle={{ opacity: 0.85 }}>
@@ -76,8 +76,8 @@ const s = StyleSheet.create({
   body: { fontFamily: rf.regular, fontSize: 13.5, color: rd.ink2, marginTop: 4, maxWidth: 220 },
   actions: { flexDirection: "row", gap: 8, marginTop: 12, zIndex: 1 },
   btn: { borderRadius: 8, paddingVertical: 7, paddingHorizontal: 12 },
-  primary: { backgroundColor: rd.green },
-  secondary: { backgroundColor: rd.control },
+  primary: { backgroundColor: rd.yellow },
+  secondary: { backgroundColor: rd.white, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8", paddingVertical: 5.5 },
   btnText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
   duck: { position: "absolute", right: -10, bottom: -26, width: 128, height: 140 },
 });

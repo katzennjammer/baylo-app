@@ -1,18 +1,18 @@
 import { forwardRef, useRef, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   Text,
   TextInput,
   View,
+  type ImageSourcePropType,
   type TextInputProps,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 
 import { Tappable } from "./Tappable";
 import { ApiUrlGear } from "./ApiUrlGear";
 import { rd, rf } from "../theme/redesign";
+import { CHIGGY, DASH, Highlight, MINT, MINT_INK, PAPER_INK2, PaperBack, PaperCard, StickerBadge, Ticket, dashedField } from "./paper-kit";
 
 /**
  * Phase 9 (30 Nov 2026): the sign-in boards (Login, LoginEmail, Register,
@@ -24,66 +24,29 @@ import { rd, rf } from "../theme/redesign";
  * one card of fields, a Personal / Shop switch).
  */
 
-/** The board's sheet rides 18px up over the band, with 20px corners. */
-export const BOARD_SHEET = { overlap: 18, radius: 20, padX: 16, padTop: 18, gap: 12 } as const;
+/** Style C: the sheet starts where the band ends; 16px sides. */
+export const BOARD_SHEET = { overlap: 0, radius: 0, padX: 16, padTop: 14, gap: 12 } as const;
 
-/** Band heights, from the boards. */
+/**
+ * Band heights on the paper (style C, 2 Dec 2026): the room the sticker badge,
+ * the title and the line under it take above the fields.
+ */
 export const boardBand = {
-  signIn: 470,
-  logIn: 200,
-  register: 170,
-  verify: 230,
+  signIn: 400,
+  logIn: 300,
+  register: 168,
+  verify: 290,
 } as const;
 
 /* ─────────────────────────────── the band ─────────────────────────────── */
 
-function BandTop({ children }: { children: ReactNode }) {
-  const insets = useSafeAreaInsets();
-  return (
-    <View
-      style={{
-        position: "absolute",
-        top: Math.max(12, insets.top + 6),
-        left: 10,
-        right: 12,
-        height: 40,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 8,
-      }}
-    >
-      {children}
-    </View>
-  );
-}
-
-function BandBack({ onPress, label = "Back" }: { onPress: () => void; label?: string }) {
-  return (
-    <Tappable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={6}
-      style={{
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: "rgba(255,255,255,0.9)",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-        <Path d="M15 5l-7 7 7 7" stroke={rd.ink} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
-      </Svg>
-    </Tappable>
-  );
-}
-
 /**
- * Title and one line under it, in the band's bottom-left. A back button and a
+ * Title and one line under it, under Chiggy's sticker badge. A back link and a
  * step pill ride along the top when given. The server gear stays (dev builds
  * only) so the API address can still be set from Expo Go.
+ *
+ * `layout="row"` puts a small badge beside the title (the long forms);
+ * `"center"` stacks a bigger one above it.
  */
 export function BoardBand({
   title,
@@ -91,55 +54,97 @@ export function BoardBand({
   onBack,
   backLabel,
   step,
+  mascot,
+  layout,
+  badgeColor,
+  badgeExtra,
 }: {
   title: string;
   sub?: string;
   onBack?: () => void;
   backLabel?: string;
   step?: string;
+  mascot?: ImageSourcePropType;
+  layout?: "row" | "center";
+  badgeColor?: string;
+  badgeExtra?: ReactNode;
 }) {
+  const row = (layout ?? (step ? "row" : "center")) === "row";
   return (
-    <>
-      <BandTop>
-        {onBack ? <BandBack onPress={onBack} label={backLabel} /> : null}
+    <View style={{ flex: 1, paddingHorizontal: 18 }}>
+      <View style={{ height: 40, flexDirection: "row", alignItems: "center" }}>
+        {onBack ? <PaperBack onPress={onBack} label={backLabel} /> : null}
         <View style={{ flex: 1 }} />
-        {step ? (
-          <View style={{ backgroundColor: "rgba(0,0,0,0.25)", paddingHorizontal: 9, paddingVertical: 4, borderRadius: 99 }}>
-            <Text style={{ fontFamily: rf.bold, fontSize: 12, color: "#fff" }}>{step}</Text>
-          </View>
-        ) : null}
         <ApiUrlGear variant="band" />
-      </BandTop>
-      <View style={{ position: "absolute", left: 18, right: 18, bottom: BOARD_SHEET.overlap + 12 }}>
-        <Text style={{ fontFamily: rf.bold, fontSize: 24, lineHeight: 28, color: "#fff" }}>{title}</Text>
-        {sub ? (
-          <Text style={{ fontFamily: rf.regular, fontSize: 13.5, lineHeight: 19, color: "rgba(255,255,255,0.9)", marginTop: 3 }}>
-            {sub}
-          </Text>
-        ) : null}
       </View>
-    </>
+      {row ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 8 }}>
+          <StickerBadge source={mascot ?? CHIGGY.cheer} size={92} color={badgeColor} extra={badgeExtra} />
+          <View style={{ flex: 1 }}>
+            {step ? <StepPill label={step} /> : null}
+            <Text style={{ fontFamily: rf.display, fontSize: 23, lineHeight: 27, color: rd.ink }}>{title}</Text>
+            {sub ? <Text style={{ fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: PAPER_INK2, marginTop: 4 }}>{sub}</Text> : null}
+          </View>
+        </View>
+      ) : (
+        <View style={{ alignItems: "center" }}>
+          <StickerBadge source={mascot ?? CHIGGY.wave} size={140} color={badgeColor} extra={badgeExtra} style={{ marginTop: 4 }} />
+          {step ? <View style={{ marginTop: 10 }}><StepPill label={step} /></View> : null}
+          <Text style={{ fontFamily: rf.display, fontSize: 26, lineHeight: 31, color: rd.ink, textAlign: "center", marginTop: 10 }}>{title}</Text>
+          {sub ? (
+            <Text style={{ fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: PAPER_INK2, textAlign: "center", marginTop: 6, paddingHorizontal: 12 }}>{sub}</Text>
+          ) : null}
+        </View>
+      )}
+    </View>
   );
 }
 
-/** The sign-in board's band: the big wordmark and the promise under it. */
+function StepPill({ label }: { label: string }) {
+  return (
+    <View style={{ alignSelf: "flex-start", backgroundColor: MINT, borderRadius: 4, paddingHorizontal: 7, paddingVertical: 1, marginBottom: 4 }}>
+      <Text style={{ fontFamily: rf.bold, fontSize: 11, letterSpacing: 0.6, color: MINT_INK }}>{label.toUpperCase()}</Text>
+    </View>
+  );
+}
+
+/** The sign-in board's band: Chiggy waving on the badge, the Baylo sticker, the welcome. */
 export function BoardHero() {
   return (
-    <>
-      <BandTop>
-        <View style={{ flex: 1 }} />
+    <View style={{ flex: 1, alignItems: "center", paddingHorizontal: 18 }}>
+      <View style={{ height: 40, flexDirection: "row", alignSelf: "stretch", alignItems: "center", justifyContent: "flex-end" }}>
         <ApiUrlGear variant="band" />
-      </BandTop>
-      <View style={{ position: "absolute", left: 22, right: 22, bottom: BOARD_SHEET.overlap + 16 }}>
-        <Text style={{ fontFamily: rf.display, fontSize: 40, letterSpacing: -1, color: "#fff" }}>
-          Baylo<Text style={{ color: rd.yellow }}>.</Text>
-        </Text>
-        <Text style={{ fontFamily: rf.semi, fontSize: 17, color: "#fff", marginTop: 2 }}>Buy less, Baylo.</Text>
-        <Text style={{ fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: "rgba(255,255,255,0.9)", marginTop: 4 }}>
-          Trade what you have for what you need — no cash, no fees, just neighbours in Cebu.
-        </Text>
       </View>
-    </>
+      <View style={{ width: 230, height: 250 }}>
+        <StickerBadge source={CHIGGY.wave} size={230} />
+        <View
+          style={{
+            position: "absolute",
+            left: 41,
+            bottom: 0,
+            backgroundColor: rd.yellow,
+            paddingHorizontal: 16,
+            paddingVertical: 2,
+            borderRadius: 6,
+            transform: [{ rotate: "-4deg" }],
+            shadowColor: "#000",
+            shadowOpacity: 0.15,
+            shadowRadius: 0,
+            shadowOffset: { width: 0, height: 4 },
+            elevation: 3,
+          }}
+        >
+          <Text style={{ fontFamily: rf.display, fontSize: 34, color: rd.ink }}>
+            Baylo<Text style={{ color: "#1f8a3a" }}>.</Text>
+          </Text>
+        </View>
+      </View>
+      <View style={{ flexDirection: "row", marginTop: 14, alignItems: "flex-end" }}>
+        <Text style={{ fontFamily: rf.display, fontSize: 28, color: rd.ink }}>Welcome to </Text>
+        <Highlight style={{ fontFamily: rf.display, fontSize: 28, color: rd.ink }}>Baylo</Highlight>
+      </View>
+      <Text style={{ fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: PAPER_INK2, marginTop: 6 }}>Sign in to start trading.</Text>
+    </View>
   );
 }
 
@@ -152,60 +157,14 @@ type ButtonProps = {
   disabled?: boolean;
 };
 
-/** Green. The one thing each screen wants you to do. */
+/** The yellow ticket. The one thing each screen wants you to do. */
 export function BoardPrimary({ label, onPress, busy, disabled }: ButtonProps) {
-  const off = disabled || busy;
-  return (
-    <Tappable
-      onPress={off ? undefined : onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!off, busy: !!busy }}
-      style={{
-        backgroundColor: rd.green,
-        opacity: disabled && !busy ? 0.5 : 1,
-        borderRadius: 12,
-        minHeight: 50,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingHorizontal: 14,
-      }}
-    >
-      {busy ? (
-        <ActivityIndicator color="#fff" />
-      ) : (
-        <Text style={{ fontFamily: rf.bold, fontSize: 15.5, color: "#fff" }}>{label}</Text>
-      )}
-    </Tappable>
-  );
+  return <Ticket label={label} onPress={onPress} busy={busy} disabled={disabled} />;
 }
 
-/** Pale grey-green. The second way forward. */
+/** The white ticket. The second way forward. */
 export function BoardSecondary({ label, onPress, busy, disabled }: ButtonProps) {
-  const off = disabled || busy;
-  return (
-    <Tappable
-      onPress={off ? undefined : onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!off, busy: !!busy }}
-      style={{
-        backgroundColor: rd.control,
-        opacity: disabled && !busy ? 0.5 : 1,
-        borderRadius: 12,
-        minHeight: 48,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingHorizontal: 14,
-      }}
-    >
-      {busy ? (
-        <ActivityIndicator color={rd.ink} />
-      ) : (
-        <Text style={{ fontFamily: rf.bold, fontSize: 15, color: rd.ink }}>{label}</Text>
-      )}
-    </Tappable>
-  );
+  return <Ticket label={label} onPress={onPress} busy={busy} disabled={disabled} tone="white" height={50} />;
 }
 
 /** Google's four-colour G, as their brand terms ask for on this button. */
@@ -220,37 +179,22 @@ export function GoogleG({ size = 18 }: { size?: number }) {
   );
 }
 
-/** White with a hairline, and the G. */
+/** The white ticket with Google's G. */
 export function BoardGoogle({ onPress, busy, disabled, label = "Continue with Google" }: Omit<ButtonProps, "label"> & { label?: string }) {
-  const off = disabled || busy;
   return (
-    <Tappable
-      onPress={off ? undefined : onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!off, busy: !!busy }}
-      style={{
-        borderWidth: 1,
-        borderColor: rd.chipLine,
-        borderRadius: 12,
-        minHeight: 48,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 10,
-        opacity: disabled && !busy ? 0.5 : 1,
-        backgroundColor: "#fff",
-      }}
-    >
-      {busy ? (
-        <ActivityIndicator color={rd.ink} />
-      ) : (
-        <>
-          <GoogleG />
-          <Text style={{ fontFamily: rf.bold, fontSize: 15, color: rd.ink }}>{label}</Text>
-        </>
-      )}
-    </Tappable>
+    <Ticket
+      label={label}
+      onPress={onPress}
+      busy={busy}
+      disabled={disabled}
+      tone="white"
+      height={52}
+      icon={
+        <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: "#fff", borderWidth: 1.5, borderColor: DASH, alignItems: "center", justifyContent: "center" }}>
+          <GoogleG size={14} />
+        </View>
+      }
+    />
   );
 }
 
@@ -285,9 +229,9 @@ export function BoardLink({
 export function BoardDivider({ label }: { label: string }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <View style={{ flex: 1, height: 1, backgroundColor: rd.line }} />
-      <Text style={{ fontFamily: rf.regular, fontSize: 13, color: "#8a8f85" }}>{label}</Text>
-      <View style={{ flex: 1, height: 1, backgroundColor: rd.line }} />
+      <View style={{ flex: 1, borderTopWidth: 1.5, borderStyle: "dashed", borderColor: "#d9cfb8" }} />
+      <Text style={{ fontFamily: rf.regular, fontSize: 12, color: "#8c8a7e" }}>{label}</Text>
+      <View style={{ flex: 1, borderTopWidth: 1.5, borderStyle: "dashed", borderColor: "#d9cfb8" }} />
     </View>
   );
 }
@@ -330,7 +274,7 @@ export function BoardSegment<T extends string>({
   disabled?: boolean;
 }) {
   return (
-    <View style={{ flexDirection: "row", backgroundColor: rd.lineSoft, borderRadius: 12, padding: 4 }} accessibilityRole="tablist">
+    <View style={{ flexDirection: "row", backgroundColor: "#fff", borderRadius: 12, padding: 4 }} accessibilityRole="tablist">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -345,10 +289,7 @@ export function BoardSegment<T extends string>({
               paddingVertical: 9,
               borderRadius: 9,
               alignItems: "center",
-              backgroundColor: on ? "#fff" : "transparent",
-              ...(on
-                ? { shadowColor: "#12140f", shadowOpacity: 0.12, shadowRadius: 2, shadowOffset: { width: 0, height: 1 }, elevation: 1 }
-                : null),
+              backgroundColor: on ? rd.yellow : "transparent",
             }}
           >
             <Text style={{ fontFamily: on ? rf.bold : rf.semi, fontSize: 14, color: on ? rd.ink : rd.ink2 }}>{o.label}</Text>
@@ -361,17 +302,15 @@ export function BoardSegment<T extends string>({
 
 /* ─────────────────────────── one card of fields ───────────────────────── */
 
-/** The rounded box the fields sit in, with hairlines between them. */
+/** The white card the fields sit in; each field is its own dashed box. */
 export function BoardCard({ children }: { children: ReactNode }) {
   const rows = (Array.isArray(children) ? children : [children]).filter(Boolean);
   return (
-    <View style={{ borderWidth: 1, borderColor: rd.line, borderRadius: 14, overflow: "hidden", backgroundColor: "#fff" }}>
+    <PaperCard>
       {rows.map((row, i) => (
-        <View key={i} style={i > 0 ? { borderTopWidth: 1, borderTopColor: rd.lineSoft } : undefined}>
-          {row}
-        </View>
+        <View key={i}>{row}</View>
       ))}
-    </View>
+    </PaperCard>
   );
 }
 
@@ -408,10 +347,17 @@ export const BoardInput = forwardRef<
   return (
     <Pressable
       onPress={() => inner.current?.focus()}
-      style={{ paddingHorizontal: 14, paddingVertical: 9, flexDirection: "row", alignItems: "center", backgroundColor: error ? "#fdf6f4" : "#fff" }}
+      style={{ paddingVertical: 6 }}
     >
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: focused ? rf.semi : rf.regular, fontSize: 12, color: labelColor }}>{label}</Text>
+      <Text style={{ fontFamily: rf.bold, fontSize: 12, color: labelColor, marginBottom: 4 }}>{label}</Text>
+      <View
+        style={[
+          dashedField,
+          { minHeight: 42, paddingHorizontal: 12, flexDirection: "row", alignItems: "center" },
+          focused && { borderColor: "#c9a42a", backgroundColor: "#fff" },
+          !!error && { borderColor: rd.redLine, backgroundColor: "#fdf6f4" },
+        ]}
+      >
         <TextInput
           ref={(node) => {
             inner.current = node;
@@ -427,11 +373,9 @@ export const BoardInput = forwardRef<
             setFocused(false);
             onBlur?.(e);
           }}
-          style={[{ fontFamily: rf.regular, fontSize: 15, color: rd.ink, paddingVertical: 0, marginTop: 2, minHeight: 22 }, style]}
+          style={[{ flex: 1, fontFamily: rf.regular, fontSize: 15, color: rd.ink, paddingVertical: 8 }, style]}
           {...input}
         />
-        <Under hint={hint} error={error} />
-      </View>
       {matched ? (
         <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" accessibilityLabel="Passwords match">
           <Path d="M5 12.5l4.5 4.5L19 7.5" stroke={rd.green} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
@@ -441,6 +385,8 @@ export const BoardInput = forwardRef<
           <Text style={{ fontFamily: rf.semi, fontSize: 13, color: rd.green }}>{reveal.visible ? "Hide" : "Show"}</Text>
         </Tappable>
       ) : null}
+      </View>
+      <Under hint={hint} error={error} />
     </Pressable>
   );
 });
@@ -471,20 +417,26 @@ export function BoardPickRow({
       accessibilityRole="button"
       accessibilityLabel={`${label}. ${value ?? placeholder}`}
       accessibilityHint="Opens a picker"
-      style={{ paddingHorizontal: 14, paddingVertical: 9, flexDirection: "row", alignItems: "center", backgroundColor: error ? "#fdf6f4" : "#fff" }}
+      style={{ paddingVertical: 6 }}
     >
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: rf.regular, fontSize: 12, color: error ? rd.red : rd.muted }}>{label}</Text>
-        <Text style={{ fontFamily: rf.regular, fontSize: 15, color: value ? rd.ink : "#9aa094", marginTop: 2 }} numberOfLines={1}>
+      <Text style={{ fontFamily: rf.bold, fontSize: 12, color: error ? rd.red : rd.muted, marginBottom: 4 }}>{label}</Text>
+      <View
+        style={[
+          dashedField,
+          { minHeight: 42, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 8 },
+          !!error && { borderColor: rd.redLine, backgroundColor: "#fdf6f4" },
+        ]}
+      >
+        <Text style={{ flex: 1, fontFamily: rf.regular, fontSize: 15, color: value ? rd.ink : "#9aa094" }} numberOfLines={1}>
           {value ?? placeholder}
         </Text>
-        <Under hint={hint} error={error} />
+        {trailing ?? (
+          <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+            <Path d="M9 5l7 7-7 7" stroke="#8a8f85" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+          </Svg>
+        )}
       </View>
-      {trailing ?? (
-        <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-          <Path d="M9 5l7 7-7 7" stroke="#8a8f85" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
-        </Svg>
-      )}
+      <Under hint={hint} error={error} />
     </Tappable>
   );
 }

@@ -42,7 +42,8 @@ import { color as base, font, textStyle } from "./tokens";
 export const offerColor = {
   /* 1.1 Surfaces */
   /** Every screen background, sheet and bottom bar. */
-  paper: base.surface, // #FAFAF7
+  /** Style C paper (3 Dec 2026), the same cream as src/components/paper-kit.tsx. */
+  paper: "#fbf7ee",
   /** Disabled row fill (the unverified DPA row), collapsed History row. */
   sunk: "#F5F4EE",
   /** Keyboard suggestion chips, drag handle track, inert fills. */

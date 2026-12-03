@@ -314,6 +314,16 @@ export const reach = {
   routeTradeUpSub:
     "An offer can go one bracket up at a time. A trade or two near your own value moves the line.",
   footnote: "This listing is outside your current reach. Trade closer to what you own first.",
+  /** The taped note's heading (round 2, 3 Dec 2026): `3 brackets past your reach`. */
+  noteHeading: (above: number) => `${bracketsWord(above)} past your reach`,
+  /** The note's two lines: your highest item and its reach, then this listing. */
+  noteBody: (highestTitle: string, highestBracket: number, reachTo: number, listingBracket: number) =>
+    `Your highest item, the ${highestTitle} (${bracketLabel(highestBracket)}), can be offered up to ` +
+    `${bracketLabel(reachTo)}. This listing is ${bracketLabel(listingBracket)}.`,
+  /** The ruler's legend. */
+  legendMine: "yours",
+  legendReach: "you can reach",
+  legendListing: "this listing",
   button: "Offer a trade",
 } as const;
 

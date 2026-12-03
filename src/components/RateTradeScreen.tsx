@@ -25,8 +25,11 @@ import { SwapIcon } from "./icons";
 import { RdBack } from "./market/glyphs";
 import { tradeSides } from "./trades/present";
 import { rd, rf } from "../theme/redesign";
+import { Ticket } from "./paper-kit";
 
 const labels = ["", "Poor", "Fair", "Good", "Great", "Excellent"];
+/** Waits between refetches while a just-finished trade is not in history yet. */
+const MISSING_RETRY_DELAYS = [0, 1000, 2000, 3000, 4000, 5000];
 
 export default function RateTradeScreen() {
   const router = useRouter();
@@ -41,7 +44,6 @@ export default function RateTradeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState(false);
   const [checkedMissingTradeId, setCheckedMissingTradeId] = useState<string | null>(null);
-  const missingTradeRefreshId = useRef<string | null>(null);
 
   const colors = useMemo(
     () => dark
@@ -75,20 +77,25 @@ export default function RateTradeScreen() {
   const trade = history.data?.trades.find((item) => item.id === id) ?? null;
   const partnerName = trade?.counterparty.name ?? "your trading partner";
 
+  // The last code can land BEFORE the trade is COMPLETED: the swap codes are
+  // marked used first, then the completion transaction runs (rewards, items,
+  // messages). The partner's screen sees "both codes used", opens this screen,
+  // and the history list does not have the trade yet. One refetch was not
+  // enough (3 Dec 2026, "Trade details unavailable" right after a swap), so it
+  // keeps asking for about 15 seconds before it says the trade is missing.
+  const missingAttempts = useRef<{ id: string; count: number } | null>(null);
   useEffect(() => {
-    if (
-      !id ||
-      !history.data ||
-      trade ||
-      history.isFetching ||
-      history.isError ||
-      missingTradeRefreshId.current === id
-    ) {
+    if (!id || !history.data || trade || history.isFetching || history.isError) return;
+    if (missingAttempts.current?.id !== id) missingAttempts.current = { id, count: 0 };
+    const attempt = missingAttempts.current;
+    if (attempt.count >= MISSING_RETRY_DELAYS.length) {
+      setCheckedMissingTradeId(id);
       return;
     }
-
-    missingTradeRefreshId.current = id;
-    void history.refetch().then(() => setCheckedMissingTradeId(id));
+    const delay = MISSING_RETRY_DELAYS[attempt.count]!;
+    attempt.count += 1;
+    const timer = setTimeout(() => void history.refetch(), delay);
+    return () => clearTimeout(timer);
   }, [history.data, history.isError, history.isFetching, history.refetch, id, trade]);
 
   function goBack() {
@@ -219,7 +226,7 @@ export default function RateTradeScreen() {
               accessibilityLabel={`${value} star${value === 1 ? "" : "s"}`}
               style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
             >
-              <Ionicons name={value <= shown ? "star" : "star-outline"} size={36} color={value <= shown ? rd.gold : "#c9d1c3"} />
+              <Ionicons name={value <= shown ? "star" : "star-outline"} size={36} color={value <= shown ? "#e2a400" : "#c9d1c3"} />
             </Pressable>
           ))}
         </View>
@@ -272,18 +279,15 @@ export default function RateTradeScreen() {
 
       <View style={[r.bar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         {alreadyRated ? (
-          <Pressable onPress={goBack} style={[r.btn, { backgroundColor: rd.control }]} accessibilityRole="button">
-            <Text style={[r.btnText, { color: rd.ink }]}>Back</Text>
-          </Pressable>
+          <Ticket label="Back" tone="white" onPress={goBack} height={50} cutFrom={rd.white} />
         ) : (
-          <Pressable
+          <Ticket
+            label={submit.isPending ? "Sending…" : "Submit review"}
             onPress={submitReview}
             disabled={submit.isPending || stars === 0}
-            style={[r.btn, { backgroundColor: rd.green, opacity: stars > 0 ? 1 : 0.5 }]}
-            accessibilityRole="button"
-          >
-            <Text style={[r.btnText, { color: rd.white }]}>{submit.isPending ? "Sending…" : "Submit review"}</Text>
-          </Pressable>
+            height={50}
+            cutFrom={rd.white}
+          />
         )}
       </View>
     </View>
@@ -318,7 +322,7 @@ const r = StyleSheet.create({
   tagOn: { backgroundColor: rd.ink, borderColor: rd.ink },
   tagText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
   label: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
-  field: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 10, padding: 12, minHeight: 64, fontFamily: rf.regular, fontSize: 14.5, color: rd.ink },
+  field: { borderRadius: 10, padding: 12, minHeight: 64, fontFamily: rf.regular, fontSize: 14.5, color: rd.ink, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8", backgroundColor: "#fffdf6" },
   foot: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, textAlign: "center" },
   error: { fontFamily: rf.semi, fontSize: 13.5, color: rd.red, textAlign: "center" },
   bar: { paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: rd.line, gap: 8 },

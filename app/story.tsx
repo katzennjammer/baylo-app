@@ -16,7 +16,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { CloseIcon, ImageIcon, KebabIcon, SwapIcon } from "../src/components/icons";
+import { CloseIcon, ImageIcon, KebabIcon } from "../src/components/icons";
+import { Ticket } from "../src/components/paper-kit";
+import { useListingPlace } from "../src/lib/listing-distance";
+import { bracketLabel, bracketOf } from "../src/lib/brackets";
 import { Tappable } from "../src/components/Tappable";
 import { CountdownPill } from "../src/components/CountdownPill";
 import { ReportSheet } from "../src/components/ReportSheet";
@@ -276,6 +279,9 @@ export default function StoryViewer() {
   const [sentNote, setSentNote] = useState<string | null>(null);
   const { keyboardUp, imeHeight } = useKeyboardState();
   const { height } = useWindowDimensions();
+  // Round 3 (john, 3 Dec 2026): the polaroid sits in the middle of the free
+  // space between the author row and the bottom block, so it is measured.
+  const [bottomH, setBottomH] = useState(0);
 
   const openMenu = () => {
     if (!story || !author) return;
@@ -390,10 +396,12 @@ export default function StoryViewer() {
           // cropped a landscape shot and blew it up about three times on a
           // tall phone, which is what made stories look blurry. The blurred
           // copy keeps the no-black-bands look.
+          // Round 2 (john, 3 Dec 2026): the listing as a taped polaroid over
+          // a blurred copy of its photo, with its bracket, place and a See
+          // listing ticket, in place of the bare full-screen photo.
           <>
             <Image source={{ uri: sizedImage(cover, "thumb") }} contentFit="cover" blurRadius={40} style={StyleSheet.absoluteFill} />
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.25)" }]} />
-            <Image source={{ uri: sizedImage(cover, "full") }} contentFit="contain" style={StyleSheet.absoluteFill} transition={120} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.3)" }]} />
           </>
         ) : (
           <View style={[StyleSheet.absoluteFill, s.noPhoto]}>
@@ -413,6 +421,8 @@ export default function StoryViewer() {
             else close();
           }}
         />
+
+        <StoryPolaroid item={item} width={width} from={insets.top + 70} to={height - (bottomH || 160)} />
 
         {/* ── top: progress, author, menu, close ── */}
         <View style={[s.top, { paddingTop: insets.top + 8 }]} pointerEvents="box-none">
@@ -476,7 +486,13 @@ export default function StoryViewer() {
         ) : null}
 
         {/* ── bottom: caption, reactions + Swap, reply ── */}
-        <View style={[s.bottom, { paddingBottom: (keyboardUp ? imeHeight : insets.bottom) + 18 }]} pointerEvents="box-none">
+        <View
+          style={[s.bottom, { paddingBottom: (keyboardUp ? imeHeight : insets.bottom) + 18 }]}
+          pointerEvents="box-none"
+          onLayout={(e) => {
+            if (!keyboardUp) setBottomH(e.nativeEvent.layout.height);
+          }}
+        >
           {story.caption && !captionAt ? (
             <Text style={s.captionText} pointerEvents="none">{story.caption}</Text>
           ) : null}
@@ -493,9 +509,7 @@ export default function StoryViewer() {
                   {typeof story.seenBy === "number" ? (story.seenBy === 0 ? "No views yet" : `Seen by ${story.seenBy}`) : "Your story"}
                 </Text>
               </View>
-              <Tappable onPress={openListing} accessibilityRole="button" style={s.viewPill} pressedStyle={s.iconPressed}>
-                <Text style={s.viewPillText}>View listing</Text>
-              </Tappable>
+              <Ticket label="See listing" onPress={openListing} height={44} cutFrom="#3a3a33" style={{ marginLeft: "auto", paddingHorizontal: 26 }} textStyle={{ fontSize: 15 }} />
             </View>
           ) : (
             <>
@@ -507,10 +521,7 @@ export default function StoryViewer() {
                     </Tappable>
                   ))}
                   {item.status === "AVAILABLE" && !item.hiddenByModerator ? (
-                    <Tappable onPress={openListing} accessibilityRole="button" accessibilityLabel={`Offer a swap for ${item.title}`} style={s.swap} pressedStyle={{ opacity: 0.85 }}>
-                      <SwapIcon size={18} stroke={2.2} color="#ffffff" />
-                      <Text style={s.swapText}>Swap</Text>
-                    </Tappable>
+                    <Ticket label="See listing" onPress={openListing} accessibilityLabel={`See the listing for ${item.title}`} height={44} cutFrom="#3a3a33" style={{ flex: 1 }} textStyle={{ fontSize: 15 }} />
                   ) : null}
                 </View>
               ) : null}
@@ -555,6 +566,27 @@ export default function StoryViewer() {
   );
 }
 
+/** The shared listing as a taped polaroid. Taps fall through to the story's gesture layer. */
+function StoryPolaroid({ item, width, from, to }: { item: StoryAuthor["stories"][number]["item"]; width: number; from: number; to: number }) {
+  const place = useListingPlace(item);
+  const cover = item.images[0];
+  const [h, setH] = useState(0);
+  // As wide as fits, but short enough to leave the free space a margin.
+  const w = Math.max(160, Math.min(300, Math.round(width * 0.8), Math.round(to - from - 90)));
+  const top = h ? Math.max(from, from + (to - from - h) / 2) : from;
+  const line = [item.valueLeaves !== null ? bracketLabel(bracketOf(item.valueLeaves)) : item.categoryLabel, place].filter(Boolean).join(" · ");
+  return (
+    <View pointerEvents="none" onLayout={(e) => setH(e.nativeEvent.layout.height)} style={[s.pol, { width: w, top, left: (width - w) / 2, opacity: h ? 1 : 0 }]}>
+      <View style={s.polTape} />
+      <View style={[s.polPhoto, { height: w - 16 }]}>
+        {cover ? <Image source={{ uri: sizedImage(cover, "card") }} contentFit="cover" style={StyleSheet.absoluteFill} transition={120} /> : null}
+      </View>
+      <Text style={s.polTitle} numberOfLines={1}>{item.title}</Text>
+      {line ? <Text style={s.polSub} numberOfLines={1}>{line}</Text> : null}
+    </View>
+  );
+}
+
 /** The first story this viewer has not seen, else the first. */
 function firstUnseen(author: StoryAuthor | undefined): number {
   if (!author) return 0;
@@ -581,16 +613,17 @@ const s = StyleSheet.create({
   reactRow: { flexDirection: "row", gap: 8 },
   react: { width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(255,255,255,0.16)", alignItems: "center", justifyContent: "center" },
   reactGlyph: { fontSize: 22 },
-  swap: { flex: 1, height: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, backgroundColor: rd.green, borderRadius: 999 },
-  swapText: { fontFamily: rf.bold, fontSize: 14.5, color: "#ffffff" },
+  pol: { position: "absolute", backgroundColor: "#ffffff", padding: 8, paddingBottom: 12, borderRadius: 3, transform: [{ rotate: "-3deg" }], shadowColor: "#000", shadowOpacity: 0.3, shadowRadius: 14, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
+  polTape: { position: "absolute", top: -10, left: "50%", marginLeft: -34, width: 68, height: 20, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  polPhoto: { backgroundColor: color.control, overflow: "hidden" },
+  polTitle: { fontFamily: rf.bold, fontSize: 16, color: rd.ink, marginTop: 9 },
+  polSub: { fontFamily: rf.regular, fontSize: 12, color: rd.muted, marginTop: 1 },
   replyRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   replyInput: { flex: 1, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.7)", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, fontFamily: rf.regular, fontSize: 14, color: "#ffffff" },
   sendBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   sentNote: { alignSelf: "center", fontFamily: rf.semi, fontSize: 13, color: "#ffffff", backgroundColor: "rgba(0,0,0,0.5)", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, overflow: "hidden" },
   ownRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   seenText: { fontFamily: rf.semi, fontSize: 13, color: "#ffffff" },
-  viewPill: { marginLeft: "auto", backgroundColor: "#ffffff", borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
-  viewPillText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
   seenBy: { alignSelf: "flex-start", marginBottom: 8, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: "rgba(20,20,15,0.55)" },
   root: { flex: 1, backgroundColor: color.ink },
   stage: { flex: 1 },

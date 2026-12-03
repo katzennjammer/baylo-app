@@ -5,7 +5,8 @@ import { sizedImage } from "../../media/image-url";
 
 import type { ActiveTrade, LiveOffer } from "../../api/types";
 import { Tappable } from "../Tappable";
-import { ChevronRightIcon } from "../icons";
+import { SwapIcon } from "../icons";
+import { NOTE, Stamp, Ticket } from "../paper-kit";
 import * as copy from "../trades/copy";
 import * as present from "../trades/present";
 import type { CardSide } from "../trades/present";
@@ -97,6 +98,8 @@ export function ChatOfferCard({
         ? { label: copy.chatOffer.accepted, tone: "green" }
         : effective === "DECLINED"
           ? { label: copy.chatOffer.declined, tone: "grey" }
+          : effective === "COUNTERED"
+            ? { label: mine ? `${partner} countered this offer` : "You countered this offer", tone: "grey" }
           : { label: sentenceCase(effective), tone: "grey" };
 
   const pendingDecision = canDecide && !flow.decided;
@@ -106,32 +109,61 @@ export function ChatOfferCard({
   const tone = flow.unavailable ? rd.muted : chip.tone === "green" ? rd.green : chip.tone === "amber" ? "#b8860b" : rd.muted;
 
   /*
-   * Redesign (Nov 2026): a deal card, like the trade room's strip. Both
-   * photos, "X for Y", where it stands, the note; and when it is yours to
-   * answer, one green "Review offer" that opens the compare screen, where
-   * Accept and Decline live with the full facts.
+   * Board 7 (3 Dec 2026): a taped note. What it is on top, both items as
+   * polaroids around a swap disc, one sentence, where it stands, then a
+   * ticket: See offer while it is yours to answer, Open trade once settled.
    */
+  const get = short(sides.get.title);
+  const give = short(sides.give.title);
+  // Round 3 (john, 3 Dec 2026): a counter says so on both sides. The
+  // counter is a new offer the other way round; the one it answered shows
+  // a COUNTERED stamp.
+  const isCounter = !!live?.counterOf;
+  const countered = effective === "COUNTERED";
+  const sentence = isCounter
+    ? mine
+      ? `You sent a counter-offer: your ${lowerFirst(give)} for ${partner}'s ${lowerFirst(get)}`
+      : `${partner} countered: they'd rather have your ${lowerFirst(give)}`
+    : mine
+      ? `You offered your ${lowerFirst(give)} for ${partner}'s ${lowerFirst(get)}`
+      : `${partner} sent an offer on your ${lowerFirst(give)}`;
+  // "Bracket 2 for 2 · no fee": the offered item's bracket, then the
+  // listing's, then who pays the bridging fee. Both brackets come with the
+  // live offer, so the line shows only while it is pending.
+  const fee = live?.bridgeFeeLeaves
+    ? (live.bridgeFeePayer === "proposer") === mine
+      ? `you pay ${live.bridgeFeeLeaves} points`
+      : `${partner} pays ${live.bridgeFeeLeaves} points`
+    : "no fee";
+  const bracketLine =
+    live && live.offeredBracket != null && live.targetBracket != null ? `Bracket ${live.offeredBracket} for ${live.targetBracket} · ${fee}` : null;
+  const kicker = isCounter
+    ? pendingDecision && !flow.unavailable ? "NEW COUNTER-OFFER" : mine ? "YOUR COUNTER" : "COUNTER-OFFER"
+    : pendingDecision && !flow.unavailable ? "NEW OFFER" : mine ? "YOUR OFFER" : "OFFER";
   return (
     <View style={s.card}>
+      <View style={s.tape} />
+      {countered ? <Stamp label="COUNTERED" color={rd.red} rotate={8} style={s.stamp} /> : null}
       <Tappable
         onPress={toTrade ? () => onOpenTrade(toTrade) : onOpen}
         accessibilityRole="button"
-        accessibilityLabel={`${mine ? copy.chatOffer.fromYou : copy.chatOffer.from(partner)}. ${chip.label}. Open`}
+        accessibilityLabel={`${sentence}. ${chip.label}. Open`}
         pressedStyle={{ opacity: 0.85 }}
-        style={s.head}
+        style={{ alignItems: "center" }}
       >
-        <View style={s.thumb}>
-          {sides.give.image ? <Image source={{ uri: sizedImage(sides.give.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+        <Text style={s.kicker}>{kicker}</Text>
+        <View style={s.pair}>
+          <Polaroid image={sides.get.image} label={get} tilt="-5deg" />
+          <View style={s.swap}>
+            <SwapIcon size={14} stroke={2.6} color={rd.white} />
+          </View>
+          <Polaroid image={sides.give.image} label={`Your ${lowerFirst(give)}`} tilt="4deg" />
         </View>
-        <View style={s.thumb}>
-          {sides.get.image ? <Image source={{ uri: sizedImage(sides.get.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.title} numberOfLines={2}>{`${short(sides.give.title)} for ${short(sides.get.title)}`}</Text>
-          <Text style={[s.state, { color: tone }]} numberOfLines={1}>
-            {flow.unavailable ? "Item no longer available" : chip.label}
-          </Text>
-        </View>
+        <Text style={s.title} numberOfLines={3}>{sentence}</Text>
+        {bracketLine ? <Text style={s.bracket}>{bracketLine}</Text> : null}
+        <Text style={[s.state, { color: tone }]} numberOfLines={1}>
+          {flow.unavailable ? "Item no longer available" : chip.label}
+        </Text>
       </Tappable>
 
       {message ? <Text style={s.note} numberOfLines={3}>{`“${message}”`}</Text> : null}
@@ -140,15 +172,12 @@ export function ChatOfferCard({
         <View style={s.actions}>
           {flow.receiverPays ? <Text style={s.fee}>{copy.waiting.youWouldPay(flow.fee)}</Text> : null}
           <FailurePopup message={flow.failure} title="Could not finish that" />
-          <Tappable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Review ${partner}'s offer`} style={s.btn} pressedStyle={{ opacity: 0.85 }}>
-            <Text style={s.btnText}>Review offer</Text>
-          </Tappable>
+          <Ticket label="See offer" onPress={onOpen} height={46} cutFrom={rd.white} accessibilityLabel={`See ${partner}'s offer`} />
         </View>
       ) : settled && toTrade ? (
-        <Tappable onPress={() => onOpenTrade(toTrade)} accessibilityRole="button" accessibilityLabel={copy.chatOffer.openTrade} style={s.openRow} pressedStyle={{ backgroundColor: rd.lineSoft }}>
-          <Text style={s.openText}>{copy.chatOffer.openTrade}</Text>
-          <ChevronRightIcon size={16} stroke={1.8} color={rd.green} />
-        </Tappable>
+        <View style={s.actions}>
+          <Ticket label={copy.chatOffer.openTrade} tone="white" onPress={() => onOpenTrade(toTrade)} height={42} cutFrom={rd.white} />
+        </View>
       ) : null}
 
       {flow.sheet}
@@ -156,22 +185,52 @@ export function ChatOfferCard({
   );
 }
 
+function Polaroid({ image, label, tilt }: { image: string | null; label: string; tilt: string }) {
+  return (
+    <View style={[s.pol, { transform: [{ rotate: tilt }] }]}>
+      <View style={s.polPhoto}>
+        {image ? <Image source={{ uri: sizedImage(image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+      </View>
+      <Text style={s.polLabel} numberOfLines={1}>{label}</Text>
+    </View>
+  );
+}
+
+const lowerFirst = (t: string) => (t ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+
 function sentenceCase(raw: string): string {
   const lower = raw.toLowerCase();
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
 const s = StyleSheet.create({
-  card: { width: 262, maxWidth: "100%", borderRadius: 16, borderWidth: 1, borderColor: rd.line, backgroundColor: rd.white, overflow: "hidden" },
-  head: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 10, paddingHorizontal: 12, backgroundColor: "#f7f9f5" },
-  thumb: { width: 40, height: 40, borderRadius: 8, overflow: "hidden", backgroundColor: rd.field },
-  title: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
-  state: { fontFamily: rf.semi, fontSize: 12, marginTop: 1 },
-  note: { paddingHorizontal: 12, paddingTop: 8, fontFamily: rf.regular, fontSize: 13, color: rd.ink2 },
-  actions: { gap: 6, padding: 12, borderTopWidth: 1, borderTopColor: rd.line },
-  fee: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
-  btn: { backgroundColor: rd.green, borderRadius: 10, paddingVertical: 9, alignItems: "center" },
-  btnText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.white },
-  openRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 12, borderTopWidth: 1, borderTopColor: rd.line },
-  openText: { flex: 1, fontFamily: rf.bold, fontSize: 13.5, color: rd.green },
+  card: {
+    width: 262,
+    maxWidth: "100%",
+    marginTop: 10,
+    borderRadius: 3,
+    backgroundColor: NOTE,
+    paddingTop: 16,
+    paddingBottom: 12,
+    paddingHorizontal: 12,
+    shadowColor: "#503c14",
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
+  },
+  tape: { position: "absolute", top: -8, left: "50%", marginLeft: -24, width: 48, height: 16, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  stamp: { position: "absolute", right: 8, top: 10, zIndex: 3 },
+  kicker: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 1.6, color: "#c8361d" },
+  pair: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10, marginBottom: 10 },
+  pol: { width: 80, backgroundColor: rd.white, padding: 5, paddingBottom: 6, shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 3, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  polPhoto: { width: 70, height: 62, overflow: "hidden", backgroundColor: rd.field },
+  polLabel: { fontFamily: rf.bold, fontSize: 11, color: rd.ink, textAlign: "center", marginTop: 4 },
+  swap: { width: 28, height: 28, borderRadius: 14, backgroundColor: rd.green, alignItems: "center", justifyContent: "center" },
+  title: { fontFamily: rf.bold, fontSize: 14, lineHeight: 19, color: rd.ink, textAlign: "center" },
+  bracket: { fontFamily: rf.bold, fontSize: 12.5, color: rd.green, marginTop: 3, textAlign: "center" },
+  state: { fontFamily: rf.semi, fontSize: 12.5, marginTop: 3, textAlign: "center" },
+  note: { paddingTop: 8, fontFamily: rf.regular, fontSize: 13, color: rd.ink2, textAlign: "center" },
+  actions: { gap: 6, marginTop: 12 },
+  fee: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, textAlign: "center" },
 });

@@ -16,7 +16,7 @@ import type { ViewerReputation } from "../src/api/types";
 import { useSession } from "../src/auth/session";
 import { showDialog } from "../src/components/dialog";
 import { RdBack, RdPin, RdSearch } from "../src/components/market/glyphs";
-import { HowTradingWorksSheet } from "../src/components/offer/OfferSheet";
+import { HowTradingWorks } from "../src/components/market/HowTradingWorks";
 import { RdChevron, RdIdCard, RdPadlock, RdPerson, RdShop, RdStarLine } from "../src/components/profile/glyphs";
 import { Tappable } from "../src/components/Tappable";
 import { goBack } from "../src/lib/go-back";
@@ -26,6 +26,7 @@ import { TRADING_POLICY_PATH } from "../src/lib/trade-rules";
 import { Notifications, notificationsAvailable } from "../src/notifications/notifications-safe";
 import { rd, rf } from "../src/theme/redesign";
 import { startTour } from "../src/tutorial/store";
+import { PAPER } from "../src/components/paper-kit";
 
 /**
  * SETTINGS AND PRIVACY (board 9, phase 5).
@@ -258,7 +259,7 @@ export default function SettingsScreen() {
         </SettingsQuery.Provider>
       </ScrollView>
 
-      {explainerOpen ? <HowTradingWorksSheet onGotIt={() => setExplainerOpen(false)} /> : null}
+      {explainerOpen ? <HowTradingWorks reachablePhoto={null} fadedPhoto={null} onGotIt={() => setExplainerOpen(false)} /> : null}
     </View>
   );
 }
@@ -376,12 +377,12 @@ function premiumLine(rep: ViewerReputation | undefined): string {
 
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.lineSoft },
+  screen: { flex: 1, backgroundColor: PAPER },
   head: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingBottom: 8, backgroundColor: rd.white, borderBottomWidth: 1, borderBottomColor: rd.line },
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   h1: { flex: 1, fontFamily: rf.bold, fontSize: 19, color: rd.ink },
   body: { paddingTop: 12, paddingHorizontal: 12, gap: 14 },
-  search: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: rd.white, borderRadius: 999, paddingHorizontal: 14, minHeight: 44 },
+  search: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 999, paddingHorizontal: 14, minHeight: 44, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8", backgroundColor: "#fffdf6" },
   searchInput: { flex: 1, minWidth: 0, fontFamily: rf.regular, fontSize: 15, color: rd.ink, paddingVertical: 10 },
   group: { gap: 6 },
   groupTitle: { marginHorizontal: 6, fontFamily: rf.bold, fontSize: 13, letterSpacing: 0.5, textTransform: "uppercase", color: rd.muted },

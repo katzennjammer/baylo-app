@@ -125,7 +125,7 @@ export const RdSquare = (p: P) => (
 export function RdStar({ size = 14, on = true }: { size?: number; on?: boolean }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" pointerEvents="none">
-      <Path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" fill={on ? "#e2a91b" : "#d5dbd0"} />
+      <Path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z" fill={on ? "#e2a400" : "#d5dbd0"} />
     </Svg>
   );
 }

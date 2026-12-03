@@ -2,6 +2,7 @@ import { Animated, ActivityIndicator, Modal, Pressable, StyleSheet, Text, View }
 
 import { ChevronLeftIcon } from "./icons";
 import { Tappable } from "./Tappable";
+import { Ticket } from "./paper-kit";
 import { color, icon } from "../theme/tokens";
 import { rd, rf } from "../theme/redesign";
 import { useDragToClose } from "../lib/drag-to-close";
@@ -108,16 +109,14 @@ export function SheetShell({
           {busy ? (
             <ActivityIndicator color={color.green} />
           ) : (
-            <Tappable
+            <Ticket
+              label={closeLabel}
+              tone="white"
               onPress={onClose}
-              accessibilityRole="button"
-              style={s.cancel}
-              pressedStyle={s.cancelPressed}
-            >
-              <Text style={[s.cancelText, { color: colors?.ink ?? rd.ink }]}>
-                {closeLabel}
-              </Text>
-            </Tappable>
+              height={48}
+              cutFrom={colors?.surface ?? rd.white}
+              style={{ alignSelf: "stretch" }}
+            />
           )}
         </View>}
       </Animated.View>

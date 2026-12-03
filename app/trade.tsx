@@ -62,6 +62,7 @@ import { showDialog } from "../src/components/dialog";
 import { MASCOT } from "../src/media/mascots";
 import { PinIcon } from "../src/components/icons";
 import { SentOfferView } from "../src/components/trades/SentOfferView";
+import { NOTE, Ticket } from "../src/components/paper-kit";
 
 /**
  * ONE SCREEN PER TRADE (Round 2, 1 Oct 2026).
@@ -117,6 +118,8 @@ export default function TradeScreen() {
     order?: string;
     /** "1" from the Trades tab's I'm here button: ask "Are you at <hub>?" at once. */
     here?: string;
+    /** "chat" when opened from a chat: the offer screens drop their Message button. */
+    from?: string;
   }>();
   const tradeId = params.id;
   const offerId = params.offer;
@@ -290,7 +293,7 @@ export default function TradeScreen() {
                   )
               : null
           }
-          onChat={() =>
+          onChat={params.from === "chat" ? null : () =>
             // Straight into THEIR chat (13 Nov 2026), the way the profile's
             // Message button does; the old link only opened the Messages tab.
             router.push({
@@ -753,13 +756,9 @@ function MeetupCard({
         {detail ? <Text style={s.meetNote}>{detail}</Text> : null}
       </View>
       <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 12, paddingBottom: 12 }}>
-        <Tappable onPress={onHere} disabled={!onHere} accessibilityRole="button" style={[s.meetBtn, { backgroundColor: rd.yellow }]} pressedStyle={{ opacity: 0.85 }}>
-          <Text style={s.meetBtnText}>{hereLabel}</Text>
-        </Tappable>
+        <Ticket label={hereLabel} onPress={onHere} disabled={!onHere} height={42} cutFrom={rd.white} style={{ flex: 1 }} textStyle={s.meetBtnText} />
         {onSuggest ? (
-          <Tappable onPress={onSuggest} accessibilityRole="button" style={[s.meetBtn, { backgroundColor: rd.control }]} pressedStyle={{ opacity: 0.85 }}>
-            <Text style={s.meetBtnText}>Suggest another</Text>
-          </Tappable>
+          <Ticket label="Suggest another" tone="white" onPress={onSuggest} height={42} cutFrom={rd.white} style={{ flex: 1 }} textStyle={s.meetBtnText} />
         ) : null}
       </View>
     </View>
@@ -781,16 +780,17 @@ function AtHubDialog({
     <Modal visible={!!ask} transparent animationType="fade" statusBarTranslucent onRequestClose={onNotYet}>
       <View style={s.scrim}>
         <View style={s.dialog} accessibilityViewIsModal accessibilityLabel="Are you at the hub">
-          <Image source={MASCOT.box} contentFit="contain" style={{ width: 92, height: 92, marginTop: -2 }} accessible={false} />
-          <Text style={s.dialogTitle}>{ask ? `Are you at ${ask.hub.name} now?` : ""}</Text>
-          <Text style={s.dialogBody}>{`Your codes last 15 minutes, so open them when you're both there.${far}`}</Text>
-          <View style={{ flexDirection: "row", gap: 8, alignSelf: "stretch", marginTop: 8 }}>
-            <Tappable onPress={onNotYet} accessibilityRole="button" style={[s.dialogBtn, { backgroundColor: rd.control }]} pressedStyle={{ opacity: 0.85 }}>
-              <Text style={[s.dialogBtnText, { color: rd.ink }]}>Not yet</Text>
-            </Tappable>
-            <Tappable onPress={onHere} accessibilityRole="button" style={[s.dialogBtn, { backgroundColor: rd.green }]} pressedStyle={{ opacity: 0.85 }}>
-              <Text style={[s.dialogBtnText, { color: rd.white }]}>I'm here</Text>
-            </Tappable>
+          <View style={s.dialogTape} />
+          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={s.dialogTitle}>{ask ? `Are you at ${ask.hub.name} now?` : ""}</Text>
+              <Text style={s.dialogBody}>{`Your codes last 15 minutes, so open them when you're both there.${far}`}</Text>
+            </View>
+            <Image source={MASCOT.search} contentFit="contain" style={{ width: 76, height: 76, marginTop: -6 }} accessible={false} />
+          </View>
+          <View style={{ flexDirection: "row", gap: 10, alignSelf: "stretch", marginTop: 12 }}>
+            <Ticket label="Not yet" tone="white" onPress={onNotYet} height={46} cutFrom={NOTE} style={{ flex: 1 }} />
+            <Ticket label="I'm here" onPress={onHere} height={46} cutFrom={NOTE} style={{ flex: 1 }} />
           </View>
         </View>
       </View>
@@ -826,9 +826,7 @@ function WaitingAtHub({
         </View>
       </View>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <Tappable onPress={onWrong} accessibilityRole="button" style={s.greyBtn} pressedStyle={{ opacity: 0.85 }}>
-          <Text style={s.greyBtnText}>Something's wrong</Text>
-        </Tappable>
+        <Ticket label="Something's wrong" tone="white" onPress={onWrong} height={48} cutFrom={color.surface} style={{ flex: 1 }} />
       </View>
     </View>
   );
@@ -845,9 +843,7 @@ function PartnerHere({ line, busy, onHere }: { line: string; busy: boolean; onHe
         </Text>
       </View>
       <View style={{ gap: 8 }}>
-        <Tappable onPress={busy ? undefined : onHere} disabled={busy} accessibilityRole="button" style={s.hereBtn} pressedStyle={{ opacity: 0.85 }}>
-          <Text style={s.hereBtnText}>{busy ? "Opening…" : "I'm here too"}</Text>
-        </Tappable>
+        <Ticket label={busy ? "Opening…" : "I'm here too"} onPress={onHere} disabled={busy} cutFrom={rd.white} />
         <Text style={s.hereFoot}>When you both tap it, the swap codes open.</Text>
       </View>
     </View>
@@ -856,22 +852,22 @@ function PartnerHere({ line, busy, onHere }: { line: string; busy: boolean; onHe
 
 const s = StyleSheet.create({
   scrim: { flex: 1, backgroundColor: rd.sheetScrim, alignItems: "center", justifyContent: "center", padding: 24 },
+  // Board 14 (3 Dec 2026): a taped yellow note, Chiggy looking on.
   dialog: {
-    backgroundColor: rd.white,
-    borderRadius: 18,
-    paddingTop: 18,
+    backgroundColor: NOTE,
+    borderRadius: 3,
+    paddingTop: 20,
     paddingHorizontal: 18,
-    paddingBottom: 14,
+    paddingBottom: 16,
     alignSelf: "stretch",
-    alignItems: "center",
-    gap: 8,
     elevation: 10,
   },
-  dialogTitle: { fontFamily: rf.bold, fontSize: 19, lineHeight: 24, color: rd.ink, textAlign: "center" },
-  dialogBody: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2, textAlign: "center" },
+  dialogTape: { position: "absolute", top: -9, left: "50%", marginLeft: -26, width: 52, height: 17, backgroundColor: "rgba(240,190,40,0.9)", transform: [{ rotate: "-3deg" }] },
+  dialogTitle: { fontFamily: rf.display, fontSize: 19, lineHeight: 24, color: rd.ink },
+  dialogBody: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2 },
   dialogBtn: { flex: 1, borderRadius: 10, padding: 12, alignItems: "center", justifyContent: "center" },
   dialogBtnText: { fontFamily: rf.bold, fontSize: 15 },
-  waitCard: { borderWidth: 1, borderColor: rd.line, borderRadius: 16, padding: 16, alignItems: "center", gap: 6 },
+  waitCard: { backgroundColor: rd.white, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8", borderRadius: 16, padding: 16, alignItems: "center", gap: 6 },
   waitTitle: { fontFamily: rf.bold, fontSize: 17, color: rd.ink, textAlign: "center" },
   waitBody: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2, textAlign: "center" },
   waitStatus: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
@@ -898,9 +894,7 @@ const s = StyleSheet.create({
     paddingVertical: 8,
     paddingLeft: 4,
     paddingRight: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: rd.line,
-    backgroundColor: rd.white,
+    backgroundColor: "#fbf7ee",
   },
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   who: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
@@ -916,14 +910,14 @@ const s = StyleSheet.create({
   dealSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
   stepBar: { height: 4, borderRadius: 2 },
   stepText: { fontFamily: rf.semi, fontSize: 11.5, textAlign: "center" },
-  meet: { borderWidth: 1, borderColor: rd.line, backgroundColor: rd.white, borderRadius: 16, overflow: "hidden" },
+  meet: { backgroundColor: rd.white, borderRadius: 16, overflow: "hidden", shadowColor: "#503c14", shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   meetHead: { backgroundColor: rd.field, paddingVertical: 10, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 8 },
   meetHeadText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
   meetHub: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
   meetWhen: { fontFamily: rf.regular, fontSize: 13.5, color: rd.ink2 },
   meetNote: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
   meetBtn: { flex: 1, borderRadius: 10, paddingVertical: 10, alignItems: "center", justifyContent: "center" },
-  meetBtnText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  meetBtnText: { fontSize: 14.5 },
   profileRow: {
     marginTop: space.home.sectionTop,
     minHeight: size.control.social,

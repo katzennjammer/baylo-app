@@ -19,6 +19,7 @@ import { usePullToRefresh } from "../src/lib/pull-to-refresh";
 import { useTradeLiveness } from "../src/lib/trade-liveness";
 import { TIER_ORDER } from "../src/lib/trust";
 import { sizedImage } from "../src/media/image-url";
+import { PAPER } from "../src/components/paper-kit";
 
 /**
  * One listing's offer inbox (Nov 2026). Opened from a listing card on the
@@ -274,7 +275,7 @@ function OfferRow({ offer, tint, onPress }: { offer: LiveOffer; tint: number; on
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
   head: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 8, paddingBottom: 8, paddingLeft: 4, paddingRight: 12 },
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   headThumb: { width: 40, height: 40, borderRadius: 8, overflow: "hidden", backgroundColor: rd.field },

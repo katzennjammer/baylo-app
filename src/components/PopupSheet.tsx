@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MASCOT, type MascotPose } from "../media/mascots";
 import { rd, rf } from "../theme/redesign";
-import { Tappable } from "./Tappable";
+import { Ticket } from "./paper-kit";
 
 type PopupSheetProps = {
   visible: boolean;
@@ -217,17 +217,16 @@ export function PopupButton({
 }) {
   return (
     <View style={[s.actionSlot, containerStyle]}>
-      <Tappable
+      {/* Profile's buttons (3 Dec 2026): a yellow ticket, a white ticket, a red one. */}
+      <Ticket
+        label={label}
+        tone={tone === "secondary" ? "white" : tone === "destructive" ? "red" : "yellow"}
         onPress={onPress}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel ?? label}
-        style={[s.button, tone === "secondary" ? s.secondaryButton : tone === "destructive" ? s.destructiveButton : s.primaryButton]}
-        pressedStyle={s.buttonPressed}
-      >
-        <Text style={[s.buttonText, tone === "secondary" ? s.secondaryText : s.primaryText]} numberOfLines={1}>
-          {label}
-        </Text>
-      </Tappable>
+        accessibilityLabel={accessibilityLabel}
+        height={48}
+        cutFrom={rd.white}
+        style={s.button}
+      />
     </View>
   );
 }
@@ -315,10 +314,11 @@ const s = StyleSheet.create({
     paddingHorizontal: 14,
   },
   buttonText: { fontFamily: rf.bold, fontSize: 15 },
-  primaryButton: { backgroundColor: rd.green },
+  primaryButton: { backgroundColor: rd.yellow },
   secondaryButton: { backgroundColor: rd.control },
   destructiveButton: { backgroundColor: rd.red },
-  primaryText: { color: rd.white },
+  primaryText: { color: rd.ink },
+  destructiveText: { color: rd.white },
   secondaryText: { color: rd.ink },
   buttonPressed: { opacity: 0.85 },
 });

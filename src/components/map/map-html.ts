@@ -204,13 +204,11 @@ const PIN = {
 };
 
 /**
- * Cluster bubbles, from the same hand-kept palette: a `color.surface` disc
- * with a 2 px `color.forest` ring and a forest count (#1B4D2B on #FAFAF7,
- * about 9.3:1). Quiet on purpose: the bright green fill competed with the
- * pins, which stay dark forest. Replaces the plugin's default
- * green/yellow/orange, whose stylesheet is deliberately not vendored.
+ * Cluster bubbles (round 2, 3 Dec 2026): a green disc (rd.green, #1F7A3A)
+ * with a white inner ring and a white count, about 5.4:1. Drawn by the
+ * .baylo-cluster CSS below; kept here so the palette stays in one place.
  */
-const CLUSTER = { fill: "#FAFAF7", text: "#1B4D2B", ring: "#1B4D2B" };
+const CLUSTER = { fill: "#1F7A3A", text: "#FFFFFF", ring: "#FFFFFF" };
 
 /** The viewer's position: a plain blue dot, white border, soft halo. */
 const USER_DOT = { fill: "#1167D8", border: "#FFFFFF", halo: "rgba(17, 103, 216, 0.18)" };
@@ -250,6 +248,18 @@ export interface MapHtmlOptions {
    * that has no selection of its own: the hub page's map strip.
    */
   highlightHubId?: string;
+  /**
+   * Merge close pins into numbered bubbles even on a still map. The market
+   * strip uses it so 25 hubs stop stacking their labels (round 2, 3 Dec 2026).
+   * Interactive maps always cluster.
+   */
+  cluster?: boolean;
+  /**
+   * Open fitted to every hub passed in, even when the user's position is
+   * known. The hub picker's search uses it so the map moves to the matches
+   * instead of staying on you and the hubs you already chose (3 Dec 2026).
+   */
+  fitHubs?: boolean;
 }
 
 export function buildMapHtml({
@@ -259,6 +269,8 @@ export function buildMapHtml({
   interactive,
   zoomOut,
   highlightHubId,
+  cluster,
+  fitHubs,
 }: MapHtmlOptions): string {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -270,22 +282,26 @@ export function buildMapHtml({
 <style>
   /* Cluster bubbles: Baylo green, sized by count in iconCreateFunction. */
   .baylo-cluster-wrap { background: none; border: 0; }
-  /* A group of hubs: a dark label, "3 hubs" (4 Nov 2026). */
+  /* A group of hubs: a green bubble with the count (round 2, 3 Dec 2026),
+     the same mark on every map. Tap it, or zoom in, and the pins come back. */
   .baylo-cluster {
     position: absolute;
     left: 0;
     top: 0;
     transform: translate(-50%, -50%);
-    height: 30px;
-    padding: 0 11px;
-    border-radius: 15px;
-    background: #14140F;
+    min-width: 36px;
+    height: 36px;
+    padding: 0 6px;
+    box-sizing: border-box;
+    border-radius: 18px;
+    background: #1F7A3A;
     color: #FFFFFF;
     display: flex;
     align-items: center;
+    justify-content: center;
     white-space: nowrap;
-    font: 800 12px sans-serif;
-    box-shadow: 0 2px 8px rgba(20, 20, 15, 0.3);
+    font: 800 14px sans-serif;
+    box-shadow: inset 0 0 0 2px #FFFFFF, 0 0 0 4px rgba(31, 122, 58, 0.25), 0 2px 6px rgba(20, 20, 15, 0.25);
   }
   html, body { margin: 0; padding: 0; height: 100%; background: #EDEBE3; }
   /* The canvas colour under the tiles. Matches the app's divider grey so the
@@ -356,6 +372,42 @@ export function buildMapHtml({
     font-weight: 800;
     box-shadow: 0 0 0 6px rgba(61, 190, 90, 0.3), 0 4px 12px rgba(20, 20, 15, 0.3);
   }
+  /* Pin C: a yellow sticker over a white name tag. Its bottom edge sits on
+     the ground point. */
+  .baylo-sel {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translate(-50%, -100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .baylo-sel .stk {
+    width: 42px;
+    height: 42px;
+    border-radius: 21px;
+    background: #F6D35A;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: rotate(-8deg);
+    outline: 2px dashed rgba(20, 20, 15, 0.35);
+    outline-offset: -7px;
+    box-shadow: 0 0 0 3px #FFFFFF, 0 3px 8px rgba(20, 20, 15, 0.25);
+  }
+  .baylo-sel b {
+    margin-top: 6px;
+    background: #FFFFFF;
+    color: #14140F;
+    font: 700 13px sans-serif;
+    white-space: nowrap;
+    padding: 5px 10px;
+    border-radius: 4px;
+    transform: rotate(-2deg);
+    box-shadow: 0 2px 6px rgba(20, 20, 15, 0.2);
+  }
+  .baylo-sel.is-inactive b { color: #8C8A7E; text-decoration: line-through; }
   .baylo-label.is-selected .disc { width: 30px; height: 30px; border-radius: 15px; background: #3DBE5A; }
   /* The tapped pin lifts slightly and takes a green ring. Transform only, so it
      never reflows the tile layer underneath. */
@@ -392,6 +444,8 @@ export function buildMapHtml({
   var INTERACTIVE = ${interactive ? "true" : "false"};
   var ZOOM_OUT = ${Math.max(0, Math.round(zoomOut ?? 0))};
   var HIGHLIGHT_ID = ${safeJson(highlightHubId ?? null)};
+  var FIT_HUBS = ${fitHubs ? "true" : "false"};
+  var CLUSTERED = ${interactive || cluster ? "true" : "false"};
   var GLYPHS = ${safeJson(GLYPHS)};
   var FALLBACK_GLYPH = ${safeJson(FALLBACK_GLYPH)};
   var PIN = ${safeJson(PIN)};
@@ -483,14 +537,23 @@ export function buildMapHtml({
     });
   }
 
-  /* The label's short name: generic leading words dropped, then the first
-     word -- "Barangay Canjulao" reads "Canjulao", "Gaisano Grand Mall Mactan"
-     reads "Gaisano". The tapped pin shows the whole name. */
+  /* The label's short name: generic words dropped from both ends, then the
+     first and last words that are left -- "Gaisano Grand Cordova" reads
+     "Gaisano Cordova", "Barangay Canjulao" reads "Canjulao". Keeping only the
+     first word made every Gaisano on the map read "Gaisano" (3 Dec 2026).
+     The tapped pin shows the whole name. */
   var GENERIC = { barangay: 1, brgy: 1, "brgy.": 1, the: 1, police: 1, station: 1, city: 1, municipal: 1 };
+  var TRAILING = { hall: 1, mall: 1, station: 1, center: 1, centre: 1, office: 1, city: 1, building: 1 };
   function shortName(name) {
     var words = String(name).split(/[ \t]+/).filter(Boolean);
-    while (words.length > 1 && GENERIC[words[0].toLowerCase()]) words.shift();
-    return words[0] || String(name);
+    var dropped = null;
+    while (words.length > 1 && GENERIC[words[0].toLowerCase()]) dropped = words.shift();
+    // "Police Station 1" would read "1": keep the word before a bare number.
+    if (dropped && /^[0-9]+$/.test(words[0])) words.unshift(dropped);
+    while (words.length > 1 && TRAILING[words[words.length - 1].toLowerCase()]) words.pop();
+    if (words.length === 0) return String(name);
+    if (words.length === 1) return words[0];
+    return words[0] + " " + words[words.length - 1];
   }
 
   function pinHtml(hub, selected) {
@@ -500,6 +563,21 @@ export function buildMapHtml({
     var stroke = selected ? "#0B2A15" : c.glyph;
     var full = String(hub.name);
     var label = selected ? (full.length > 26 ? full.slice(0, 25) + "\u2026" : full) : shortName(full);
+    if (selected) {
+      // Pin C (3 Dec 2026): the tapped or highlighted hub is a yellow sticker
+      // with its full name on a white tag under it, in place of the bold green
+      // pill.
+      return (
+        '<div class="baylo-sel' + (hub.isActive ? '' : ' is-inactive') + '">' +
+          '<span class="stk"><svg width="18" height="18" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">' +
+            '<g fill="none" stroke="#14140F" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+              '<path d="' + glyph + '"/>' +
+            '</g>' +
+          '</svg></span>' +
+          '<b>' + esc(label) + '</b>' +
+        '</div>'
+      );
+    }
     var cls = "baylo-label" + (selected ? " is-selected" : "") + (hub.nearby && !selected ? " is-nearby" : "") + (hub.isActive ? "" : " is-inactive");
     return (
       '<div class="' + cls + '">' +
@@ -534,17 +612,17 @@ export function buildMapHtml({
      deepest zoom, pins at the same spot fan out (spiderfy) instead.
      Interactive map only: the inline preview on item detail shows one
      listing's hubs at a fixed scale and has nothing to zoom into. */
-  var clusters = INTERACTIVE
+  var clusters = CLUSTERED
     ? L.markerClusterGroup({
         maxClusterRadius: ${CLUSTER_RADIUS_PX},
         showCoverageOnHover: false,
         spiderfyOnMaxZoom: true,
-        zoomToBoundsOnClick: true,
+        zoomToBoundsOnClick: INTERACTIVE,
         iconCreateFunction: function (cluster) {
           var n = cluster.getChildCount();
           return L.divIcon({
             className: 'baylo-cluster-wrap',
-            html: '<div class="baylo-cluster" role="img" aria-label="' + n + ' safe hubs">' + n + ' hubs</div>',
+            html: '<div class="baylo-cluster" role="img" aria-label="' + n + ' safe hubs">' + n + '</div>',
             iconSize: null,
             iconAnchor: [0, 0]
           });
@@ -689,7 +767,7 @@ export function buildMapHtml({
       map.setView([f.latitude, f.longitude], ${SINGLE_HUB_ZOOM});
       // reveal, not select: at this zoom the pin can still sit in a bubble.
       reveal(FOCUS_ID);
-    } else if (USER_LOCATION) {
+    } else if (USER_LOCATION && !FIT_HUBS) {
       fitNearby(false);
     } else {
       fitAll(false);

@@ -1,7 +1,6 @@
-import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback } from "react";
-import { ActivityIndicator, FlatList, Share, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Share, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Path } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -14,20 +13,20 @@ import { openDirections } from "../../src/components/map/directions";
 import { HubMap } from "../../src/components/map/HubMap";
 import { MapErrorBoundary } from "../../src/components/map/MapErrorBoundary";
 import { G } from "../../src/components/market/glyphs";
+import { MarketTile } from "../../src/components/market/MarketTile";
+import { PAPER, PaperCard, PaperDots, Stamp, Ticket } from "../../src/components/paper-kit";
 import { MascotEmptyState } from "../../src/components/MascotEmptyState";
 import { BrowseError } from "../../src/components/marketplace/BrowseStates";
 import { Splash } from "../../src/components/Splash";
 import { Tappable } from "../../src/components/Tappable";
 import { RdScreenHead } from "../../src/components/trades/RdScreenHead";
-import { bracketOf } from "../../src/lib/brackets";
 import { goBack } from "../../src/lib/go-back";
 import { distanceKm, formatDistanceKm, useLastKnownLocation } from "../../src/lib/hub-distance";
 import { openHubOnMap } from "../../src/lib/open-hub-map";
-import { sizedImage } from "../../src/media/image-url";
 import { rd, rf } from "../../src/theme/redesign";
 
-const DirectionsGlyph = () => <G size={17} w={2.2} color={rd.ink}><Path d="M3 11l18-8-8 18-2-8z" /></G>;
-const ShareGlyph = () => <G size={17} w={2.2} color={rd.ink}><Path d="M14 4l7 7-7 7M21 11H10a7 7 0 0 0-7 7" /></G>;
+const DirectionsGlyph = <G size={17} w={2.2} color={rd.ink}><Path d="M3 11l18-8-8 18-2-8z" /></G>;
+const ShareGlyph = <G size={17} w={2.2} color={rd.ink}><Path d="M14 4l7 7-7 7M21 11H10a7 7 0 0 0-7 7" /></G>;
 
 /**
  * Board H3, a Safe Hub page: the hub on a small map (tap for the full map),
@@ -39,6 +38,8 @@ export default function HubScreen() {
   const insets = useSafeAreaInsets();
   const viewerId = useSession().session?.user.id ?? null;
   const { gridReach } = useReach();
+  const { width } = useWindowDimensions();
+  const tile = Math.floor((width - 32 - 10) / 2);
   const here = useLastKnownLocation();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { hub, items, isPending, isError, error, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = useHubItems(id);
@@ -75,23 +76,18 @@ export default function HubScreen() {
         </View>
       </Tappable>
 
-      <View style={s.info}>
-        <Text style={s.kind}>{hub.typeLabel}</Text>
+      {/* Style C (2 Dec 2026): the hub on a paper card with its kind stamped on. */}
+      <PaperCard style={s.info}>
+        <Stamp label={hub.typeLabel.toUpperCase()} color="#1d4fa0" />
         <Text style={[s.name, !hub.isActive && { textDecorationLine: "line-through" }]}>{displayName(hub)}</Text>
         <Text style={s.area}>{[areaLine(hub), here ? `${formatDistanceKm(distanceKm(here.latitude, here.longitude, hub))} away` : null].filter(Boolean).join(" · ")}</Text>
         {hub.landmark ? <Text style={s.landmark}>{`Where to meet: ${hub.landmark}`}</Text> : null}
         {!hub.isActive ? <Text style={s.inactive}>This is no longer a Safe Hub. These listings are still up, so agree somewhere else to meet.</Text> : null}
         <View style={s.actions}>
-          <Tappable onPress={() => void openDirections({ latitude: hub.latitude, longitude: hub.longitude, name: hub.name })} accessibilityRole="link" style={s.action}>
-            <DirectionsGlyph />
-            <Text style={s.actionText}>Directions</Text>
-          </Tappable>
-          <Tappable onPress={() => share(hub)} accessibilityRole="button" style={s.action}>
-            <ShareGlyph />
-            <Text style={s.actionText}>Share</Text>
-          </Tappable>
+          <Ticket label="Directions" icon={DirectionsGlyph} height={46} cutFrom={rd.white} onPress={() => void openDirections({ latitude: hub.latitude, longitude: hub.longitude, name: hub.name })} style={{ flex: 1 }} textStyle={{ fontSize: 15 }} />
+          <Ticket label="Share" icon={ShareGlyph} tone="white" height={46} cutFrom={rd.white} onPress={() => share(hub)} style={{ flex: 1 }} textStyle={{ fontSize: 15 }} />
         </View>
-      </View>
+      </PaperCard>
 
       <View style={s.sectionHead}>
         <Text style={s.section} accessibilityRole="header">Listings that meet here</Text>
@@ -102,6 +98,7 @@ export default function HubScreen() {
 
   return (
     <View style={s.screen}>
+      <PaperDots />
       {head}
       <FlatList
         data={items}
@@ -111,9 +108,12 @@ export default function HubScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         ListHeaderComponent={header}
         renderItem={({ item }: { item: Item }) => (
-          <HubTile
+          <MarketTile
             item={item}
-            reachable={item.owner.id !== viewerId && !tileOutOfReach(item, gridReach)}
+            width={tile}
+            reach={gridReach}
+            viewerId={viewerId}
+            reason={item.owner.id !== viewerId && !tileOutOfReach(item, gridReach) ? "Within reach" : "Meets here"}
             onPress={() => router.push({ pathname: "/item", params: { id: item.id } })}
           />
         )}
@@ -138,21 +138,6 @@ export default function HubScreen() {
   );
 }
 
-function HubTile({ item, reachable, onPress }: { item: Item; reachable: boolean; onPress: () => void }) {
-  const b = item.valueLeaves !== null ? bracketOf(item.valueLeaves) : null;
-  return (
-    <Tappable onPress={onPress} accessibilityRole="button" accessibilityLabel={item.title} style={s.tile}>
-      <View>
-        {item.images[0] ? <Image source={{ uri: sizedImage(item.images[0], "card") }} contentFit="cover" style={s.photo} /> : <View style={[s.photo, { backgroundColor: rd.control }]} />}
-        {b ? <View style={s.badge}><Text style={s.badgeText}>{`B${b}`}</Text></View> : null}
-      </View>
-      <Text style={s.tileMeta} numberOfLines={1}>{[b ? `Bracket ${b}` : null, reachable ? "Within reach" : "Meets here"].filter(Boolean).join(" · ")}</Text>
-      <Text style={s.tileTitle} numberOfLines={2}>{item.title}</Text>
-      <Text style={s.tileOwner} numberOfLines={1}>{item.owner.org?.name ?? item.owner.name}</Text>
-    </Tappable>
-  );
-}
-
 /** "Barangay Basak Hall (Lapu-Lapu)" without the city in brackets, when the area line names it. */
 function displayName(hub: SafeZoneHub): string {
   const m = hub.name.match(/^(.*\S)\s*\(([^()]+)\)\s*$/);
@@ -172,26 +157,16 @@ function shortCity(raw: string): string {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.white },
-  map: { height: 180, borderBottomWidth: 1, borderBottomColor: rd.line, backgroundColor: "#e8ede4" },
-  info: { paddingTop: 14, paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: rd.line },
-  kind: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
-  name: { fontFamily: rf.bold, fontSize: 21, color: rd.ink, marginTop: 1 },
+  screen: { flex: 1, backgroundColor: PAPER },
+  map: { height: 170, backgroundColor: "#e8ede4" },
+  info: { marginTop: -26, marginHorizontal: 16, gap: 2 },
+  name: { fontFamily: rf.display, fontSize: 22, color: rd.ink, marginTop: 8 },
   area: { fontFamily: rf.regular, fontSize: 13.5, color: rd.ink2, marginTop: 2 },
   landmark: { fontFamily: rf.regular, fontSize: 13.5, lineHeight: 18.9, color: rd.ink2, marginTop: 6 },
   inactive: { fontFamily: rf.semi, fontSize: 13, lineHeight: 18, color: rd.red, marginTop: 8 },
-  actions: { flexDirection: "row", gap: 8, marginTop: 12 },
-  action: { flexDirection: "row", alignItems: "center", gap: 7, borderWidth: 1, borderColor: rd.chipLine, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 14 },
-  actionText: { fontFamily: rf.semi, fontSize: 14, color: rd.ink },
-  sectionHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingTop: 14, paddingHorizontal: 16, paddingBottom: 10 },
-  section: { fontFamily: rf.bold, fontSize: 17, color: rd.ink },
-  count: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
+  actions: { flexDirection: "row", gap: 10, marginTop: 14 },
+  sectionHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingTop: 18, paddingHorizontal: 16, paddingBottom: 10 },
+  section: { fontFamily: rf.display, fontSize: 19, color: rd.ink },
+  count: { fontFamily: rf.bold, fontSize: 13, color: rd.ink2 },
   column: { gap: 10, paddingHorizontal: 16, marginBottom: 14 },
-  tile: { flex: 1, minWidth: 0, maxWidth: "48.6%", gap: 3 },
-  photo: { width: "100%", height: 150, borderRadius: 10 },
-  badge: { position: "absolute", left: 6, bottom: 6, backgroundColor: rd.scrimBadge, borderRadius: 4, paddingVertical: 2, paddingHorizontal: 6 },
-  badgeText: { fontFamily: rf.bold, fontSize: 11, color: rd.white },
-  tileMeta: { fontFamily: rf.bold, fontSize: 12, color: rd.green },
-  tileTitle: { fontFamily: rf.semi, fontSize: 14, lineHeight: 17.5, color: rd.ink },
-  tileOwner: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
 });

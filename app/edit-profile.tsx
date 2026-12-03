@@ -14,11 +14,12 @@ import { uploadPhoto } from "../src/api/post";
 import { rd, rf } from "../src/theme/redesign";
 import { Tappable } from "../src/components/Tappable";
 import { RdBack, RdCheckBadge } from "../src/components/market/glyphs";
-import { RdCamera, RdChevron, RdIdCard, RdPencil } from "../src/components/profile/glyphs";
+import { RdCamera, RdChevron, RdIdCard } from "../src/components/profile/glyphs";
 import { RdFace } from "../src/components/profile/RdProfile";
 import { tierLabel } from "../src/components/profile/profile-data";
 import { showDialog } from "../src/components/dialog";
 import { MascotEmptyState } from "../src/components/MascotEmptyState";
+import { DASH, FIELD, PAPER, PaperDots, Stamp, Ticket } from "../src/components/paper-kit";
 
 export default function EditProfileScreen() {
   const router = useRouter();
@@ -190,16 +191,18 @@ export default function EditProfileScreen() {
     ]);
   }
 
+  // Round 2 (3 Dec 2026): the paper look. Dotted page, white back circle,
+  // Save as a small yellow ticket, a taped preview card, dashed fields and
+  // stamps for "3 of 3" and VERIFIED.
   return <View style={s.screen}>
+    <PaperDots />
     {/* Board A1: back, the title, and Save, which stays reachable with the keyboard up. */}
     <View style={[s.top, { paddingTop: insets.top + 8 }]}>
       <Tappable onPress={() => goBack(router)} accessibilityRole="button" accessibilityLabel="Back" style={s.back}>
         <RdBack size={22} color={rd.ink} />
       </Tappable>
       <Text style={s.title} accessibilityRole="header">Edit profile</Text>
-      <Tappable onPress={() => void save()} disabled={disabled} accessibilityRole="button" style={s.saveButton}>
-        <Text style={[s.saveText, disabled && s.disabled]}>{saving ? "Saving…" : "Save"}</Text>
-      </Tappable>
+      <Ticket label={saving ? "Saving…" : "Save"} onPress={() => void save()} disabled={disabled} height={38} style={s.saveTicket} textStyle={s.saveText} />
     </View>
     {!data ? (
       isError ? (
@@ -218,6 +221,7 @@ export default function EditProfileScreen() {
     <ScrollView style={s.scroll} contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 60 }]} keyboardShouldPersistTaps="handled">
       {/* how others see you */}
       <View style={s.preview}>
+        <View style={s.tape} />
         <View style={s.previewCover}>
           {cover ? <Image source={{ uri: cover }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
           {data?.user.coverUrl !== undefined ? (
@@ -241,14 +245,14 @@ export default function EditProfileScreen() {
             <Text style={s.previewSub} numberOfLines={1}>{[city.trim() || null, tier].filter(Boolean).join(" · ") || "Add your city"}</Text>
           </View>
         </View>
-        <Text style={s.previewNote}>This is how others see you</Text>
+        <Text style={s.previewNote}>this is how others see you</Text>
       </View>
 
       {/* the three things a complete profile has */}
       <View style={s.progressCard}>
         <View style={s.progressHead}>
           <Text style={s.progressTitle}>{done === 3 ? `Profile complete${reward ? ` · +${reward} points earned` : ""}` : `Finish your profile${reward ? ` · +${reward} points` : ""}`}</Text>
-          <Text style={s.progressCount}>{`${done} of 3`}</Text>
+          <Stamp label={`${done} OF 3`} color={done === 3 ? rd.green : "#8a8f85"} rotate={-5} />
         </View>
         <View style={s.bars}>
           {steps.map((on, i) => <View key={i} style={[s.bar, on && s.barOn]} />)}
@@ -267,12 +271,16 @@ export default function EditProfileScreen() {
 
       <View style={s.card}>
         <Tappable onPress={() => router.push("/verify-id")} disabled={idVerified} accessibilityRole="button" style={s.idRow}>
-          <View style={s.idIcon}><RdIdCard size={18} color={rd.green} /></View>
+          {idVerified ? (
+            <View style={[s.idIcon, s.idIconOn]}><RdCheckBadge size={22} /></View>
+          ) : (
+            <View style={s.idIcon}><RdIdCard size={18} color={rd.green} /></View>
+          )}
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={s.idTitle}>{idVerified ? "ID verified" : "Verify your ID"}</Text>
             <Text style={s.idSub}>{idVerified ? "Verified" : "Needed before you can post"}</Text>
           </View>
-          {!idVerified ? <RdChevron size={16} color="#8a8f85" /> : null}
+          {idVerified ? <Stamp label="VERIFIED" color={BLUE} rotate={-6} /> : <RdChevron size={16} color="#8a8f85" />}
         </Tappable>
       </View>
     </ScrollView>
@@ -280,19 +288,22 @@ export default function EditProfileScreen() {
   </View>;
 }
 
+/** The ID-verified blue, the same as the check badge. */
+const BLUE = "#1d6fd6";
+
 /** The server's own limit (baylo-api validation.ts MAX_BIO). */
 const MAX_BIO = 1000;
 
 /**
- * One line of "About you": its label, then the value, typed in place. The
- * pencil says it can be changed; tapping anywhere on the row starts typing.
+ * One line of "About you": its label, then the value in a dashed paper
+ * field, typed in place. Tapping anywhere on the row starts typing.
  */
 function Field({ label, value, onChangeText, multiline = false, maxLength, last = false }: { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; maxLength?: number; last?: boolean }) {
   const ref = useRef<TextInput>(null);
   return (
     <Tappable onPress={() => ref.current?.focus()} accessibilityRole="none" style={[s.field, !last && s.fieldLine]}>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={s.label}>{label}</Text>
+      <Text style={s.label}>{label}</Text>
+      <View style={s.fieldBox}>
         <TextInput
           ref={ref}
           value={value}
@@ -305,7 +316,6 @@ function Field({ label, value, onChangeText, multiline = false, maxLength, last 
           accessibilityLabel={label}
         />
       </View>
-      <RdPencil size={16} color="#8a8f85" />
     </Tappable>
   );
 }
@@ -318,43 +328,44 @@ function splitPlace(location: string): { barangay: string; city: string } {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.lineSoft },
+  screen: { flex: 1, backgroundColor: PAPER },
   scroll: { flex: 1 },
   state: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 },
   content: { paddingTop: 12, paddingHorizontal: 12, gap: 14 },
-  top: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingBottom: 8, backgroundColor: rd.white, borderBottomWidth: 1, borderBottomColor: rd.line },
-  back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  title: { flex: 1, fontFamily: rf.bold, fontSize: 19, color: rd.ink },
-  saveButton: { paddingVertical: 8, paddingHorizontal: 10, minHeight: 44, justifyContent: "center" },
-  saveText: { fontFamily: rf.bold, fontSize: 15, color: rd.green },
-  disabled: { opacity: 0.45 },
-  preview: { backgroundColor: rd.white, borderRadius: 16, overflow: "hidden" },
-  previewCover: { height: 74, backgroundColor: rd.green },
+  top: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingBottom: 8 },
+  back: { width: 42, height: 42, borderRadius: 21, backgroundColor: rd.white, alignItems: "center", justifyContent: "center", shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  title: { flex: 1, fontFamily: rf.display, fontSize: 20, color: rd.ink },
+  saveTicket: { paddingHorizontal: 24 },
+  saveText: { fontSize: 14 },
+  preview: { backgroundColor: rd.white, borderRadius: 16, marginTop: 8, shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  tape: { position: "absolute", top: -9, left: "50%", marginLeft: -28, width: 56, height: 17, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 3 },
+  previewCover: { height: 74, backgroundColor: rd.green, borderTopLeftRadius: 16, borderTopRightRadius: 16, overflow: "hidden" },
   coverPill: { position: "absolute", right: 10, top: 10, backgroundColor: rd.photoButton, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
   coverPillText: { fontFamily: rf.bold, fontSize: 12, color: rd.ink },
-  previewRow: { flexDirection: "row", alignItems: "flex-end", gap: 12, paddingHorizontal: 14, paddingBottom: 12, marginTop: -30 },
+  previewRow: { flexDirection: "row", alignItems: "flex-end", gap: 12, paddingHorizontal: 14, paddingBottom: 8, marginTop: -30 },
   previewAvatar: { width: 76, height: 76, borderRadius: 38, borderWidth: 4, borderColor: rd.white, backgroundColor: rd.white },
   camera: { position: "absolute", right: -10, bottom: -8, width: 34, height: 34, borderRadius: 17, backgroundColor: rd.control, borderWidth: 3, borderColor: rd.white, alignItems: "center", justifyContent: "center" },
   previewNameRow: { flexDirection: "row", alignItems: "center", gap: 5 },
   previewName: { flexShrink: 1, fontFamily: rf.bold, fontSize: 16.5, color: rd.ink },
   previewSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
-  previewNote: { paddingHorizontal: 14, paddingBottom: 10, fontFamily: rf.regular, fontSize: 12, color: rd.muted },
-  progressCard: { backgroundColor: rd.white, borderRadius: 14, paddingVertical: 12, paddingHorizontal: 14, gap: 8 },
-  progressHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8 },
-  progressTitle: { flex: 1, fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
-  progressCount: { fontFamily: rf.bold, fontSize: 12.5, color: rd.green },
+  previewNote: { alignSelf: "flex-start", marginLeft: 16, marginBottom: 12, fontFamily: rf.semi, fontSize: 13, color: rd.red, transform: [{ rotate: "-2deg" }] },
+  progressCard: { paddingHorizontal: 4, gap: 8 },
+  progressHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  progressTitle: { flex: 1, fontFamily: rf.bold, fontSize: 14, color: rd.ink },
   bars: { flexDirection: "row", gap: 4 },
   bar: { flex: 1, height: 6, borderRadius: 3, backgroundColor: rd.lineSoft },
   barOn: { backgroundColor: rd.green },
   section: { gap: 6 },
-  sectionTitle: { marginHorizontal: 6, fontFamily: rf.bold, fontSize: 13, letterSpacing: 0.5, textTransform: "uppercase", color: rd.muted },
-  card: { backgroundColor: rd.white, borderRadius: 14, overflow: "hidden" },
-  field: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 14 },
-  fieldLine: { borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
-  label: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
-  input: { fontFamily: rf.regular, fontSize: 15, color: rd.ink, marginTop: 2, padding: 0, textAlignVertical: "top" },
+  sectionTitle: { marginHorizontal: 6, fontFamily: rf.bold, fontSize: 12, letterSpacing: 1, textTransform: "uppercase", color: rd.muted },
+  card: { backgroundColor: rd.white, borderRadius: 14, overflow: "hidden", shadowColor: "#503c14", shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  field: { paddingVertical: 9, paddingHorizontal: 12 },
+  fieldLine: { borderBottomWidth: 1, borderBottomColor: "#f1ebdd" },
+  label: { fontFamily: rf.bold, fontSize: 10.5, letterSpacing: 1, textTransform: "uppercase", color: "#8a8f85" },
+  fieldBox: { marginTop: 4, borderWidth: 1.5, borderStyle: "dashed", borderColor: DASH, borderRadius: 8, backgroundColor: FIELD, paddingHorizontal: 10, paddingVertical: 7 },
+  input: { fontFamily: rf.regular, fontSize: 15, color: rd.ink, padding: 0, textAlignVertical: "top" },
   idRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
   idIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: rd.lineSoft, alignItems: "center", justifyContent: "center" },
+  idIconOn: { borderRadius: 17, backgroundColor: "#e3eefc" },
   idTitle: { fontFamily: rf.semi, fontSize: 15, color: rd.ink },
   idSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
 });

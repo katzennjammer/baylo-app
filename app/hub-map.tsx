@@ -1,7 +1,6 @@
-import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Keyboard, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Keyboard, Linking, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useHubItems, useHubs } from "../src/api/hubs";
@@ -13,14 +12,17 @@ import type { MapHub } from "../src/components/map/map-html";
 import { PostBack, PostSearch, PostX } from "../src/components/post/rd-post";
 import { Tappable } from "../src/components/Tappable";
 import { RdPin } from "../src/components/market/glyphs";
-import { bracketLabel, bracketOf } from "../src/lib/brackets";
 import { goBack } from "../src/lib/go-back";
 import { distanceKm, formatDistanceKm } from "../src/lib/hub-distance";
 import { ensureLocation } from "../src/lib/location-ask";
 import { SUPPORT_EMAIL } from "../src/lib/suspension";
 import { showDialog } from "../src/components/dialog";
-import { sizedImage } from "../src/media/image-url";
 import { rd, rf } from "../src/theme/redesign";
+import { MarketTile } from "../src/components/market/MarketTile";
+import { Stamp, Ticket } from "../src/components/paper-kit";
+
+/** The half sheet's paper. */
+const SHEET = "#fffdf6";
 
 type Point = { latitude: number; longitude: number };
 
@@ -202,42 +204,50 @@ export default function HubMapScreen() {
 
 function HubCard({ hub, here, bottom, onOpen, onItem }: { hub: SafeZoneHub; here: Point | null; bottom: number; onOpen: () => void; onItem: (id: string) => void }) {
   const { items, hasNextPage, isPending, isError } = useHubItems(hub.id);
+  const { width } = useWindowDimensions();
   const km = here ? formatDistanceKm(distanceKm(here.latitude, here.longitude, hub)) : null;
   const n = `${items.length}${hasNextPage ? "+" : ""}`;
   const count = isPending ? "Looking for listings…" : isError ? "Listings unavailable right now" : items.length === 0 ? "No listings meet here yet" : `${n} ${items.length === 1 && !hasNextPage ? "listing meets" : "listings meet"} here`;
+  const tile = Math.floor((width - 32 - 10) / 2);
 
+  // Market C (john, 2 Dec 2026): a half sheet on paper. The hub's kind as a
+  // stamp, a Directions ticket, and the listings that meet here as ticket tiles.
   return (
-    <View style={[s.sheet, { paddingBottom: Math.max(18, bottom + 8) }]}>
+    <View style={[s.sheet, { paddingBottom: Math.max(18, bottom + 8), maxHeight: "58%" }]}>
       <View style={s.grab} />
-      <View style={s.cardHead}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={[s.name, !hub.isActive && { textDecorationLine: "line-through" }]} numberOfLines={1}>{hub.name}</Text>
-          <Text style={s.meta} numberOfLines={2}>{[hub.typeLabel, hub.landmark, km, hub.tradeCount ? `${hub.tradeCount} ${hub.tradeCount === 1 ? "trade" : "trades"} here` : null].filter(Boolean).join(" · ")}</Text>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingBottom: 4 }}>
+        <View style={s.cardHead}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            {hub.typeLabel ? <Stamp label={hub.typeLabel.toUpperCase()} size={10.5} /> : null}
+            <Text style={[s.name, !hub.isActive && { textDecorationLine: "line-through" }]} numberOfLines={2}>{hub.name}</Text>
+            <Text style={s.meta} numberOfLines={2}>{[hub.landmark, km, hub.tradeCount ? `${hub.tradeCount} ${hub.tradeCount === 1 ? "trade" : "trades"}` : null].filter(Boolean).join(" · ")}</Text>
+          </View>
+          <Ticket
+            label="Directions"
+            height={40}
+            cutFrom={SHEET}
+            onPress={() => void openDirections({ latitude: hub.latitude, longitude: hub.longitude, name: hub.name })}
+            style={{ paddingHorizontal: 18 }}
+            textStyle={{ fontSize: 14 }}
+          />
         </View>
-        <Tappable onPress={() => void openDirections({ latitude: hub.latitude, longitude: hub.longitude, name: hub.name })} accessibilityRole="button" style={s.directions}>
-          <Text style={s.directionsText}>Directions</Text>
+        {!hub.isActive ? <Text style={[s.meta, { color: rd.red }]}>No longer a Safe Hub. Agree somewhere else to meet.</Text> : null}
+        <Tappable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${count}. Open the hub`}>
+          <Text style={s.count}>{count}</Text>
         </Tappable>
-      </View>
-      {!hub.isActive ? <Text style={[s.meta, { color: rd.red }]}>No longer a Safe Hub. Agree somewhere else to meet.</Text> : null}
-      <Tappable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${count}. Open the hub`}>
-        <Text style={s.count}>{count}</Text>
-      </Tappable>
-      {items.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {items.slice(0, 8).map((it) => (
-            <Tappable key={it.id} onPress={() => onItem(it.id)} accessibilityRole="button" accessibilityLabel={it.title} style={s.thumb}>
-              {it.images[0] ? <Image source={{ uri: sizedImage(it.images[0], "thumb") }} contentFit="cover" style={s.thumbImg} /> : <View style={[s.thumbImg, { backgroundColor: rd.control }]} />}
-              {it.valueLeaves !== null ? <Text style={s.thumbBracket}>{bracketLabel(bracketOf(it.valueLeaves))}</Text> : null}
-              <Text style={s.thumbTitle} numberOfLines={1}>{it.title}</Text>
-            </Tappable>
-          ))}
-        </ScrollView>
-      ) : null}
-      {items.length > 0 ? (
-        <Tappable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`See all ${n} listings at ${hub.name}`} style={s.seeAll} pressedStyle={{ backgroundColor: rd.lineSoft }}>
-          <Text style={s.seeAllText}>{`See all ${n} listings ›`}</Text>
-        </Tappable>
-      ) : null}
+        {items.length > 0 ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+            {items.slice(0, 4).map((it) => (
+              <MarketTile key={it.id} item={it} width={tile} onPress={() => onItem(it.id)} reach={null} viewerId={null} cutFrom={SHEET} />
+            ))}
+          </View>
+        ) : null}
+        {items.length > 0 ? (
+          <Tappable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`See all ${n} listings at ${hub.name}`} style={s.seeAll}>
+            <Text style={s.seeAllText}>{`See all ${n} listings ›`}</Text>
+          </Tappable>
+        ) : null}
+      </ScrollView>
     </View>
   );
 }
@@ -262,8 +272,8 @@ const shadow = { shadowColor: rd.ink, shadowOpacity: 0.15, shadowRadius: 6, shad
 const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#e8ede4" },
   top: { position: "absolute", left: 12, right: 12, flexDirection: "row", gap: 8 },
-  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: rd.white, alignItems: "center", justifyContent: "center", ...shadow },
-  search: { flex: 1, height: 44, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: rd.white, borderRadius: 999, paddingHorizontal: 14, ...shadow },
+  round: { width: 44, height: 44, borderRadius: 12, backgroundColor: rd.white, alignItems: "center", justifyContent: "center", ...shadow },
+  search: { flex: 1, height: 44, flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: SHEET, borderRadius: 12, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8", paddingHorizontal: 12, ...shadow },
   searchInput: { flex: 1, fontFamily: rf.regular, fontSize: 15, color: rd.ink, paddingVertical: 0 },
   results: { position: "absolute", left: 12, right: 12, backgroundColor: rd.white, borderRadius: 16, paddingVertical: 4, overflow: "hidden", ...shadow },
   resultRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 10 },
@@ -275,14 +285,14 @@ const s = StyleSheet.create({
   chipsWrap: { position: "absolute", left: 0, right: 0, flexGrow: 0 },
   chips: { gap: 8, paddingHorizontal: 12, paddingBottom: 6 },
   chip: { backgroundColor: rd.white, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12, ...shadow },
-  chipOn: { backgroundColor: rd.green },
+  chipOn: { backgroundColor: rd.yellow },
   chipText: { fontFamily: rf.semi, fontSize: 13, color: rd.ink },
-  chipTextOn: { fontFamily: rf.bold, color: rd.white },
-  sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: rd.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 8, paddingHorizontal: 16, gap: 10, shadowColor: rd.ink, shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
+  chipTextOn: { fontFamily: rf.bold, color: rd.ink },
+  sheet: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: SHEET, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 8, paddingHorizontal: 16, gap: 10, shadowColor: rd.ink, shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 12 },
   grab: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: "#d5dbd0" },
   hint: { fontFamily: rf.regular, fontSize: 13.5, color: rd.muted, textAlign: "center", paddingBottom: 4 },
   cardHead: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  name: { fontFamily: rf.bold, fontSize: 18, color: rd.ink },
+  name: { fontFamily: rf.display, fontSize: 19, color: rd.ink, marginTop: 6 },
   meta: { fontFamily: rf.regular, fontSize: 13, color: rd.muted },
   directions: { backgroundColor: rd.lineSoft, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12 },
   directionsText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
@@ -291,6 +301,6 @@ const s = StyleSheet.create({
   thumbImg: { width: 110, height: 84, borderRadius: 10 },
   thumbBracket: { fontFamily: rf.bold, fontSize: 12, color: rd.green },
   thumbTitle: { fontFamily: rf.semi, fontSize: 13, color: rd.ink },
-  seeAll: { height: 44, borderRadius: 10, borderWidth: 1, borderColor: rd.chipLine, alignItems: "center", justifyContent: "center" },
-  seeAllText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
+  seeAll: { height: 40, alignItems: "center", justifyContent: "center" },
+  seeAllText: { fontFamily: rf.bold, fontSize: 14, color: rd.green },
 });

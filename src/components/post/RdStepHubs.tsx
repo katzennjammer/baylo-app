@@ -14,6 +14,7 @@ import { MapErrorBoundary } from "../map/MapErrorBoundary";
 import type { MapHub } from "../map/map-html";
 import { MascotEmptyState } from "../MascotEmptyState";
 import { Tappable } from "../Tappable";
+import { Ticket } from "../paper-kit";
 import { PostBack, PostMapGlyph, PostSearch, PostTick, PostX, rdPost } from "./rd-post";
 
 function hubLine(h: SafeZoneHub): string {
@@ -65,7 +66,7 @@ export function RdHubsPicker({
   }, [data?.hubs, here, hubIds, extraHubs]);
   const byId = useMemo(() => new Map(hubs.map((h) => [h.id, h])), [hubs]);
   const needle = q.trim().toLowerCase();
-  const results = needle ? hubs.filter((h) => `${h.name} ${h.city} ${h.typeLabel}`.toLowerCase().includes(needle)) : [];
+  const results = needle ? hubs.filter((h) => `${h.name} ${h.city} ${h.landmark} ${h.typeLabel}`.toLowerCase().includes(needle)) : [];
   const theirs = !needle && suggested ? hubs.filter((h) => suggested.has(h.id) && h.isActive) : [];
   const near = (needle ? hubs.filter((h) => !results.includes(h)).slice(0, 5) : hubs).filter((h) => !theirs.includes(h));
   const chosen = state.hubIds.map((id) => byId.get(id)).filter((h): h is SafeZoneHub => !!h);
@@ -162,7 +163,12 @@ function HubPickerMap({ open, onClose, hubs, chosen, onToggle, here }: {
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const needle = q.trim().toLowerCase();
-  const visible = needle ? hubs.filter((h) => h.name.toLowerCase().includes(needle) || chosen.includes(h.id)) : hubs;
+  // Round 2 (3 Dec 2026): a search shows only the matches, on name, city,
+  // landmark or type, and the map refits to them (fitHubs). Before, it
+  // filtered the pins but kept the view on you and your chosen hubs, so the
+  // matches sat off screen and the search looked broken.
+  const matches = (h: SafeZoneHub) => [h.name, h.city, h.landmark, h.typeLabel].filter(Boolean).join(" ").toLowerCase().includes(needle);
+  const visible = needle ? hubs.filter(matches) : hubs;
   const mapHubs: MapHub[] = visible.map((h) => ({ id: h.id, name: h.name, type: h.type, latitude: h.latitude, longitude: h.longitude, isActive: h.isActive, nearby: chosen.includes(h.id) }));
   const selected = hubs.find((h) => h.id === selectedId) ?? null;
   const isChosen = selected ? chosen.includes(selected.id) : false;
@@ -172,7 +178,7 @@ function HubPickerMap({ open, onClose, hubs, chosen, onToggle, here }: {
     <Modal visible={open} animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: "#e8ede4" }}>
         <MapErrorBoundary hubs={visible} listHubs={false}>
-          <HubMap hubs={mapHubs} userLocation={here} interactive selectedHubId={selectedId} onSelectHub={setSelectedId} attributionAt="bottom" style={StyleSheet.absoluteFill} emptyMessage="No hubs match that name." />
+          <HubMap hubs={mapHubs} userLocation={here} fitHubs={!!needle} interactive selectedHubId={selectedId} onSelectHub={setSelectedId} attributionAt="bottom" style={StyleSheet.absoluteFill} emptyMessage="No hubs match that search." />
         </MapErrorBoundary>
 
         <View style={[s.mapTop, { top: insets.top + 12 }]} pointerEvents="box-none">
@@ -184,7 +190,11 @@ function HubPickerMap({ open, onClose, hubs, chosen, onToggle, here }: {
           <View style={s.count}><Text style={s.countText}>{`${chosen.length} of ${rules.maxHubs}`}</Text></View>
         </View>
         <View style={[s.hintWrap, { top: insets.top + 66 }]} pointerEvents="none">
-          <Text style={s.hint}>Tap a pin, then add it or take it off</Text>
+          <Text style={s.hint}>
+            {needle
+              ? `${visible.length} ${visible.length === 1 ? "hub matches" : "hubs match"} “${q.trim()}”`
+              : "Tap a pin, then add it or take it off"}
+          </Text>
         </View>
 
         <View style={[s.sheet, { paddingBottom: Math.max(18, insets.bottom + 8) }]}>
@@ -197,20 +207,22 @@ function HubPickerMap({ open, onClose, hubs, chosen, onToggle, here }: {
                 <Text style={s.sheetMeta}>{[here ? formatDistanceKm(distanceKm(here.latitude, here.longitude, selected)) : null, selected.city].filter(Boolean).join(" · ")}</Text>
               </View>
               <View style={s.sheetBtns}>
-                <Tappable onPress={() => onToggle(selected.id)} disabled={!isChosen && full} accessibilityRole="button" style={[s.sheetMain, isChosen && { backgroundColor: rd.control }, !isChosen && full && { opacity: 0.5 }]}>
-                  <Text style={[s.sheetMainText, isChosen && { color: rd.ink }]}>{isChosen ? "Remove this hub" : full ? `${rules.maxHubs} chosen already` : "Add this hub"}</Text>
-                </Tappable>
-                <Tappable onPress={() => void openDirections({ latitude: selected.latitude, longitude: selected.longitude, name: selected.name })} accessibilityRole="button" style={s.sheetSide}>
-                  <Text style={s.sheetSideText}>Directions</Text>
-                </Tappable>
+                <Ticket
+                  label={isChosen ? "Remove this hub" : full ? `${rules.maxHubs} chosen already` : "Add this hub"}
+                  tone={isChosen ? "white" : "yellow"}
+                  onPress={() => onToggle(selected.id)}
+                  disabled={!isChosen && full}
+                  height={48}
+                  cutFrom={rd.white}
+                  style={{ flex: 1 }}
+                />
+                <Ticket label="Directions" tone="white" onPress={() => void openDirections({ latitude: selected.latitude, longitude: selected.longitude, name: selected.name })} height={48} cutFrom={rd.white} style={{ width: 136 }} />
               </View>
             </>
           ) : (
             <Text style={[rdPost.small, { textAlign: "center" }]}>Tap a pin to see the hub.</Text>
           )}
-          <Tappable onPress={onClose} accessibilityRole="button" style={{ padding: 4, alignItems: "center" }}>
-            <Text style={s.done}>{`Done · ${chosen.length} ${chosen.length === 1 ? "hub" : "hubs"} chosen`}</Text>
-          </Tappable>
+          <Ticket label={`Done · ${chosen.length} ${chosen.length === 1 ? "hub" : "hubs"} chosen`} tone="green" onPress={onClose} height={48} cutFrom={rd.white} />
         </View>
       </View>
     </Modal>
@@ -249,9 +261,8 @@ const s = StyleSheet.create({
   sheetLine: { fontFamily: rf.regular, fontSize: 13.5, color: rd.ink2, marginTop: 2 },
   sheetMeta: { fontFamily: rf.regular, fontSize: 13, color: rd.muted, marginTop: 2 },
   sheetBtns: { flexDirection: "row", gap: 8 },
-  sheetMain: { flex: 1, backgroundColor: rd.green, borderRadius: 10, paddingVertical: 13, alignItems: "center" },
-  sheetMainText: { fontFamily: rf.bold, fontSize: 15, color: rd.white },
+  sheetMain: { flex: 1, backgroundColor: rd.yellow, borderRadius: 10, paddingVertical: 13, alignItems: "center" },
+  sheetMainText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
   sheetSide: { backgroundColor: rd.control, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 16 },
   sheetSideText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
-  done: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
 });

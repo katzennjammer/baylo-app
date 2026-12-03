@@ -16,6 +16,7 @@ import { firstName, tradeHref } from "../src/components/trades/present";
 import { TradesErrorPanel, TradesSkeleton } from "../src/components/trades/states";
 import { sizedImage } from "../src/media/image-url";
 import { rd, rf } from "../src/theme/redesign";
+import { NOTE, PAPER, PaperDots, Stamp } from "../src/components/paper-kit";
 
 /**
  * Finished trades, design B5 "Headline" (john, 30 Nov 2026).
@@ -25,7 +26,14 @@ import { rd, rf } from "../src/theme/redesign";
  * counts (All, Completed, Called off), then a two-column grid of what you GOT,
  * like a collection: the photo, your stars or a yellow Rate tag on it, and
  * what you gave in its corner. Called off trades are greyed in the grid.
+ *
+ * Round 2 (3 Dec 2026): the paper look. The headline is a taped yellow note
+ * with the count highlighted, the chips are dashed tags, each trade is a
+ * taped, tilted polaroid, and its state is a stamp: Rate (yellow), the stars
+ * (green) or CALLED OFF (red, photo faded, pink tape).
  */
+const TILTS = [-2, 2, 1.5, -1.5];
+const TAPES = ["rgba(246,211,90,0.8)", "rgba(150,205,160,0.8)", "rgba(160,190,235,0.8)", "rgba(246,211,90,0.8)"];
 type Filter = "all" | "done" | "off";
 
 export default function TradesHistoryScreen() {
@@ -66,11 +74,12 @@ export default function TradesHistoryScreen() {
   }
 
   const rows = filter === "all" ? all : filter === "done" ? done : off;
-  const tile = Math.floor((width - 32 - 12) / 2);
+  const tile = Math.floor((width - 32 - 14) / 2);
   const open = (href: string) => router.push(href as never);
 
   return (
     <View style={s.screen}>
+      <PaperDots />
       {head}
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 24, flexGrow: 1 }}
@@ -78,8 +87,12 @@ export default function TradesHistoryScreen() {
       >
         {done.length > 0 ? (
           <View style={s.headline} accessible accessibilityRole="header">
+            <View style={s.noteTape} />
             {since ? <Text style={s.since}>{`SINCE ${since.toUpperCase()}`}</Text> : null}
-            <Text style={s.big}>{done.length === 1 ? "You've traded once." : `You've traded ${done.length} times.`}</Text>
+            <Text style={s.big}>
+              {"You've traded "}
+              <Text style={s.hl}>{done.length === 1 ? "once." : `${done.length} times.`}</Text>
+            </Text>
             <View style={s.facts}>
               {rating !== null ? (
                 <Text style={s.fact}>
@@ -111,8 +124,8 @@ export default function TradesHistoryScreen() {
         {history.isError ? <TradesErrorPanel onRetry={() => void history.refetch()} /> : null}
 
         <View style={s.grid}>
-          {rows.map((t) => (
-            <Tile key={t.id} trade={t} size={tile} onOpen={open} />
+          {rows.map((t, i) => (
+            <Tile key={t.id} trade={t} size={tile} index={i} onOpen={open} />
           ))}
         </View>
 
@@ -131,33 +144,35 @@ export default function TradesHistoryScreen() {
   );
 }
 
-/** One finished trade: what you got, big, with what you gave in the corner. */
-function Tile({ trade, size, onOpen }: { trade: ActiveTrade; size: number; onOpen: (href: string) => void }) {
+/** One finished trade, as a taped polaroid: what you got, with what you gave in the corner. */
+function Tile({ trade, size, index, onOpen }: { trade: ActiveTrade; size: number; index: number; onOpen: (href: string) => void }) {
   const { give, get } = dealSides(trade);
   const partner = firstName(trade.counterparty.name);
   const completed = trade.status === "COMPLETED";
   const toRate = completed && !trade.myReview;
   const at = new Date(trade.codesMatchedAt ?? trade.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const tag = !completed
-    ? { text: trade.status === "REJECTED" ? "Declined" : "Called off", bg: "#8a8f85", ink: rd.white }
-    : toRate
-      ? { text: "Rate", bg: rd.yellow, ink: rd.ink }
-      : { text: `★ ${trade.myReview!.rating}`, bg: rd.ink, ink: rd.white };
+  const label = !completed ? (trade.status === "REJECTED" ? "DECLINED" : "CALLED OFF") : toRate ? "Rate" : `★ ${trade.myReview!.rating}`;
   const title = shortTitle(get?.title ?? "Their item") || "Their item";
   const href = toRate ? `/rate-trade?id=${encodeURIComponent(trade.id)}` : tradeHref(trade.id);
+  const photo = size - 12;
 
   return (
     <Tappable
       onPress={() => onOpen(href)}
       accessibilityRole="button"
-      accessibilityLabel={`${title}, from ${partner}, ${at}. ${toRate ? "Not rated yet" : tag.text}`}
-      style={[{ width: size }, !completed && { opacity: 0.6 }]}
+      accessibilityLabel={`${title}, from ${partner}, ${at}. ${toRate ? "Not rated yet" : label}`}
+      style={[s.pol, { width: size, transform: [{ rotate: `${TILTS[index % TILTS.length]}deg` }] }]}
       pressedStyle={{ opacity: 0.8 }}
     >
-      <View style={[s.photo, { width: size, height: size }]}>
-        {get?.image ? <Image source={{ uri: sizedImage(get.image, "card") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
-        <View style={[s.tag, { backgroundColor: tag.bg }]}>
-          <Text style={[s.tagText, { color: tag.ink }]}>{tag.text}</Text>
+      <View style={[s.tape, { backgroundColor: completed ? TAPES[index % TAPES.length] : "rgba(246,170,190,0.8)" }]} />
+      <View style={[s.photo, { width: photo, height: photo }]}>
+        {get?.image ? <Image source={{ uri: sizedImage(get.image, "card") }} contentFit="cover" style={[StyleSheet.absoluteFill, !completed && { opacity: 0.5 }]} /> : null}
+        <View style={s.stampAt}>
+          {toRate ? (
+            <View style={s.rate}><Text style={s.rateText}>Rate</Text></View>
+          ) : (
+            <Stamp label={label} color={completed ? rd.green : rd.red} rotate={-6} size={10.5} />
+          )}
         </View>
         <View style={s.give}>
           {give?.image ? <Image source={{ uri: sizedImage(give.image, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
@@ -171,45 +186,54 @@ function Tile({ trade, size, onOpen }: { trade: ActiveTrade; size: number; onOpe
 
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
-    <Tappable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[s.chip, on && s.chipOn]}>
-      <Text style={[s.chipText, on && { color: rd.white, fontFamily: rf.bold }]}>{label}</Text>
+    <Tappable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} style={[s.chip, on && s.chipOn]} pressedStyle={{ opacity: 0.8 }}>
+      <View style={[s.chipDash, on && s.chipDashOn]}>
+        <Text style={s.chipText}>{label}</Text>
+      </View>
     </Tappable>
   );
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.white },
-  headline: { paddingTop: 6, paddingBottom: 4, gap: 4 },
-  since: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 1.3, color: "#8a8f85" },
-  big: { fontFamily: rf.display, fontSize: 28, lineHeight: 32, color: rd.ink },
+  screen: { flex: 1, backgroundColor: PAPER },
+  headline: { marginTop: 14, paddingVertical: 12, paddingHorizontal: 14, gap: 3, backgroundColor: NOTE, borderRadius: 4, transform: [{ rotate: "-1deg" }], shadowColor: "#503c14", shadowOpacity: 0.14, shadowRadius: 5, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  noteTape: { position: "absolute", top: -8, left: "50%", marginLeft: -28, width: 56, height: 16, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  since: { fontFamily: rf.bold, fontSize: 10.5, letterSpacing: 1.5, color: "#7a5a00" },
+  big: { fontFamily: rf.display, fontSize: 24, lineHeight: 29, color: rd.ink },
+  hl: { backgroundColor: "#ffe27a" },
   facts: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, marginTop: 2 },
   factRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   fact: { fontFamily: rf.regular, fontSize: 13.5, color: rd.ink2 },
   factStrong: { fontFamily: rf.bold, color: rd.ink },
-  star: { color: "#e2b93b" },
+  star: { color: "#e2a400" },
   points: { fontFamily: rf.bold, color: rd.green },
   dot: { fontFamily: rf.regular, fontSize: 13.5, color: rd.muted },
-  chipsScroll: { marginHorizontal: -16, flexGrow: 0, marginTop: 12 },
-  chips: { gap: 8, paddingHorizontal: 16, paddingBottom: 14 },
-  chip: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 13 },
-  chipOn: { backgroundColor: rd.ink, borderColor: rd.ink },
-  chipText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
-  photo: { borderRadius: 14, overflow: "hidden", backgroundColor: rd.field },
-  tag: { position: "absolute", left: 8, top: 8, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 3 },
-  tagText: { fontFamily: rf.bold, fontSize: 11.5 },
+  chipsScroll: { marginHorizontal: -16, flexGrow: 0, marginTop: 14 },
+  chips: { gap: 8, paddingHorizontal: 16, paddingBottom: 16, paddingTop: 2 },
+  chip: { backgroundColor: rd.white, borderRadius: 8, padding: 3, shadowColor: "#000", shadowOpacity: 0.06, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 },
+  chipOn: { backgroundColor: rd.yellow },
+  chipDash: { borderWidth: 1.5, borderStyle: "dashed", borderColor: "#d9cfb8", borderRadius: 6, paddingHorizontal: 10, paddingVertical: 4 },
+  chipDashOn: { borderColor: "rgba(122,90,0,0.5)" },
+  chipText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
+  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: 14, rowGap: 20, paddingTop: 6 },
+  pol: { backgroundColor: rd.white, padding: 6, paddingBottom: 8, borderRadius: 3, shadowColor: "#503c14", shadowOpacity: 0.16, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  tape: { position: "absolute", top: -8, left: "50%", marginLeft: -24, width: 48, height: 16, transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  photo: { overflow: "hidden", backgroundColor: rd.field },
+  stampAt: { position: "absolute", left: 6, top: 6 },
+  rate: { backgroundColor: rd.yellow, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, borderWidth: 2, borderColor: rd.white },
+  rateText: { fontFamily: rf.bold, fontSize: 11.5, color: rd.ink },
   give: {
     position: "absolute",
-    right: 8,
-    bottom: 8,
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    right: 5,
+    bottom: 5,
+    width: 32,
+    height: 32,
     borderWidth: 2,
     borderColor: rd.white,
     overflow: "hidden",
     backgroundColor: rd.field,
+    transform: [{ rotate: "6deg" }],
   },
-  title: { fontFamily: rf.bold, fontSize: 14, color: rd.ink, marginTop: 7 },
+  title: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink, marginTop: 7 },
   sub: { fontFamily: rf.regular, fontSize: 12, color: rd.muted, marginTop: 1 },
 });

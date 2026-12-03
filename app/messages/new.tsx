@@ -11,6 +11,7 @@ import { RdBack, RdClose, RdSearch } from "../../src/components/market/glyphs";
 import { Tappable } from "../../src/components/Tappable";
 import { sizedImage } from "../../src/media/image-url";
 import { rd, rf } from "../../src/theme/redesign";
+import { PAPER, Ticket } from "../../src/components/paper-kit";
 
 /**
  * New message (design gap, board 5's pencil button; 30 Nov 2026).
@@ -142,9 +143,8 @@ export default function NewMessageScreen() {
               <Text style={s.name} numberOfLines={1}>{r.name}</Text>
               <Text style={s.meta} numberOfLines={1}>{r.meta}</Text>
             </View>
-            <View style={s.msgBtn}>
-              <Text style={s.msgBtnText}>Message</Text>
-            </View>
+            {/* Round 3 (john, 3 Dec 2026): a ticket, like every other button. */}
+            <Ticket label="Message" tone="white" onPress={() => open(r)} accessibilityLabel={`Message ${r.name}`} height={36} cutFrom={PAPER} style={{ paddingHorizontal: 20 }} textStyle={{ fontSize: 13.5 }} />
           </Tappable>
         )}
         ListEmptyComponent={
@@ -170,11 +170,11 @@ function initials(name: string): string {
 }
 
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#fff" },
+  root: { flex: 1, backgroundColor: PAPER },
   head: { height: 52, flexDirection: "row", alignItems: "center", paddingHorizontal: 6, gap: 4 },
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   h1: { fontFamily: rf.display, fontSize: 22, color: rd.ink },
-  searchBar: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 12, height: 44, borderRadius: 12, backgroundColor: rd.field },
+  searchBar: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 12, height: 44, borderRadius: 12, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8", backgroundColor: "#fffdf6" },
   input: { flex: 1, fontFamily: rf.regular, fontSize: 15, color: rd.ink, paddingVertical: 0 },
   section: { fontFamily: rf.bold, fontSize: 13, color: rd.muted, marginHorizontal: 16, marginTop: 8, marginBottom: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
@@ -183,8 +183,6 @@ const s = StyleSheet.create({
   initialsText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
   name: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
   meta: { fontFamily: rf.regular, fontSize: 13, color: rd.muted, marginTop: 1 },
-  msgBtn: { backgroundColor: rd.control, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
-  msgBtnText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
   empty: { alignItems: "center", paddingTop: 40, paddingHorizontal: 32, gap: 4 },
   emptyTitle: { fontFamily: rf.bold, fontSize: 15, color: rd.ink, textAlign: "center" },
   emptyBody: { fontFamily: rf.regular, fontSize: 13.5, color: rd.muted, textAlign: "center" },

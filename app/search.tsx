@@ -854,8 +854,8 @@ const s = StyleSheet.create({
   badgeText: { fontFamily: rf.bold, fontSize: 11, color: rd.white },
   tileTitle: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
   tileMeta: { fontFamily: rf.regular, fontSize: 11.5, color: rd.muted },
-  viewBtn: { backgroundColor: rd.control, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
+  viewBtn: { backgroundColor: rd.white, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 4.5 },
   viewBtnText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
-  followBtn: { backgroundColor: rd.green, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
-  followBtnText: { fontFamily: rf.bold, fontSize: 13, color: "#fff" },
+  followBtn: { backgroundColor: rd.yellow, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 6 },
+  followBtnText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
 });

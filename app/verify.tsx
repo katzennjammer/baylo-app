@@ -1,18 +1,14 @@
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { ApiError, verifyEmailToken } from "../src/api/client";
 import { useSession } from "../src/auth/session";
-import {
-  AuthCard,
-  AuthHeader,
-  AuthScreen,
-  ErrorBanner,
-  NoticeBanner,
-  PrimaryButton,
-} from "../src/components/auth-ui";
+import { MINT, PAPER, PAPER_INK2, PaperDots, PaperNote, Stamp, StickerBadge, Ticket } from "../src/components/paper-kit";
+import { MASCOT } from "../src/media/mascots";
+import { rd, rf } from "../src/theme/redesign";
 
 /**
  * Where a verification link lands when it opens the app.
@@ -42,6 +38,7 @@ import {
 export default function VerifyScreen() {
   const { session } = useSession();
   const qc = useQueryClient();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ token?: string }>();
   const token = typeof params.token === "string" ? params.token.trim() : "";
 
@@ -97,61 +94,62 @@ export default function VerifyScreen() {
   const onContinue = () => router.replace(session ? "/(app)" : "/(auth)/login");
   const continueLabel = session ? "Continue to Baylo" : "Sign in";
 
+  const done = state.status === "done";
+  const failed = state.status === "failed";
+  const title =
+    state.status === "working"
+      ? "Checking your link…"
+      : done
+        ? state.alreadyVerified
+          ? "Already verified"
+          : "You're verified"
+        : "That link did not work";
+  const sub =
+    state.status === "working"
+      ? "One moment."
+      : done
+        ? state.alreadyVerified
+          ? "This account was already confirmed, so nothing was credited twice."
+          : "Your email address is confirmed."
+        : "Links expire after 24 hours and can be used once. Sign in and ask for a new one from your profile.";
+
+  // Style C (john, 2 Dec 2026): Chiggy celebrating on a mint badge with a
+  // VERIFIED stamp, on the dotted paper.
   return (
-    <AuthScreen>
-      <AuthHeader tagline="Email verification" />
-
-      <AuthCard>
-        {state.status === "working" ? (
-          <>
-            <Text className="text-ink text-xl font-bold">Checking your link…</Text>
-            <Text className="text-ink-muted text-[14px] leading-5 mt-2">
-              One moment.
-            </Text>
-          </>
-        ) : null}
-
-        {state.status === "done" ? (
-          <>
-            <Text className="text-ink text-xl font-bold">
-              {state.alreadyVerified ? "Already verified" : "You're verified"}
-            </Text>
-            <Text className="text-ink-muted text-[14px] leading-5 mt-2">
-              {state.alreadyVerified
-                ? "This account was already confirmed, so nothing was credited twice."
-                : "Your email address is confirmed."}
-            </Text>
-
-            {state.leaves > 0 ? (
-              <View className="mt-4">
-                <NoticeBanner
-                  message={`${state.leaves} points credited to your balance.`}
-                />
+    <View style={{ flex: 1, backgroundColor: PAPER }}>
+      <PaperDots />
+      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top + 40, paddingHorizontal: 22, paddingBottom: insets.bottom + 24 }}>
+        <StickerBadge
+          source={failed ? MASCOT.worry : MASCOT.celebrate}
+          size={190}
+          color={failed ? "#f3c9bf" : MINT}
+          extra={
+            done ? (
+              <View style={{ position: "absolute", left: 0, right: 0, bottom: -6, alignItems: "center" }}>
+                <Stamp label="VERIFIED" color={rd.green} size={16} />
               </View>
-            ) : null}
+            ) : null
+          }
+        />
+        <Text style={{ fontFamily: rf.display, fontSize: 26, color: rd.ink, textAlign: "center", marginTop: 22 }}>{title}</Text>
+        <Text style={{ fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: PAPER_INK2, textAlign: "center", marginTop: 6 }}>{sub}</Text>
 
-            <View className="mt-5">
-              <PrimaryButton label={continueLabel} onPress={onContinue} />
-            </View>
-          </>
-        ) : null}
-
-        {state.status === "failed" ? (
-          <>
-            <Text className="text-ink text-xl font-bold">That link did not work</Text>
-            <View className="mt-3">
-              <ErrorBanner message={state.message} />
-            </View>
-            <Text className="text-ink-muted text-[13px] leading-5 mt-3">
-              Links expire after 24 hours and can be used once. Sign in and ask
-              for a new one from your profile.
+        {done && state.leaves > 0 ? (
+          <PaperNote style={{ marginTop: 16 }}>
+            <Text style={{ fontFamily: rf.regular, fontSize: 13, lineHeight: 19, color: rd.ink, textAlign: "center" }}>
+              <Text style={{ fontFamily: rf.bold }}>{state.leaves} points</Text> credited to your balance.
             </Text>
-            <View className="mt-5">
-              <PrimaryButton label={continueLabel} onPress={onContinue} />
-            </View>
-          </>
+          </PaperNote>
         ) : null}
-      </AuthCard>
-    </AuthScreen>
+        {failed ? (
+          <PaperNote style={{ marginTop: 16 }} color="#fbece8">
+            <Text style={{ fontFamily: rf.medium, fontSize: 13, lineHeight: 19, color: rd.red, textAlign: "center" }}>{state.message}</Text>
+          </PaperNote>
+        ) : null}
+
+        <View style={{ flexGrow: 1, minHeight: 32 }} />
+        {state.status === "working" ? null : <Ticket label={continueLabel} onPress={onContinue} />}
+      </ScrollView>
+    </View>
   );
 }

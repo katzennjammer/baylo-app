@@ -483,10 +483,10 @@ export function DonePanel({ trade }: { trade: ActiveTrade }) {
           <Tappable
             onPress={() => router.push(`/rate-trade?id=${encodeURIComponent(trade.id)}`)}
             accessibilityRole="button"
-            style={[d.btn, { backgroundColor: rd.green }]}
+            style={[d.btn, { backgroundColor: rd.yellow }]}
             pressedStyle={{ opacity: 0.85 }}
           >
-            <Text style={[d.btnText, { color: rd.white }]}>{`Rate ${partner}`}</Text>
+            <Text style={[d.btnText, { color: rd.ink }]}>{`Rate ${partner}`}</Text>
           </Tappable>
         ) : null}
       </View>

@@ -10,6 +10,7 @@ import { RdScreenHead } from "../src/components/trades/RdScreenHead";
 import { Tappable } from "../src/components/Tappable";
 import { goBack } from "../src/lib/go-back";
 import { rd, rf } from "../src/theme/redesign";
+import { PAPER } from "../src/components/paper-kit";
 
 type Sort = "newest" | "five" | "four" | "lowest";
 const SORTS: { key: Sort; label: string }[] = [
@@ -86,7 +87,7 @@ export default function ProfileReviewsScreen() {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
   chipsWrap: { flexGrow: 0, borderBottomWidth: 1, borderBottomColor: rd.line },
   chips: { gap: 8, paddingHorizontal: 16, paddingBottom: 10 },
   chip: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 999, paddingVertical: 6, paddingHorizontal: 12 },

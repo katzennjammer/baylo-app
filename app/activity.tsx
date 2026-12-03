@@ -17,6 +17,7 @@ import { Tappable } from "../src/components/Tappable";
 import { goBack } from "../src/lib/go-back";
 import { sizedImage } from "../src/media/image-url";
 import { rd, rf } from "../src/theme/redesign";
+import { PAPER } from "../src/components/paper-kit";
 
 type Filter = "all" | "available" | "traded" | "ended";
 
@@ -147,7 +148,7 @@ function LikedTile({ item, onPress, onUnlike }: { item: Item; onPress: () => voi
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.lineSoft },
+  screen: { flex: 1, backgroundColor: PAPER },
   chips: { gap: 8, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 4 },
   chip: { backgroundColor: rd.white, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 13 },
   chipOn: { backgroundColor: rd.ink },

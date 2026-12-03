@@ -4,6 +4,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { HeartIcon, CommentIcon, ImageIcon, KebabIcon, LeafIcon, RefreshIcon, ShareIcon, SwapIcon } from "../icons";
 import { Tappable } from "../Tappable";
+import { Ticket } from "../paper-kit";
+import { rd } from "../../theme/redesign";
 import { PremiumTag } from "../PremiumTag";
 import { CountdownPill } from "../CountdownPill";
 import { PhotoCarousel } from "../marketplace/PhotoCarousel";
@@ -648,19 +650,20 @@ function OfferButton({
 }) {
   const inline = layout === "inline";
 
+  // Round 2 (john, 3 Dec 2026): a green ticket, the same shape as the yellow
+  // tickets, sized to sit inside the card.
   return (
-    <Tappable
-      onPress={onPress}
-      accessibilityRole="button"
+    <Ticket
+      label="Offer trade"
       accessibilityLabel={`Offer a trade for ${title}`}
+      tone="green"
+      onPress={onPress}
+      icon={<SwapIcon size={16} stroke={icon.offer.stroke} color="#ffffff" />}
+      height={inline ? 36 : 44}
+      cutFrom={rd.white}
       style={inline ? s.offerInline : s.offerPill}
-      pressedStyle={s.offerPressed}
-    >
-      <SwapIcon size={icon.offer.size} stroke={icon.offer.stroke} color={color.onGreen} />
-      <Text style={[textStyle(type.primaryButton), { color: color.onGreen }]} numberOfLines={1}>
-        Offer trade
-      </Text>
-    </Tappable>
+      textStyle={{ fontSize: inline ? 13.5 : 15 }}
+    />
   );
 }
 
@@ -841,33 +844,18 @@ const s = StyleSheet.create({
   offerInline: {
     // Never gives ground to the counts beside it. See CardActions.
     flexShrink: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.card.offerGap,
-    minHeight: size.control.offerInline,
-    paddingHorizontal: size.control.offerInlineX,
-    borderRadius: radius.offerInline,
-    // Filled green (4 Nov 2026): the one action on the card.
-    backgroundColor: color.green,
+    gap: 5,
+    paddingHorizontal: 28,
   },
 
   offerWrap: { paddingHorizontal: space.screenX, marginTop: space.card.socialToButton },
   offerPill: {
-    // Intrinsic width, on the gutter. Without this the pill stretches to the
-    // wrap's full width and the change undoes itself.
+    // Intrinsic width, on the gutter.
     alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.card.offerGap,
-    minHeight: size.control.offerPill,
-    paddingHorizontal: size.control.offerPillX,
-    borderRadius: radius.offerPill,
-    backgroundColor: color.green,
+    gap: 6,
+    paddingHorizontal: 32,
   },
 
-  // The outline fills with the green wash while held, the same pressed state
-  // the app's other outlined chips use.
-  offerPressed: { opacity: 0.85 },
   photoFrame: { marginHorizontal: 12, borderRadius: 16, overflow: "hidden" },
   reachChip: { position: "absolute", left: 10, bottom: 10, height: 26, flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, borderRadius: 13, backgroundColor: "rgba(250,250,247,0.94)" },
   reachChipText: { fontSize: 12, fontWeight: "700", color: color.forest },

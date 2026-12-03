@@ -36,10 +36,12 @@ import {
   BoardPickRow,
   BoardPrimary,
   BoardSecondary,
-  BoardSegment,
   boardBand,
 } from "../../src/components/auth-board";
 import { MASCOT } from "../../src/media/mascots";
+import { CHIGGY, PURPLE, PaperNote, Stamp } from "../../src/components/paper-kit";
+import { AccountTypeStep } from "../../src/components/auth-account-type";
+import Svg, { Path, Rect } from "react-native-svg";
 import { rd, rf } from "../../src/theme/redesign";
 import { openMailApp } from "../../src/lib/open-mail";
 import type { AccountType } from "../../src/components/auth-account-type";
@@ -164,6 +166,8 @@ export default function RegisterScreen() {
    * labels change.
    */
   const [accountType, setAccountType] = useState<AccountType>("individual");
+  /** Past "What kind of account?" (style C, 2 Dec 2026: the screen is back, the switch is gone). */
+  const [typed, setTyped] = useState(false);
 
   if (refused) {
     return (
@@ -176,14 +180,28 @@ export default function RegisterScreen() {
     );
   }
 
+  if (!pending && !typed) {
+    return (
+      <AccountTypeStep
+        value={accountType}
+        onChange={setAccountType}
+        onContinue={() => setTyped(true)}
+        onSkip={() => {
+          setAccountType("individual");
+          setTyped(true);
+        }}
+        onBack={() => router.back()}
+      />
+    );
+  }
+
   if (!pending) {
     return (
       <RegisterForm
         form={form}
         setForm={setForm}
         accountType={accountType}
-        onAccountType={setAccountType}
-        onBack={() => router.back()}
+        onBack={() => setTyped(false)}
         onGoogle={() => {
           requestGoogleFromRegister();
           router.back();
@@ -218,7 +236,7 @@ export default function RegisterScreen() {
     );
   }
 
-  return <CheckYourEmail state={pending} />;
+  return <CheckYourEmail state={pending} shop={accountType === "organization"} />;
 }
 
 // ── The form ─────────────────────────────────────────────────────────────────
@@ -314,7 +332,6 @@ function RegisterForm({
   form,
   setForm,
   accountType,
-  onAccountType,
   onBack,
   onGoogle,
   onRegistered,
@@ -324,8 +341,7 @@ function RegisterForm({
   setForm: (next: FormState) => void;
   /** "organization": same five fields, labelled as the business owner's. */
   accountType: AccountType;
-  onAccountType: (next: AccountType) => void;
-  /** Back to sign in. */
+  /** Back to "What kind of account?". */
   onBack: () => void;
   /** "Continue with Google" -- runs on the sign-in screen. */
   onGoogle: () => void;
@@ -591,8 +607,10 @@ function RegisterForm({
             title={copy.headline}
             sub={copy.subhead}
             onBack={onBack}
-            backLabel="Back to sign in"
+            backLabel="Back to account type"
             step={asOwner ? "Step 1 of 2" : undefined}
+            mascot={asOwner ? CHIGGY.point : CHIGGY.cheer}
+            layout="row"
           />
           <DevChip>{getApiBase() || "no API URL set"}</DevChip>
         </>
@@ -604,15 +622,12 @@ function RegisterForm({
           title={copy.headline}
           counter={`${focusedField} of 5`}
           onBack={onBack}
-          backLabel="Back to sign in"
+          backLabel="Back to account type"
         />
       ) : (
-        <BoardSegment
-          value={accountType}
-          options={ACCOUNT_TABS}
-          onChange={onAccountType}
-          disabled={busy}
-        />
+        // The Personal / Shop switch lived here; the type is picked on the
+        // screen before now. An empty slot keeps the indexes (see the note).
+        <View />
       )}
 
       {/* slot 1 — the gap above the fields */}
@@ -656,10 +671,6 @@ function RegisterForm({
   );
 }
 
-const ACCOUNT_TABS = [
-  { value: "individual", label: "Personal" },
-  { value: "organization", label: "Shop (MSME)" },
-] as const;
 
 // ── The "check your email" step ──────────────────────────────────────────────
 
@@ -693,7 +704,7 @@ const ACCOUNT_TABS = [
  * back-press from the inbox, which is close enough. If neither resolves, say so
  * in the banner rather than failing silently.
  */
-function CheckYourEmail({ state }: { state: PendingSignup }) {
+function CheckYourEmail({ state, shop }: { state: PendingSignup; shop: boolean }) {
   const { adoptSession } = useSession();
 
   const [notice, setNotice] = useState<string | null>(null);
@@ -771,30 +782,39 @@ function CheckYourEmail({ state }: { state: PendingSignup }) {
       scrim="board"
       band={boardBand.verify}
       padTop={BOARD_SHEET.padTop}
-      bandContent={<BoardBand title="Check your email" sub={`We sent a link to ${state.email}.`} />}
+      bandContent={
+        <BoardBand
+          title="Check your email"
+          sub={`We sent a link to ${state.email}.`}
+          mascot={MASCOT.search}
+          layout="center"
+          badgeExtra={<Envelope />}
+        />
+      }
     >
       <View style={{ gap: BOARD_SHEET.gap }}>
-        <View
-          style={{
-            flexDirection: "row",
-            gap: 12,
-            alignItems: "center",
-            borderWidth: 1,
-            borderColor: rd.line,
-            borderRadius: 14,
-            padding: 12,
-          }}
-        >
-          <Image source={MASCOT.leaf} style={{ width: 64, height: 64 }} contentFit="contain" />
-          <Text style={{ flex: 1, fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2 }}>
+        <View style={{ flexDirection: "row", gap: 10, alignItems: "center", backgroundColor: "#e1eee2", borderRadius: 12, padding: 12 }}>
+          <Image source={MASCOT.leaf} style={{ width: 44, height: 44 }} contentFit="contain" />
+          <Text style={{ flex: 1, fontFamily: rf.regular, fontSize: 13.5, lineHeight: 19, color: "#2a3a2c" }}>
             Open the link to verify your account and get your{" "}
             <Text style={{ fontFamily: rf.bold, color: rd.ink }}>{VERIFY_CREDIT_LEAVES} welcome points</Text>.
           </Text>
         </View>
 
-        <BoardNote size={13}>
-          You can start trading while you wait. The points land as soon as you verify.
-        </BoardNote>
+        <PaperNote>
+          <Text style={{ fontFamily: rf.regular, fontSize: 13, lineHeight: 19, color: rd.ink, textAlign: "center" }}>
+            You can start trading while you wait. The points land as soon as you verify.
+          </Text>
+        </PaperNote>
+
+        {shop ? (
+          <View style={{ flexDirection: "row", gap: 10, alignItems: "center", backgroundColor: "#fff", borderRadius: 12, padding: 12, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0c9f5" }}>
+            <Stamp label="UNDER REVIEW" color={PURPLE} />
+            <Text style={{ flex: 1, fontFamily: rf.regular, fontSize: 12.5, lineHeight: 17, color: rd.ink }}>
+              Your shop shows &ldquo;Under review&rdquo; until Baylo checks your DTI or permit.
+            </Text>
+          </View>
+        ) : null}
 
         {message ? <BoardBanner message={message} tone={error ? "error" : "success"} /> : null}
 
@@ -812,6 +832,18 @@ function CheckYourEmail({ state }: { state: PendingSignup }) {
         />
       </View>
     </AuthScreen>
+  );
+}
+
+/** The envelope tucked under Chiggy's badge on "Check your email". */
+function Envelope() {
+  return (
+    <View style={{ position: "absolute", right: -20, bottom: -2, width: 62, height: 46, transform: [{ rotate: "10deg" }] }}>
+      <Svg width={62} height={46} viewBox="0 0 60 44">
+        <Rect x={2} y={2} width={56} height={40} rx={5} fill="#fff" stroke={rd.ink} strokeWidth={2.5} />
+        <Path d="M4 5l26 20L56 5" fill="none" stroke={rd.ink} strokeWidth={2.5} />
+      </Svg>
+    </View>
   );
 }
 

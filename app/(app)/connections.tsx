@@ -7,6 +7,7 @@ import { ConnectionsView, type ConnectionKind } from "../../src/components/profi
 import { RdScreenHead } from "../../src/components/trades/RdScreenHead";
 import { goBack } from "../../src/lib/go-back";
 import { rd } from "../../src/theme/redesign";
+import { PAPER } from "../../src/components/paper-kit";
 
 /**
  * Followers and following, its own page (board A8; design 2/3, john, 30 Nov
@@ -28,4 +29,4 @@ export default function ConnectionsScreen() {
   );
 }
 
-const s = StyleSheet.create({ screen: { flex: 1, backgroundColor: rd.white } });
+const s = StyleSheet.create({ screen: { flex: 1, backgroundColor: PAPER } });

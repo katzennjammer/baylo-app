@@ -27,7 +27,9 @@ import { useProfileMe, usePublicProfile } from "../src/api/profile";
 import { STORY_CAPTION_WITH_LAYOUT_MAX as STORY_CAPTION_MAX, useCreateStory, useStories } from "../src/api/stories";
 import { clockTime } from "../src/lib/format";
 import { useItem } from "../src/api/item";
-import { RdPin } from "../src/components/market/glyphs";
+import { RdBack, RdPin } from "../src/components/market/glyphs";
+import { NOTE, PAPER, PaperDots, Stamp, Ticket } from "../src/components/paper-kit";
+import { bracketOf } from "../src/lib/brackets";
 import { border, color, radius, size, space, textStyle, type } from "../src/theme/tokens";
 
 /**
@@ -47,6 +49,8 @@ import { border, color, radius, size, space, textStyle, type } from "../src/them
  * is told why it can't.
  */
 const HUB_MARK = "📍";
+const PICK_TILTS = [-2, 2, 1.5, -1.5];
+const PICK_TAPES = ["rgba(246,211,90,0.85)", "rgba(150,205,160,0.85)", "rgba(160,190,235,0.85)", "rgba(246,170,190,0.85)"];
 
 export default function ShareStoryScreen() {
   const router = useRouter();
@@ -68,6 +72,9 @@ export default function ShareStoryScreen() {
   const shownDetail = useItem(detailFor);
 
   const [selected, setSelected] = useState<string | null>(null);
+  // Round 2 (john, 3 Dec 2026): the board's picker comes first; "Share to
+  // story" opens the editor (caption, hub line) for the chosen listing.
+  const [step, setStep] = useState<"pick" | "edit">("pick");
   const [caption, setCaption] = useState("");
   const [editingCaption, setEditingCaption] = useState(false);
   // Where the sticker and caption sit (drag and pinch). Sent with the story;
@@ -207,6 +214,61 @@ export default function ShareStoryScreen() {
   const shown = listings.find((i) => i.id === pick) ?? null;
   const cover = shown?.images[0] ?? null;
 
+  if (step === "pick") {
+    const colW = Math.floor((width - 28 - 12) / 2);
+    return (
+      <View style={s.paper}>
+        <PaperDots />
+        <View style={[s.pickHead, { paddingTop: insets.top + 8 }]}>
+          <Tappable onPress={close} accessibilityRole="button" accessibilityLabel="Close" style={s.pickBack} pressedStyle={s.pressedFade}>
+            <RdBack size={22} color={rd.ink} />
+          </Tappable>
+          <Text style={s.pickTitle} accessibilityRole="header">Share a listing</Text>
+        </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: insets.bottom + 100 }}>
+          <View style={s.pickNote}>
+            <View style={s.pickNoteTape} />
+            <Text style={s.pickNoteText}>Pick a listing to share. It shows for 24 hours.</Text>
+          </View>
+          <View style={s.pickGrid}>
+            {listings.map((it, i) => {
+              const taken = inStory.has(it.id);
+              const on = it.id === pick;
+              return (
+                <Tappable
+                  key={it.id}
+                  onPress={() => (taken ? showDialog("Already in your story", "This listing is already in your story.") : setSelected(it.id))}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on, disabled: taken }}
+                  accessibilityLabel={`${it.title}${taken ? ", already in your story" : on ? ", picked" : ""}`}
+                  style={[s.pickPol, { width: colW, transform: [{ rotate: `${PICK_TILTS[i % PICK_TILTS.length]}deg` }] }, taken && { opacity: 0.5 }]}
+                  pressedStyle={{ opacity: 0.85 }}
+                >
+                  <View style={[s.pickTape, { backgroundColor: PICK_TAPES[i % PICK_TAPES.length] }]} />
+                  <View style={[s.pickPhoto, { height: colW - 12 }]}>
+                    {it.images[0] ? <Image source={{ uri: sizedImage(it.images[0], "card") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+                    {on ? <Stamp label="PICKED" rotate={-6} style={s.pickStamp} /> : taken ? <Stamp label="SHARED" color="#8a8f85" rotate={-6} style={s.pickStamp} /> : null}
+                  </View>
+                  <Text style={s.pickPolTitle} numberOfLines={1}>{it.title}</Text>
+                  <Text style={s.pickPolSub} numberOfLines={1}>
+                    {it.perishable ? "Food" : it.valueLeaves !== null ? `B${bracketOf(it.valueLeaves)}` : it.categoryLabel}
+                    {" · Live"}
+                  </Text>
+                </Tappable>
+              );
+            })}
+          </View>
+        </ScrollView>
+        <View style={[s.pickBar, { paddingBottom: insets.bottom + 10 }]}>
+          <View style={s.pickThumb}>
+            {cover ? <Image source={{ uri: sizedImage(cover, "thumb") }} contentFit="cover" style={StyleSheet.absoluteFill} /> : null}
+          </View>
+          <Ticket label="Share to story" onPress={() => setStep("edit")} disabled={!pick} height={48} style={{ flex: 1 }} textStyle={{ fontSize: 16 }} />
+        </View>
+      </View>
+    );
+  }
+
   /*
    * Hub (board H2's tool rail; design gap, 30 Nov 2026). The server keeps one
    * caption per story and nothing else, so the tool adds a LINE to the
@@ -258,7 +320,7 @@ export default function ShareStoryScreen() {
       <View style={[StyleSheet.absoluteFill, s.shadeTop]} pointerEvents="none" />
       <View style={[s.shadeBottom]} pointerEvents="none" />
 
-      <Tappable onPress={close} accessibilityRole="button" accessibilityLabel="Close" style={[s.round, { top: insets.top + 12, left: 14 }]} pressedStyle={s.pressedFade}>
+      <Tappable onPress={() => setStep("pick")} accessibilityRole="button" accessibilityLabel="Back to your listings" style={[s.round, { top: insets.top + 12, left: 14 }]} pressedStyle={s.pressedFade}>
         <CloseIcon size={20} stroke={2.2} color="#ffffff" />
       </Tappable>
       <View style={[s.tools, { top: insets.top + 12 }]}>
@@ -372,6 +434,22 @@ function Message({
 
 const s = StyleSheet.create({
   dark: { flex: 1, backgroundColor: "#000" },
+  paper: { flex: 1, backgroundColor: PAPER },
+  pickHead: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingBottom: 6 },
+  pickBack: { width: 42, height: 42, borderRadius: 21, backgroundColor: rd.white, alignItems: "center", justifyContent: "center", shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  pickTitle: { fontFamily: rf.display, fontSize: 21, color: rd.ink },
+  pickNote: { backgroundColor: NOTE, borderRadius: 4, paddingVertical: 12, paddingHorizontal: 14, transform: [{ rotate: "-0.6deg" }], shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 5, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  pickNoteTape: { position: "absolute", top: -8, left: "50%", marginLeft: -28, width: 56, height: 16, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  pickNoteText: { fontFamily: rf.medium, fontSize: 14, lineHeight: 19, color: rd.ink },
+  pickGrid: { flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 20, marginTop: 22 },
+  pickPol: { backgroundColor: rd.white, padding: 6, paddingBottom: 9, borderRadius: 3, shadowColor: "#503c14", shadowOpacity: 0.16, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  pickTape: { position: "absolute", top: -8, left: "50%", marginLeft: -24, width: 48, height: 16, transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  pickPhoto: { backgroundColor: rd.control, overflow: "hidden" },
+  pickStamp: { position: "absolute", right: 6, top: 6 },
+  pickPolTitle: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink, marginTop: 7 },
+  pickPolSub: { fontFamily: rf.regular, fontSize: 11.5, color: rd.muted, marginTop: 1 },
+  pickBar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 10, paddingHorizontal: 14, backgroundColor: PAPER, borderTopWidth: 1, borderTopColor: "#ebe3cf" },
+  pickThumb: { width: 46, height: 46, padding: 3, backgroundColor: rd.white, overflow: "hidden", transform: [{ rotate: "-4deg" }], borderWidth: 3, borderColor: rd.white, shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
   shadeTop: { height: 160, bottom: undefined, backgroundColor: "rgba(0,0,0,0.25)" },
   shadeBottom: { position: "absolute", left: 0, right: 0, bottom: 0, height: 220, backgroundColor: "rgba(0,0,0,0.45)" },
   round: { position: "absolute", width: 40, height: 40, borderRadius: 20, backgroundColor: "rgba(0,0,0,0.45)", alignItems: "center", justifyContent: "center" },
@@ -396,7 +474,6 @@ const s = StyleSheet.create({
   doneTypingText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
   sharePill: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#ffffff", borderRadius: 999, paddingVertical: 12 },
   shareText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
-  pickPhoto: { borderRadius: 12, overflow: "hidden", backgroundColor: color.control },
   editBody: { padding: 16, gap: 10 },
   preview: { height: 380, borderRadius: 20, overflow: "hidden", backgroundColor: color.ink, justifyContent: "flex-end" },
   previewCaption: { marginHorizontal: 12, marginBottom: 8, padding: 10, borderRadius: 12, backgroundColor: "rgba(20,20,15,0.55)" },

@@ -37,6 +37,7 @@ export function PhotoCarousel({
   title,
   counter = true,
   counterAt = "top",
+  bottomInset = 0,
   aspectRatio = size.detail.photoAspect,
   hairline = true,
   onPressPhoto,
@@ -53,6 +54,8 @@ export function PhotoCarousel({
   counter?: boolean;
   /** Item detail puts it bottom-right, clear of the round buttons (4 Nov 2026). */
   counterAt?: "top" | "bottom";
+  /** Lift the counter and dots this much, when something overlaps the photo's bottom edge. */
+  bottomInset?: number;
   /** The box's ratio. The feed passes its cover's clamped ratio; detail keeps 4:5. */
   aspectRatio?: number;
   /** The bottom hairline the detail screen draws under the photo. */
@@ -148,14 +151,14 @@ export function PhotoCarousel({
       {images.length > 1 ? (
         <>
           {counter ? (
-            <View style={[s.counter, counterAt === "bottom" && s.counterBottom]}>
+            <View style={[s.counter, counterAt === "bottom" && s.counterBottom, counterAt === "bottom" && bottomInset ? { bottom: 16 + bottomInset } : null]}>
               <Text style={[textStyle(type.metadata), { color: color.surface }]}>
                 {index + 1} / {images.length}
               </Text>
             </View>
           ) : null}
 
-          <View style={s.dots} pointerEvents="none">
+          <View style={[s.dots, bottomInset ? { bottom: space.photoCaption.inset + bottomInset } : null]} pointerEvents="none">
             {images.map((_, i) => (
               <View key={i} style={[s.dot, i === index && s.dotOn]} />
             ))}

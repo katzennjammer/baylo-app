@@ -15,6 +15,7 @@ import { RdChevron, RdEye, RdGoogle, RdPhone } from "../src/components/profile/g
 import { Tappable } from "../src/components/Tappable";
 import { passwordStrength } from "../src/lib/password-strength";
 import { rd, rf } from "../src/theme/redesign";
+import { Ticket } from "../src/components/paper-kit";
 
 /**
  * Change password. Same frame as Edit profile: title bar, fields, and a
@@ -129,9 +130,7 @@ export default function ChangePasswordScreen() {
 
         {error ? <Text style={s.error}>{error}</Text> : null}
 
-        <Tappable onPress={() => void save()} disabled={!canSave} accessibilityRole="button" style={[s.save, !canSave && s.disabled]}>
-          <Text style={s.saveText}>{saving ? "Saving…" : google ? "Save password" : "Save new password"}</Text>
-        </Tappable>
+        <Ticket label={saving ? "Saving…" : google ? "Save password" : "Save new password"} onPress={() => void save()} disabled={!canSave} cutFrom={rd.lineSoft} />
       </ScrollView>
     </View>
   );

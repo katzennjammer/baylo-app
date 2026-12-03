@@ -10,7 +10,7 @@ import { useHome } from "../../src/api/home";
 import { getActingOrgId } from "../../src/api/org-context";
 import { subscribeToUserChannel } from "../../src/api/pusher";
 import { useSession } from "../../src/auth/session";
-import { PencilIcon, StoreIcon } from "../../src/components/icons";
+import { PencilIcon } from "../../src/components/icons";
 import { RdBack, RdSearch } from "../../src/components/market/glyphs";
 import { rd, rf } from "../../src/theme/redesign";
 import { OnlineDot } from "../../src/components/OnlineDot";
@@ -23,6 +23,11 @@ import { useRealtimeLiveness } from "../../src/lib/trade-liveness";
 import { color, font, type } from "../../src/theme/tokens";
 import { sizedImage } from "../../src/media/image-url";
 import { PremiumName } from "../../src/components/PremiumName";
+import { MINT, NOTE, PAPER, Stamp, Ticket } from "../../src/components/paper-kit";
+import { Sticker } from "../../src/components/home/Scrapbook";
+import { useProfileConnections } from "../../src/api/profile";
+
+const WAVING = require("../../assets/mascots/Chiggy_waving_cut.png");
 
 /** Board 5's times: "9:14" today, "Yesterday", a weekday this week, else a date. */
 function chatTime(dateIso: string): string {
@@ -116,6 +121,12 @@ export default function MessagesScreen() {
   // the same test the header pill uses. Deduped with the header's query.
   const { acting } = useHome();
   const shopName = acting && acting.organizationId === getActingOrgId() ? acting.name : null;
+  // With exactly one chat the list is a single row, so the screen shows it as
+  // a letter with a "Say hi" note under it: the people this inbox follows,
+  // one tap from a new chat (design A, john, 3 Dec 2026). Two or more chats
+  // get the ordinary list.
+  const lonely = conversations.length === 1;
+  const follows = useProfileConnections(inboxId, "following", lonely);
 
   useEffect(() => {
     if (!inboxId) return;
@@ -149,14 +160,6 @@ export default function MessagesScreen() {
     </View>
   );
 
-  const shopStrip = shopName ? (
-    <View style={styles.shopStrip}>
-      <StoreIcon size={14} stroke={1.6} color={color.forest} />
-      <Text style={styles.shopStripText} numberOfLines={1}>
-        {`Inbox for ${shopName} · replies are sent as the shop`}
-      </Text>
-    </View>
-  ) : null;
 
   if (isPending) {
     return (
@@ -196,7 +199,6 @@ export default function MessagesScreen() {
     return (
       <View style={styles.screen}>
         {header}
-        {shopStrip}
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
           refreshControl={
@@ -266,11 +268,14 @@ export default function MessagesScreen() {
   // The people strip: whoever you talked to last (Chiggy removed, john, 30 Nov 2026),
   // with whoever is online now first and a green dot on them (1 Dec 2026).
   const stripPeople = [...conversations.slice(0, 8)].sort((a, b) => Number(isOnline(b.partnerLastSeenAt)) - Number(isOnline(a.partnerLastSeenAt)));
+  const anyOnline = stripPeople.some((c) => isOnline(c.partnerLastSeenAt));
   const strip = (
+    <View>
+    <Text style={styles.stripLabel} accessibilityRole="header">{anyOnline ? "ONLINE NOW" : "RECENT"}</Text>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
       {stripPeople.map((c) => (
         <Tappable key={c.partnerId} onPress={() => openThread(c)} accessibilityRole="button" accessibilityLabel={`Chat with ${c.partnerName}${isOnline(c.partnerLastSeenAt) ? ", online now" : ""}`} style={styles.stripItem}>
-          <View style={{ width: 56, height: 56 }}>
+          <View style={styles.stripRing}>
             {avatar(c.partnerId, c.partnerName, c.partnerAvatar, 56)}
             <OnlineDot lastSeenAt={c.partnerLastSeenAt} size={16} inset={1} />
           </View>
@@ -278,12 +283,105 @@ export default function MessagesScreen() {
         </Tappable>
       ))}
     </ScrollView>
+    </View>
   );
+
+  if (lonely && !q) {
+    const only = conversations[0]!;
+    const system = only.system ?? /"type":"(trade_completed|offer_update|meetup_update)"/.test(only.content);
+    const preview = previewFromContent(only.content, only.fromMe && !system);
+    const label = only.fromMe && !system ? `You: ${preview}` : preview;
+    const unread = only.unreadCount > 0;
+    const people = follows.users.filter((u) => u.id !== only.partnerId).slice(0, 4);
+    const sayHi = (u: (typeof people)[number]) =>
+      router.push({ pathname: "/messages/thread", params: { partner: u.id, partnerName: u.name, partnerAvatar: u.avatar ?? "" } });
+    return (
+      <View style={styles.screen}>
+        {header}
+        <ScrollView
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: insets.bottom + 24 }}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} tintColor={rd.green} />}
+        >
+          <View style={styles.search}>
+            <RdSearch size={18} color={rd.muted} />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search chats"
+              placeholderTextColor={rd.muted}
+              style={styles.searchInput}
+              accessibilityLabel="Search chats"
+              returnKeyType="search"
+            />
+          </View>
+          <Text style={[styles.stripLabel, { paddingHorizontal: 0, paddingTop: 18 }]} accessibilityRole="header">YOUR CHATS · 1</Text>
+
+          <Tappable
+            onPress={() => openThread(only)}
+            onLongPress={() => router.push({ pathname: "/user", params: { id: only.partnerId } })}
+            style={styles.letter}
+            pressedStyle={{ opacity: 0.9 }}
+            accessibilityRole="button"
+            accessibilityLabel={`Open conversation with ${only.partnerName}${unread ? ", unread" : ""}`}
+          >
+            <View style={styles.letterTape} />
+            <View style={styles.letterTop}>
+              <View style={{ width: 46, height: 46 }}>
+                {avatar(only.partnerId, only.partnerName, only.partnerAvatar, 46)}
+                <OnlineDot lastSeenAt={only.partnerLastSeenAt} size={13} inset={1} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.nameRow}>
+                  <PremiumName premium={only.partnerPremium} rowStyle={{ flexShrink: 1 }} style={[styles.name, { flexShrink: 1 }]}>
+                    {only.partnerName}
+                  </PremiumName>
+                  {only.partnerIsShop ? (
+                    <View style={styles.shopTag} accessibilityLabel={only.partnerShopVerified ? "Verified shop" : "Shop"}>
+                      <Text style={styles.shopTagText}>SHOP</Text>
+                    </View>
+                  ) : null}
+                </View>
+                <Text style={styles.time}>{chatTime(only.lastMessageAt)}</Text>
+              </View>
+              {unread ? (
+                <Stamp label={only.unreadCount > 9 ? "9+ NEW" : `${only.unreadCount} NEW`} color="#c8361d" rotate={4} />
+              ) : only.fromMe && !system ? (
+                <Stamp label="REPLIED" rotate={-5} />
+              ) : null}
+            </View>
+            <View style={styles.slip}>
+              <Text style={[styles.slipText, unread && { fontFamily: rf.bold }]} numberOfLines={3}>{label}</Text>
+            </View>
+          </Tappable>
+
+          <View style={styles.hiNote}>
+            <View style={styles.hiTape} />
+            <Sticker source={WAVING} width={66} height={86} style={styles.hiChiggy} />
+            <Text style={styles.hiTitle}>Say hi to someone</Text>
+            <Text style={styles.hiSub}>
+              {people.length > 0 ? "People you follow, one tap away." : "Start a chat with any trader or shop."}
+            </Text>
+            {people.length > 0 ? (
+              <View style={styles.hiPeople}>
+                {people.map((u) => (
+                  <Tappable key={u.id} onPress={() => sayHi(u)} accessibilityRole="button" accessibilityLabel={`Message ${u.name}`} style={styles.hiPerson}>
+                    <View style={styles.hiRing}>{avatar(u.id, u.name, u.avatar, 50)}</View>
+                    <Text style={styles.hiName} numberOfLines={2}>{u.name.split(" ")[0]}</Text>
+                  </Tappable>
+                ))}
+              </View>
+            ) : null}
+            <Ticket label="New message" onPress={() => router.push("/messages/new")} height={46} cutFrom={NOTE} style={{ marginTop: 14 }} />
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.screen}>
       {header}
-      {shopStrip}
       <View style={{ paddingHorizontal: 16 }}>
         <View style={styles.search}>
           <RdSearch size={18} color={rd.muted} />
@@ -303,6 +401,7 @@ export default function MessagesScreen() {
         keyExtractor={(item) => item.partnerId}
         ListHeaderComponent={q ? null : strip}
         contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
+        ListFooterComponent={!q && shown.length > 0 ? <Text style={styles.footer}>that&apos;s all your chats</Text> : null}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -313,7 +412,7 @@ export default function MessagesScreen() {
             <MascotEmptyState pose="search" size={110} title="No matches" message={`No chats match "${query.trim()}".`} />
           </View>
         }
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           // A system event is written as a pair of rows, so the newest one is
           // often "from" the viewer. It is nobody's message: no "You: " on it.
           const system = item.system ?? /"type":"(trade_completed|offer_update|meetup_update)"/.test(item.content);
@@ -325,17 +424,24 @@ export default function MessagesScreen() {
             <Tappable
               onPress={() => openThread(item)}
               onLongPress={() => router.push({ pathname: "/user", params: { id: item.partnerId } })}
-              style={styles.row}
-              pressedStyle={{ backgroundColor: rd.lineSoft }}
+              style={[
+                styles.row,
+                unread && styles.rowUnread,
+                index === 0 && styles.rowFirst,
+                index === shown.length - 1 && styles.rowLast,
+                index > 0 && styles.rowSep,
+              ]}
+              pressedStyle={{ opacity: 0.85 }}
               accessibilityRole="button"
               accessibilityLabel={`Open conversation with ${item.partnerName}${unread ? ", unread" : ""}`}
             >
+              {index === 0 ? <View style={styles.tape} /> : null}
               <View style={{ width: 56, height: 56 }}>
                 {avatar(item.partnerId, item.partnerName, item.partnerAvatar, 56)}
                 {tag?.image ? (
                   <Image source={{ uri: sizedImage(tag.image, "thumb") }} style={styles.itemBadge} />
                 ) : null}
-                <OnlineDot lastSeenAt={item.partnerLastSeenAt} size={15} inset={1} top={!!tag?.image} />
+                <OnlineDot lastSeenAt={item.partnerLastSeenAt} size={15} inset={1} />
               </View>
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                 <View style={styles.nameRow}>
@@ -354,7 +460,11 @@ export default function MessagesScreen() {
               </View>
               <View style={{ alignItems: "flex-end", gap: 6 }}>
                 <Text style={styles.time}>{chatTime(item.lastMessageAt)}</Text>
-                {unread ? <View style={styles.dot} /> : null}
+                {unread ? (
+                  <View style={styles.count} accessibilityLabel={`${item.unreadCount} unread`}>
+                    <Text style={styles.countText}>{item.unreadCount > 9 ? "9+" : item.unreadCount}</Text>
+                  </View>
+                ) : null}
               </View>
             </Tappable>
           );
@@ -365,40 +475,52 @@ export default function MessagesScreen() {
 }
 
 const styles = StyleSheet.create({
+  letter: { marginTop: 18, backgroundColor: rd.white, borderRadius: 6, padding: 14, gap: 12, transform: [{ rotate: "-0.6deg" }], shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  letterTape: { position: "absolute", top: -10, left: "42%", width: 56, height: 18, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-4deg" }], zIndex: 2 },
+  letterTop: { flexDirection: "row", alignItems: "center", gap: 12 },
+  slip: { backgroundColor: NOTE, borderRadius: 3, paddingHorizontal: 12, paddingVertical: 10 },
+  slipText: { fontFamily: rf.regular, fontSize: 14.5, lineHeight: 20, color: rd.ink },
+  hiNote: { marginTop: 30, backgroundColor: NOTE, borderRadius: 4, padding: 16, paddingTop: 18, transform: [{ rotate: "0.6deg" }], shadowColor: "#503c14", shadowOpacity: 0.1, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  hiTape: { position: "absolute", top: -9, left: "36%", width: 58, height: 17, backgroundColor: MINT, opacity: 0.9, transform: [{ rotate: "2deg" }] },
+  hiChiggy: { position: "absolute", right: 4, top: -50, transform: [{ rotate: "6deg" }], zIndex: 3 },
+  hiTitle: { fontFamily: rf.display, fontSize: 19, color: rd.ink, paddingRight: 70 },
+  hiSub: { fontFamily: rf.regular, fontSize: 13.5, color: rd.muted, marginTop: 2, paddingRight: 70 },
+  hiPeople: { flexDirection: "row", gap: 12, marginTop: 14 },
+  hiPerson: { width: 66, alignItems: "center", gap: 4 },
+  hiRing: { width: 54, height: 54, borderRadius: 27, borderWidth: 2, borderColor: rd.white, alignItems: "center", justifyContent: "center", backgroundColor: rd.white },
+  hiName: { fontFamily: rf.medium, fontSize: 12.5, color: rd.ink, textAlign: "center" },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 },
   shopTag: { backgroundColor: rd.check, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 },
   shopTagText: { color: "#ffffff", fontSize: 10, fontFamily: rf.bold, letterSpacing: 0.4 },
-  head: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 8, backgroundColor: rd.white },
+  head: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 8, backgroundColor: PAPER },
   headBack: { width: 40, height: 40, marginLeft: -8, alignItems: "center", justifyContent: "center" },
   h1: { flex: 1, fontFamily: rf.display, fontSize: 26, color: rd.ink },
   newBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
-  search: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: "#eef1ec", borderRadius: 999, paddingHorizontal: 14, height: 42 },
+  search: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 999, paddingHorizontal: 14, height: 42, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8", backgroundColor: "#fffdf6" },
   searchInput: { flex: 1, fontFamily: rf.regular, fontSize: 15, color: rd.ink, paddingVertical: 0 },
-  strip: { gap: 14, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
+  strip: { gap: 14, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 14 },
+  stripLabel: { fontFamily: rf.bold, fontSize: 11.5, letterSpacing: 1.6, color: rd.muted, paddingHorizontal: 16, paddingTop: 14 },
+  stripRing: { width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: rd.white, alignItems: "center", justifyContent: "center", shadowColor: "#503c14", shadowOpacity: 0.1, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
   stripItem: { width: 62, alignItems: "center", gap: 4 },
   stripName: { fontFamily: rf.regular, fontSize: 12, color: rd.ink, textAlign: "center" },
   initial: { alignItems: "center", justifyContent: "center" },
   initialText: { fontFamily: rf.bold, fontSize: 20, color: rd.ink },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 },
-  itemBadge: { position: "absolute", right: -4, bottom: -4, width: 26, height: 26, borderRadius: 6, borderWidth: 2, borderColor: rd.white, backgroundColor: rd.field },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14, marginHorizontal: 12, backgroundColor: rd.white },
+  rowUnread: { backgroundColor: "#fdf6dc" },
+  rowFirst: { borderTopLeftRadius: 12, borderTopRightRadius: 12, marginTop: 6 },
+  rowLast: { borderBottomLeftRadius: 12, borderBottomRightRadius: 12 },
+  rowSep: { borderTopWidth: 1, borderTopColor: "#f1ebdd" },
+  tape: { position: "absolute", top: -9, left: "50%", marginLeft: -24, width: 48, height: 16, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  itemBadge: { position: "absolute", right: -5, top: -4, width: 26, height: 26, borderRadius: 3, borderWidth: 2, borderColor: rd.white, backgroundColor: rd.field, transform: [{ rotate: "8deg" }] },
+  count: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: "#c8361d", alignItems: "center", justifyContent: "center" },
+  countText: { fontFamily: rf.bold, fontSize: 11, color: rd.white },
+  footer: { fontFamily: rf.medium, fontSize: 13, color: rd.muted, paddingHorizontal: 18, paddingTop: 14 },
   name: { fontFamily: rf.bold, fontSize: 15.5, color: rd.ink, flexShrink: 1 },
   preview: { fontFamily: rf.regular, fontSize: 14, color: rd.muted },
   previewUnread: { fontFamily: rf.bold, color: rd.ink },
   time: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: rd.green },
-  screen: { flex: 1, backgroundColor: rd.white },
-  centered: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 24, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
+  centered: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 24, backgroundColor: PAPER },
   headline: { marginTop: 16, fontFamily: font.displayBold, fontSize: 22, lineHeight: 28, color: color.ink, textAlign: "center" },
   errorCode: { marginTop: 8, ...type.gridMeta, color: color.inkMuted, textAlign: "center" },
-  shopStrip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: color.greenWash,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-  },
-  shopStripText: { flex: 1, fontFamily: font.sansSemi, fontSize: 12, color: color.forest },
 });

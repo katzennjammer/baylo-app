@@ -6,6 +6,7 @@ import { CATEGORY_LABELS, CONDITIONS, type Category, type Condition } from "../.
 import { leadPhoto } from "../../post/photos";
 import { DESCRIPTION_MAX, titleError, usePost, type QuantityUnit, type TradeWithinHours } from "../../post/state";
 import { includedIcon, includedSuggestions, MAX_INCLUDED, MAX_INCLUDED_LENGTH } from "../../lib/included";
+import { AiTag, aiCard } from "../paper-kit";
 import { rd, rf } from "../../theme/redesign";
 import { rules } from "../../theme/post-tokens";
 import { RdBoxes, RdCategorySheet, RdChip, RdInput, RdLabel, RdLink, RdSegment, rdPost } from "./rd-post";
@@ -71,7 +72,7 @@ export function RdStepDetails({ titleRef, onFieldBlur, retryDetection, relist, o
 
   return (
     <View style={rdPost.body}>
-      <View style={rdPost.row}>
+      <View style={[rdPost.row, !relist && aiCard]}>
         {lead ? <Image source={{ uri: lead.localUri }} contentFit="cover" style={rdPost.ref} /> : <View style={[rdPost.ref, s.noPhoto]}><Text style={s.noPhotoText}>Your photo</Text></View>}
         {relist ? (
           <Text style={rdPost.note}>
@@ -80,7 +81,8 @@ export function RdStepDetails({ titleRef, onFieldBlur, retryDetection, relist, o
           </Text>
         ) : (
           <View style={{ flex: 1, gap: 6 }}>
-            <Text style={[rdPost.note, { flex: 0 }]}>{intro}</Text>
+            <AiTag label="Photo check" />
+            <Text style={[rdPost.note, { flex: 0, fontSize: 13, lineHeight: 18 }]}>{intro}</Text>
             {phase === "detecting" ? <ActivityIndicator size="small" color={rd.green} style={{ alignSelf: "flex-start" }} /> : null}
             {limit ? <RdLink label={secondsLeft > 0 ? `Try again in ${secondsLeft}s` : "Look at the photo again"} disabled={secondsLeft > 0} onPress={retryDetection} /> : null}
           </View>
@@ -255,6 +257,6 @@ const s = StyleSheet.create({
   labelRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   qtyRow: { flexDirection: "row", gap: 8 },
   addRow: { flexDirection: "row", gap: 8, alignItems: "center" },
-  addBtn: { backgroundColor: rd.green, borderRadius: 12, paddingHorizontal: 18, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
-  addBtnText: { fontFamily: rf.bold, fontSize: 15, color: rd.white },
+  addBtn: { backgroundColor: rd.yellow, borderRadius: 12, paddingHorizontal: 18, alignSelf: "stretch", alignItems: "center", justifyContent: "center" },
+  addBtnText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
 });

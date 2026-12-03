@@ -2,9 +2,10 @@ import { useState } from "react";
 import { ActivityIndicator, Linking, StyleSheet, Text, View } from "react-native";
 
 import { CATEGORIES, CATEGORY_LABELS } from "../../api/post";
-import { bracketLabel, bracketOf } from "../../lib/brackets";
+import { BRACKET_COUNT, bracketLabel, bracketOf } from "../../lib/brackets";
 import { classifyValue, valueCap } from "../../lib/trade-rules";
 import { activeValuation, currentAi, effectiveValue, usePost } from "../../post/state";
+import { AiTag } from "../paper-kit";
 import { rd, rf } from "../../theme/redesign";
 import { rules } from "../../theme/post-tokens";
 import { Tappable } from "../Tappable";
@@ -89,7 +90,7 @@ export function RdStepValue() {
             {result ? (
               <View style={s.card}>
                 <View style={[s.cardRow, s.cardLine]}>
-                  <Text style={s.cardHead}>AI price check</Text>
+                  <AiTag label="AI price check" />
                   {shortDate(result.checkedAt) ? <Text style={s.cardMeta}>{`Checked ${shortDate(result.checkedAt)}`}</Text> : null}
                 </View>
                 {result.sources.length > 0 ? (
@@ -143,6 +144,20 @@ export function RdStepValue() {
 
             {locked ? null : own ? (
               <View style={{ gap: 6, marginTop: 2 }}>
+                <View style={s.stepRow}>
+                  <Tappable
+                    onPress={() => {
+                      const next = Math.max(0, (value ?? suggested ?? 0) - 10);
+                      setText(String(next));
+                      dispatch({ type: "value/typed", leaves: next });
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="10 points less"
+                    style={s.stepBtn}
+                  >
+                    <Text style={s.stepGlyph}>−</Text>
+                  </Tappable>
+                  <View style={{ flex: 1 }}>
                 <RdInput
                   value={text}
                   onChangeText={(t) => {
@@ -155,7 +170,25 @@ export function RdStepValue() {
                   maxLength={7}
                   autoFocus
                   accessibilityLabel="Your value in points"
+                  style={s.bigInput}
                 />
+                  </View>
+                  <Tappable
+                    onPress={() => {
+                      const next = (value ?? suggested ?? 0) + 10;
+                      setText(String(next));
+                      dispatch({ type: "value/typed", leaves: next });
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="10 points more"
+                    style={s.stepBtn}
+                  >
+                    <Text style={s.stepGlyph}>+</Text>
+                  </Tappable>
+                </View>
+                {suggested !== null ? (
+                  <BracketRuler value={value} suggested={suggested} reviewAbove={cap?.maxBracketWithoutReview ?? null} />
+                ) : null}
                 <Text style={[rdPost.small, decision === "needsReview" && { color: rd.ink, fontFamily: rf.semi }]} accessibilityLiveRegion="polite">
                   {value === null
                     ? "Type a value in points."
@@ -195,19 +228,88 @@ export function RdStepValue() {
   );
 }
 
+/**
+ * The brackets as a row of cells (style C, 2 Dec 2026): the suggestion ringed
+ * in purple, yours in yellow, and the ones an admin checks first hatched red.
+ */
+function BracketRuler({ value, suggested, reviewAbove }: { value: number | null; suggested: number; reviewAbove: number | null }) {
+  const sug = bracketOf(suggested);
+  const yours = value === null ? null : bracketOf(value);
+  const last = Math.min(BRACKET_COUNT, Math.max(sug, yours ?? 1, reviewAbove ?? 1) + 2);
+  const first = Math.max(1, Math.min(sug, yours ?? sug) - 1);
+  const cells = Array.from({ length: last - first + 1 }, (_, i) => first + i);
+  return (
+    <View accessible accessibilityLabel={`Suggested ${bracketLabel(sug)}${yours ? `, yours ${bracketLabel(yours)}` : ""}`} style={{ gap: 6, marginTop: 4 }}>
+      <View style={{ flexDirection: "row", gap: 4 }}>
+        {cells.map((b) => {
+          const review = reviewAbove !== null && b > reviewAbove;
+          const on = b === yours;
+          return (
+            <View
+              key={b}
+              style={[
+                s.cell,
+                review && s.cellReview,
+                b === sug && s.cellSug,
+                on && s.cellYours,
+              ]}
+            >
+              <Text style={[s.cellText, b === sug && { color: "#7a3fb0" }, on && { color: rd.ink }]}>{`B${b}`}</Text>
+            </View>
+          );
+        })}
+      </View>
+      <View style={{ flexDirection: "row", gap: 12, justifyContent: "center" }}>
+        <Legend swatch={s.cellSug} label="Suggested" />
+        <Legend swatch={s.cellYours} label="Yours" />
+        {reviewAbove !== null ? <Legend swatch={s.cellReview} label="Admin checks first" /> : null}
+      </View>
+    </View>
+  );
+}
+
+function Legend({ swatch, label }: { swatch: object; label: string }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+      <View style={[{ width: 10, height: 10, borderRadius: 3, backgroundColor: rd.white }, swatch]} />
+      <Text style={{ fontFamily: rf.regular, fontSize: 11, color: rd.muted }}>{label}</Text>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
-  valueRow: { flexDirection: "row", alignItems: "baseline", gap: 8 },
-  value: { fontFamily: rf.display, fontSize: 40, color: rd.ink, letterSpacing: -0.5 },
-  valueSub: { fontFamily: rf.regular, fontSize: 15, color: rd.muted },
-  card: { borderWidth: 1, borderColor: rd.line, borderRadius: 12, paddingVertical: 4, paddingHorizontal: 12 },
+  stepRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  stepBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: rd.white, alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  stepGlyph: { fontFamily: rf.bold, fontSize: 22, color: rd.ink, marginTop: -2 },
+  bigInput: { textAlign: "center", fontFamily: rf.display, fontSize: 28, borderColor: "#c9a42a", backgroundColor: rd.white, paddingVertical: 8 },
+  cell: { flex: 1, height: 40, borderRadius: 8, backgroundColor: rd.white, alignItems: "center", justifyContent: "center" },
+  cellReview: { backgroundColor: "#fbe7e2" },
+  cellSug: { borderWidth: 2.5, borderColor: "#7a3fb0" },
+  cellYours: { backgroundColor: rd.yellow },
+  cellText: { fontFamily: rf.display, fontSize: 12.5, color: "#8c8a7e" },
+  // Style C: the number on a tilted white plate, the AI's work on a lilac-edged card.
+  valueRow: { alignItems: "center", gap: 8, paddingVertical: 4 },
+  value: {
+    fontFamily: rf.display,
+    fontSize: 44,
+    color: rd.ink,
+    backgroundColor: rd.white,
+    paddingHorizontal: 18,
+    paddingVertical: 4,
+    borderRadius: 12,
+    overflow: "hidden",
+    transform: [{ rotate: "-2deg" }],
+  },
+  valueSub: { fontFamily: rf.semi, fontSize: 13, color: rd.muted },
+  card: { backgroundColor: rd.white, borderWidth: 2, borderColor: "#e9d9f7", borderRadius: 14, paddingVertical: 4, paddingHorizontal: 12 },
   loadingRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10 },
   cardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", paddingTop: 9, paddingBottom: 7 },
   cardLine: { borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
   cardHead: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
   cardMeta: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
   source: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7 },
-  sourceTitle: { fontFamily: rf.semi, fontSize: 13.5, color: rd.green },
+  sourceTitle: { fontFamily: rf.semi, fontSize: 13.5, color: "#1d4fa0" },
   sourceHost: { fontFamily: rf.regular, fontSize: 11.5, color: "#8a8f85" },
   price: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
-  suggested: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  suggested: { fontFamily: rf.display, fontSize: 16, color: rd.ink },
 });

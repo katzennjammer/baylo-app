@@ -469,7 +469,7 @@ function UnreadBadge({ count }: { count: number }) {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Text style={[textStyle(type.unreadBadge), { color: color.onGreen }]}>{label}</Text>
+      <Text style={[textStyle(type.unreadBadge), { color: "#ffffff" }]}>{label}</Text>
     </View>
   );
 }
@@ -492,7 +492,8 @@ const s = StyleSheet.create({
     position: "absolute",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: color.green,
+    // Red, like the dock's counts (john, 1 Dec 2026). rd.red.
+    backgroundColor: "#c8361d",
     borderColor: color.surface,
   },
 });

@@ -1,8 +1,8 @@
 import type { ComponentProps } from "react";
 import { Text } from "react-native";
 
-/** The rating star's gold, the same one the profile's RatingLine draws. */
-export const STAR_GOLD = "#E0A526";
+/** The rating star yellow (style C, 2 Dec 2026): one colour for every star in the app. */
+export const STAR_GOLD = "#e2a400";
 
 /**
  * A line of text whose ★ characters are drawn gold, as on the profile header.

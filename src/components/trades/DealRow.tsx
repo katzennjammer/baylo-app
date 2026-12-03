@@ -7,6 +7,7 @@ import { sizedImage } from "../../media/image-url";
 import { rd, rf } from "../../theme/redesign";
 import { SwapIcon } from "../icons";
 import { Tappable } from "../Tappable";
+import { PAPER, Ticket } from "../paper-kit";
 
 /**
  * Boards C5 and C6: one trade as a row. Both photos, a line, a sub line, an
@@ -66,14 +67,10 @@ export function DealRow({
       {primary || secondary ? (
         <View style={{ flexDirection: "row", gap: 8 }}>
           {primary ? (
-            <Tappable onPress={primary.onPress} accessibilityRole="button" style={[s.btn, { backgroundColor: rd.green }]} pressedStyle={{ opacity: 0.85 }}>
-              <Text style={[s.btnText, { color: rd.white }]} numberOfLines={1}>{primary.label}</Text>
-            </Tappable>
+            <Ticket label={primary.label} onPress={primary.onPress} height={42} cutFrom={PAPER} style={{ flex: 1 }} textStyle={s.btnText} />
           ) : null}
           {secondary ? (
-            <Tappable onPress={secondary.onPress} accessibilityRole="button" style={[s.btn, { backgroundColor: rd.control }]} pressedStyle={{ opacity: 0.85 }}>
-              <Text style={s.btnText} numberOfLines={1}>{secondary.label}</Text>
-            </Tappable>
+            <Ticket label={secondary.label} tone="white" onPress={secondary.onPress} height={42} cutFrom={PAPER} style={{ flex: 1 }} textStyle={s.btnText} />
           ) : null}
         </View>
       ) : null}
@@ -114,5 +111,5 @@ const s = StyleSheet.create({
   sub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
   bar: { flex: 1, height: 4, borderRadius: 2 },
   btn: { flex: 1, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 8, alignItems: "center" },
-  btnText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
+  btnText: { fontSize: 14 },
 });

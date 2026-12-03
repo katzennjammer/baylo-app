@@ -16,6 +16,7 @@ import { rd, rf } from "../src/theme/redesign";
 import { Tappable } from "../src/components/Tappable";
 import { border, color, font, radius, size, space } from "../src/theme/tokens";
 import { MASCOT } from "../src/media/mascots";
+import { PAPER } from "../src/components/paper-kit";
 
 /**
  * Achievements: every badge, and which of the earned ones show on the profile.
@@ -246,7 +247,7 @@ const styles = StyleSheet.create({
   onTitle: { flex: 1, fontFamily: rf.bold, fontSize: 14, color: rd.ink },
   onMinis: { flexDirection: "row", gap: 4 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, paddingTop: 8, paddingHorizontal: 16, paddingBottom: 120 },
-  card: { width: "48.5%", flexGrow: 1, borderWidth: 1, borderColor: rd.line, borderRadius: 14, paddingTop: 14, paddingHorizontal: 10, paddingBottom: 10, alignItems: "center", gap: 6 },
+  card: { width: "48.5%", flexGrow: 1, backgroundColor: rd.white, borderRadius: 14, shadowColor: "#503c14", shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1, paddingTop: 14, paddingHorizontal: 10, paddingBottom: 10, alignItems: "center", gap: 6 },
   cardOn: { borderWidth: 2, borderColor: rd.ink, paddingTop: 13, paddingHorizontal: 9, paddingBottom: 9 },
   onPill: { position: "absolute", top: 8, right: 8, backgroundColor: rd.ink, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2, zIndex: 1 },
   onPillText: { fontFamily: rf.bold, fontSize: 10.5, color: rd.white },
@@ -277,7 +278,7 @@ const styles = StyleSheet.create({
   notYetSub: { fontFamily: font.sans, fontSize: 12, color: color.inkSecondary },
   notYetProgress: { fontFamily: font.sansBold, fontSize: 13, color: color.forest },
   ...toastStyles,
-  screen: { flex: 1, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
   gutter: { paddingHorizontal: space.screenX },
 
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.home.searchGap },

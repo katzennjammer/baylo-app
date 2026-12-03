@@ -7,6 +7,7 @@ import * as copy from "../trades/copy";
 import type { CardSide } from "../trades/present";
 import { giveGet } from "../../lib/trade-sides";
 import { ChatOfferCard } from "./ChatOfferCard";
+import { Ticket } from "../paper-kit";
 
 import { color, font, radius, textStyle, type } from "../../theme/tokens";
 import { sizedImage } from "../../media/image-url";
@@ -123,6 +124,8 @@ export function renderMessageBody({
   offerTradeId = null,
   offerTrade = null,
   onOpenTrade,
+  onImHere,
+  onSuggestMeetup,
   contentMax = Number.POSITIVE_INFINITY,
   screenWidth = Number.POSITIVE_INFINITY,
   onImageSizeChange,
@@ -149,6 +152,10 @@ export function renderMessageBody({
   /** For an offer: that trade's current row, when the thread holds it (`chatTradeFor()`). */
   offerTrade?: ActiveTrade | null;
   onOpenTrade?: (tradeId: string) => void;
+  /** An agreed meetup card's I'm here: the trade screen, asking "Are you at the hub?". */
+  onImHere?: (tradeId: string) => void;
+  /** An agreed meetup card's Suggest another: the meetup picker. */
+  onSuggestMeetup?: (tradeId: string) => void;
   /**
    * The room inside a bubble, in px (`useBubbleContentMax()`). Media below is
    * min(its fixed width, this), so a narrow phone shrinks it rather than
@@ -229,15 +236,59 @@ export function renderMessageBody({
         : partnerName;
       const hub = typeof parsed.hubName === "string" && parsed.hubName ? parsed.hubName : "a hub";
       const when = typeof parsed.at === "string" ? meetupWhen(parsed.at) : null;
-      const label = `${byThem ? `${name} suggested` : "You suggested"} meeting at ${hub}${when ? `, ${when}` : ""}`;
+      const at = typeof parsed.at === "string" ? new Date(parsed.at) : null;
+      const plan = tradeDetails?.meetup ?? null;
+      const live = !!tradeDetails && (tradeDetails.status === "ACCEPTED" || tradeDetails.status === "CONFIRMING");
+      // This suggestion is still the plan when the trade's plan matches it.
+      const current = !!plan && typeof parsed.at === "string" && Date.parse(plan.at) === Date.parse(parsed.at) && plan.hub.name === hub;
+      const agreed = current && !!plan?.agreedAt;
+      const title = agreed ? "Meetup agreed by both of you" : `${byThem ? `${name} suggested` : "You suggested"} a meetup`;
+      const sub = [hub, when].filter(Boolean).join(" · ");
+      // Board 14 (3 Dec 2026): a stub card, the date on a green stub, then
+      // ticket buttons while this is still the plan.
       return (
-        <View style={styles.eventLine}>
-          <Text style={styles.statusText}>{label}</Text>
-          {tradeId && onOpenTrade ? (
-            <Tappable onPress={() => onOpenTrade(tradeId)} accessibilityRole="link" accessibilityLabel={byThem ? "Check the meetup" : "Open trade"} hitSlop={8}>
-              <Text style={styles.statusLink}>{byThem ? "Check it" : "Open trade"}</Text>
-            </Tappable>
-          ) : null}
+        <View style={styles.meetCard}>
+          <View style={[styles.meetStub, { backgroundColor: agreed ? "#24603a" : current ? "#a3601a" : "#9a9384" }]}>
+            {at && !Number.isNaN(at.getTime()) ? (
+              <>
+                <Text style={styles.meetStubSmall}>{["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][at.getDay()]}</Text>
+                <Text style={styles.meetStubBig}>{at.getDate()}</Text>
+                <Text style={styles.meetStubSmall}>{["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][at.getMonth()]}</Text>
+              </>
+            ) : (
+              <Text style={styles.meetStubSmall}>MEET</Text>
+            )}
+          </View>
+          <View style={styles.meetPerf} />
+          <View style={styles.meetBody}>
+            <Text style={styles.meetTitle}>{title}</Text>
+            <Text style={styles.meetSub}>{current || !tradeDetails ? sub : `${sub} · replaced by a newer plan`}</Text>
+            {tradeId && live && current ? (
+              <View style={styles.meetBtns}>
+                {agreed ? (
+                  <>
+                    {onImHere ? <Ticket label="I'm here" onPress={() => onImHere(tradeId)} height={38} cutFrom={MEET_BODY} style={{ width: 118 }} textStyle={{ fontSize: 14.5 }} /> : null}
+                    {onSuggestMeetup ? <Ticket label="Suggest another" tone="white" onPress={() => onSuggestMeetup(tradeId)} height={38} cutFrom={MEET_BODY} style={{ width: 168 }} textStyle={{ fontSize: 14.5 }} /> : null}
+                  </>
+                ) : onOpenTrade ? (
+                  <Ticket
+                    label={byThem ? "Check it" : "Open trade"}
+                    tone={byThem ? "yellow" : "white"}
+                    onPress={() => onOpenTrade(tradeId)}
+                    height={38}
+                    cutFrom={MEET_BODY}
+                    style={{ width: 138 }}
+                    textStyle={{ fontSize: 14.5 }}
+                    accessibilityLabel={byThem ? "Check the meetup" : "Open trade"}
+                  />
+                ) : null}
+              </View>
+            ) : tradeId && onOpenTrade ? (
+              <Tappable onPress={() => onOpenTrade(tradeId)} accessibilityRole="link" hitSlop={8}>
+                <Text style={styles.statusLink}>Open trade</Text>
+              </Tappable>
+            ) : null}
+          </View>
         </View>
       );
     }
@@ -500,6 +551,15 @@ const styles = StyleSheet.create({
     backgroundColor: color.control,
     borderColor: color.divider,
   },
+  meetCard: { width: 300, maxWidth: "100%", flexDirection: "row", borderRadius: 12, overflow: "hidden", backgroundColor: "#fffaf0", borderWidth: 1, borderColor: "#eee3cc", shadowColor: "#503c14", shadowOpacity: 0.08, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  meetStub: { width: 70, alignItems: "center", justifyContent: "center", paddingVertical: 12 },
+  meetStubSmall: { fontFamily: rf.bold, fontSize: 10.5, letterSpacing: 1, color: "rgba(255,255,255,0.85)" },
+  meetStubBig: { fontFamily: rf.display, fontSize: 26, lineHeight: 30, color: "#ffffff" },
+  meetPerf: { width: 0, borderLeftWidth: 2, borderStyle: "dashed", borderColor: "#e0d3b8" },
+  meetBody: { flex: 1, minWidth: 0, padding: 12, gap: 3 },
+  meetTitle: { fontFamily: rf.bold, fontSize: 14.5, lineHeight: 19, color: rd.ink },
+  meetSub: { fontFamily: rf.regular, fontSize: 12.5, lineHeight: 17, color: rd.ink2 },
+  meetBtns: { gap: 8, marginTop: 8, alignItems: "flex-start" },
   eventLine: {
     alignSelf: "center",
     alignItems: "center",
@@ -649,6 +709,8 @@ const styles = StyleSheet.create({
 });
 
 /** "Today, 13:00" / "Tomorrow, 13:00" / "Wed 3 Dec, 13:00" for a meetup line. */
+const MEET_BODY = "#fffaf0";
+
 function meetupWhen(iso: string): string | null {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return null;

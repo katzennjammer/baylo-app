@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, TextInput, View, useWindowDimensions } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 
@@ -22,10 +22,11 @@ import {
   BoardInput,
   BoardLink,
   BoardPrimary,
-  BoardSecondary,
   boardBand,
 } from "../../src/components/auth-board";
-import { rf } from "../../src/theme/redesign";
+import { rd, rf } from "../../src/theme/redesign";
+import { CHIGGY, PAPER } from "../../src/components/paper-kit";
+import { IntroPages, introPagesNeeded } from "../../src/components/intro-pages";
 import { useSession } from "../../src/auth/session";
 import { UnderAgeSheet } from "../../src/components/auth-under-age";
 import { SuspendedSheet } from "../../src/components/auth-suspended";
@@ -97,6 +98,17 @@ type Mode = "choose" | "email" | "account-type" | "dob" | "org-details" | "rejec
 export default function LoginScreen() {
   const { adoptSession } = useSession();
   const [mode, setMode] = useState<Mode>("choose");
+  /** The three intro pages, once, before sign in (style C, 2 Dec 2026). Null while the record is read. */
+  const [intro, setIntro] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void introPagesNeeded().then((needed) => {
+      if (alive) setIntro(needed);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   /** The Google pair being held while the signup steps are on screen. */
   const [pending, setPending] = useState<GoogleExchange | null>(null);
@@ -127,6 +139,12 @@ export default function LoginScreen() {
     setRefused(null);
     setAccountType(null);
     setMode("choose");
+  }
+
+  if (mode === "choose" && intro !== false) {
+    // Plain paper for the instant the record takes to read, so sign in never flashes first.
+    if (intro === null) return <View style={{ flex: 1, backgroundColor: PAPER }} />;
+    return <IntroPages onDone={() => setIntro(false)} />;
   }
 
   if (mode === "account-type" && pending) {
@@ -250,7 +268,7 @@ function ChooseHowToSignIn({
 
   // The board's band is 470 on an 844 canvas. A shorter phone keeps the same
   // share, so the four controls below never need to scroll.
-  const band = Math.min(boardBand.signIn, Math.round(height * 0.56));
+  const band = Math.min(boardBand.signIn, Math.round(height * 0.52));
 
   return (
     <AuthScreen
@@ -268,14 +286,10 @@ function ChooseHowToSignIn({
       <View style={{ gap: BOARD_SHEET.gap }}>
         <BoardGoogle onPress={google.start} busy={google.busy} disabled={!google.configured} />
         <BoardPrimary label="Continue with email" onPress={onEmail} disabled={google.busy} />
-        <View style={{ marginTop: 4 }}>
-          <BoardDivider label="New here?" />
+        <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", marginTop: 2 }}>
+          <Text style={{ fontFamily: rf.regular, fontSize: 14, color: rd.ink }}>New here? </Text>
+          <BoardLink label="Create an account" onPress={() => router.push("/(auth)/register")} disabled={google.busy} />
         </View>
-        <BoardSecondary
-          label="Create an account"
-          onPress={() => router.push("/(auth)/register")}
-          disabled={google.busy}
-        />
         {banner ? <BoardBanner message={banner} /> : null}
         <Text style={{ fontFamily: rf.regular, fontSize: 11.5, lineHeight: 16, color: "#8a8f85", textAlign: "center", marginTop: 2 }}>
           By continuing you agree to Baylo&rsquo;s terms and trading policy. 18+ only.
@@ -386,6 +400,8 @@ function EmailLogIn({
             title="Welcome back"
             sub="Use the email and password you signed up with."
             onBack={onBack}
+            mascot={CHIGGY.wave}
+            layout="center"
           />
           <DevChip>{getApiBase() || "no API URL set"}</DevChip>
         </>
