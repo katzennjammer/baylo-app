@@ -526,6 +526,15 @@ function RegisterForm({
         onSubmitEditing={() => confirmRef.current?.focus()}
         submitBehavior="submit"
         reveal={passwordReveal}
+        // Under the field it rates, so it is there WHILE typing. It used to sit
+        // below the card, in the keyboard-down slot only, which meant it was
+        // hidden for the whole time anyone was typing a password (3 Dec 2026).
+        // Advice only; the field's own error (under 8) takes its place.
+        below={
+          fieldErrors.password ? null : (
+            <PasswordStrengthMeter password={form.password} look="board" style={{ marginTop: 6 }} />
+          )
+        }
       />
       <BoardInput
         ref={confirmRef}
@@ -652,10 +661,6 @@ function RegisterForm({
         </View>
       ) : (
         <View style={{ gap: BOARD_SHEET.gap, marginTop: BOARD_SHEET.gap }}>
-          {/* Advice only; the field's own error (under 8) takes its place. */}
-          {fieldErrors.password || form.password.length === 0 ? null : (
-            <PasswordStrengthMeter password={form.password} />
-          )}
           {asOwner ? (
             <BoardNote>You stay the owner and log in as yourself. Shop details come next.</BoardNote>
           ) : null}
