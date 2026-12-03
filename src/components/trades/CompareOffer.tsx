@@ -240,7 +240,7 @@ export function CompareOffer({
       <View style={[s.bar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <TicketButton
           label="Decline"
-          tone="white"
+          tone="red"
           onPress={flow.decline}
           disabled={flow.busy}
           accessibilityLabel={`Decline ${partner}'s offer`}
@@ -253,7 +253,7 @@ export function CompareOffer({
         {flow.unavailable ? null : (
           <TicketButton
             label="Counter"
-            tone="white"
+            tone="green"
             onPress={() => setCountering(true)}
             disabled={flow.busy}
             accessibilityLabel={`Counter ${partner}'s offer`}

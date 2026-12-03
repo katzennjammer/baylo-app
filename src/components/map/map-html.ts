@@ -483,14 +483,23 @@ export function buildMapHtml({
     });
   }
 
-  /* The label's short name: generic leading words dropped, then the first
-     word -- "Barangay Canjulao" reads "Canjulao", "Gaisano Grand Mall Mactan"
-     reads "Gaisano". The tapped pin shows the whole name. */
+  /* The label's short name: generic words dropped from both ends, then the
+     first and last words that are left -- "Gaisano Grand Cordova" reads
+     "Gaisano Cordova", "Barangay Canjulao" reads "Canjulao". Keeping only the
+     first word made every Gaisano on the map read "Gaisano" (3 Dec 2026).
+     The tapped pin shows the whole name. */
   var GENERIC = { barangay: 1, brgy: 1, "brgy.": 1, the: 1, police: 1, station: 1, city: 1, municipal: 1 };
+  var TRAILING = { hall: 1, mall: 1, station: 1, center: 1, centre: 1, office: 1, city: 1, building: 1 };
   function shortName(name) {
     var words = String(name).split(/[ \t]+/).filter(Boolean);
-    while (words.length > 1 && GENERIC[words[0].toLowerCase()]) words.shift();
-    return words[0] || String(name);
+    var dropped = null;
+    while (words.length > 1 && GENERIC[words[0].toLowerCase()]) dropped = words.shift();
+    // "Police Station 1" would read "1": keep the word before a bare number.
+    if (dropped && /^[0-9]+$/.test(words[0])) words.unshift(dropped);
+    while (words.length > 1 && TRAILING[words[words.length - 1].toLowerCase()]) words.pop();
+    if (words.length === 0) return String(name);
+    if (words.length === 1) return words[0];
+    return words[0] + " " + words[words.length - 1];
   }
 
   function pinHtml(hub, selected) {

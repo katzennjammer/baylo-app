@@ -147,7 +147,7 @@ type TicketProps = {
   busy?: boolean;
   disabled?: boolean;
   /** Yellow is the one thing the screen wants; white is the second way forward. */
-  tone?: "yellow" | "white" | "red";
+  tone?: "yellow" | "white" | "red" | "green";
   /** Drawn before the label: Google's G, a camera. */
   icon?: ReactNode;
   /** 56 by default; 48 for the second button under a first. */
@@ -163,6 +163,7 @@ const TICKET = {
   yellow: { fill: rd.yellow, ink: rd.ink, dash: "rgba(122,90,0,0.5)" },
   white: { fill: "#ffffff", ink: rd.ink, dash: "#d9cfb8" },
   red: { fill: rd.red, ink: "#ffffff", dash: "rgba(255,255,255,0.6)" },
+  green: { fill: rd.green, ink: "#ffffff", dash: "rgba(255,255,255,0.55)" },
 } as const;
 
 /**
