@@ -1,21 +1,14 @@
-import { Text, View } from "react-native";
+import { Image } from "expo-image";
+import { StyleSheet, Text, View } from "react-native";
 
 import { PlusIcon } from "../icons";
 import { ArrowsIcon } from "./icons";
-import { RouteRow } from "./rows";
-import { Section, SectionLabel } from "./chrome";
-import { BracketTicks } from "./BracketTicks";
 import * as copy from "./copy";
-import { bracketOf, type Bracket } from "../../lib/brackets";
+import { BRACKET_COUNT, bracketOf, type Bracket } from "../../lib/brackets";
 import { bracketsBeyondReach, isOutOfReach } from "../../lib/gap";
-import {
-  offerColor,
-  offerIcon,
-  offerSize,
-  offerSpace,
-  offerType,
-  textStyle,
-} from "../../theme/offer-tokens";
+import { MASCOT } from "../../media/mascots";
+import { NOTE } from "../paper-kit";
+import { rd, rf } from "../../theme/redesign";
 
 /**
  * §7.3 — the `Where you stand` insert on item detail.
@@ -104,118 +97,94 @@ export function WhereYouStand({
   reach: Bracket;
 }) {
   const listingBracket = bracketOf(listingValue);
+  const yours = highestItem === null ? null : bracketOf(highestItem.valueLeaves);
+  const above = listingBracket - reach;
 
+  // Round 2 (john, 3 Dec 2026): a taped yellow note with worried Chiggy, a
+  // short heading and two lines, the bracket ruler B1 to the top with a
+  // legend, and "Trade up to it" as a small card with a sticker icon. The
+  // ruler replaces the bar whose two labels ran together ("Bracket 6Bracket 10").
   return (
-    <Section pad={offerSpace.section.reachInsert}>
-      <SectionLabel>{copy.reach.label}</SectionLabel>
+    <View style={s.wrap}>
+      <View style={s.note}>
+        <View style={s.tape} />
+        <View style={s.top}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={s.heading}>{highestItem === null ? copy.reach.emptyHeading : copy.reach.noteHeading(above)}</Text>
+            <Text style={s.body}>
+              {highestItem === null
+                ? copy.reach.emptyBody(reach, listingBracket)
+                : copy.reach.noteBody(highestItem.title, yours!, reach, listingBracket)}
+            </Text>
+          </View>
+          <Image source={MASCOT.worry} contentFit="contain" style={s.chiggy} accessible={false} />
+        </View>
 
-      {highestItem === null ? (
-        <Text
-          style={[
-            textStyle(offerType.reachHeading),
-            { color: offerColor.ink, marginTop: offerSpace.reach.labelToHeading },
-          ]}
-        >
-          {copy.reach.emptyHeading}
-        </Text>
-      ) : null}
-
-      <Text
-        style={[
-          textStyle(offerType.body),
-          {
-            color: offerColor.inkSecondary,
-            marginTop:
-              highestItem === null
-                ? offerSpace.reach.headingToCopy
-                : offerSpace.reach.labelToCopy,
-          },
-        ]}
-      >
-        {highestItem === null
-          ? copy.reach.emptyBody(reach, listingBracket)
-          : copy.reach.body(highestItem.title, bracketOf(highestItem.valueLeaves), reach, listingBracket)}
-      </Text>
-
-      <View style={{ marginTop: offerSpace.reach.copyToBar }}>
-        <BracketTicks
-          yourBracket={highestItem === null ? null : bracketOf(highestItem.valueLeaves)}
-          reach={reach}
-          listing={listingBracket}
-        />
+        <View style={s.ruler} accessible accessibilityLabel={`Brackets 1 to ${BRACKET_COUNT}. ${yours ? `Yours: ${yours}. ` : ""}You can reach up to ${reach}. This listing: ${listingBracket}.`}>
+          {Array.from({ length: BRACKET_COUNT }, (_, i) => i + 1).map((b) => {
+            const mine = b === yours;
+            const reachable = b <= reach;
+            const listing = b === listingBracket;
+            return (
+              <View key={b} style={[s.cell, mine ? s.cellMine : reachable ? s.cellReach : listing ? s.cellListing : s.cellOff]}>
+                <Text style={[s.cellText, !mine && !reachable && !listing && { color: "#a59f90" }]}>{`B${b}`}</Text>
+              </View>
+            );
+          })}
+        </View>
+        <View style={s.legend}>
+          {yours !== null ? <Legend swatch={s.cellMine} label={copy.reach.legendMine} /> : null}
+          <Legend swatch={s.cellReach} label={copy.reach.legendReach} />
+          <Legend swatch={s.cellListing} label={copy.reach.legendListing} />
+        </View>
       </View>
 
-      {/* §7.3's legend: your item on the left, the listing's BRACKET on the
-          right. Same two-mono-labels-space-between shape as the gap track's,
-          which is why it reads as the same kind of bar. */}
-      <View
-        style={{
-          marginTop: offerSpace.reach.barToLegend,
-          flexDirection: "row",
-          justifyContent: "space-between",
-        }}
-      >
-        <Text style={[textStyle(offerType.helper), { color: offerColor.inkTertiary }]}>
-          {highestItem === null
-            ? copy.reach.legendStarting
-            : copy.reach.legendYours(highestItem.title, bracketOf(highestItem.valueLeaves))}
-        </Text>
-        <Text style={[textStyle(offerType.helper), { color: offerColor.inkTertiary }]}>
-          {copy.reach.legendTheirs(listingBracket)}
-        </Text>
+      <View style={s.route}>
+        <View style={s.sticker}>
+          {highestItem === null ? <PlusIcon size={18} stroke={2.2} color={rd.green} /> : <ArrowsIcon size={18} stroke={2.2} color={rd.green} />}
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={s.routeTitle}>{highestItem === null ? copy.reach.routePost : copy.reach.routeTradeUp}</Text>
+          <Text style={s.routeSub}>{highestItem === null ? copy.reach.routePostSub : copy.reach.routeTradeUpSub}</Text>
+        </View>
       </View>
-
-      {/* One row at 64 — §3.6's own figure. It takes no `onPress`: it is an
-          explanation, so it gets no chevron — the Post tab is in the bar under
-          this screen, so `Post an item` does not need to be a second way there.
-          The empty shelf gets posting; a shelf gets trading up. */}
-      <View
-        style={{
-          marginTop: offerSpace.reach.legendToRoutes,
-          gap: offerSpace.reach.routeGap,
-        }}
-      >
-        {highestItem === null ? (
-          <RouteRow
-            minHeight={offerSize.routeRow.minHeightReach}
-            icon={
-              <PlusIcon
-                size={offerSize.routeRow.icon}
-                stroke={offerIcon.inlineRow.stroke}
-                color={offerColor.inkSecondary}
-              />
-            }
-            title={copy.reach.routePost}
-            subtitle={copy.reach.routePostSub}
-          />
-        ) : null}
-        {highestItem !== null ? (
-          <RouteRow
-            minHeight={offerSize.routeRow.minHeightReach}
-            icon={
-              <ArrowsIcon
-                size={offerSize.routeRow.icon}
-                stroke={offerIcon.inlineRow.stroke}
-                color={offerColor.inkSecondary}
-              />
-            }
-            title={copy.reach.routeTradeUp}
-            subtitle={copy.reach.routeTradeUpSub}
-          />
-        ) : null}
-      </View>
-
-      <Text
-        style={[
-          textStyle(offerType.helper),
-          { color: offerColor.inkTertiary, marginTop: offerSpace.reach.routesToFootnote },
-        ]}
-      >
-        {copy.reach.footnote}
-      </Text>
-    </Section>
+    </View>
   );
 }
+
+function Legend({ swatch, label }: { swatch: object; label: string }) {
+  return (
+    <View style={s.legendItem}>
+      <View style={[s.swatch, swatch]} />
+      <Text style={s.legendText}>{label}</Text>
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  wrap: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 6, gap: 14 },
+  note: { backgroundColor: NOTE, borderRadius: 4, paddingVertical: 12, paddingHorizontal: 12, shadowColor: "#503c14", shadowOpacity: 0.14, shadowRadius: 5, shadowOffset: { width: 0, height: 3 }, elevation: 2 },
+  tape: { position: "absolute", top: -8, left: "50%", marginLeft: -28, width: 56, height: 16, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  top: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  heading: { fontFamily: rf.display, fontSize: 16, color: rd.ink },
+  body: { fontFamily: rf.regular, fontSize: 13, lineHeight: 18.5, color: "#3a3d36", marginTop: 3 },
+  chiggy: { width: 56, height: 60 },
+  ruler: { flexDirection: "row", gap: 3, marginTop: 10 },
+  cell: { flex: 1, height: 24, borderRadius: 4, alignItems: "center", justifyContent: "center" },
+  cellMine: { backgroundColor: rd.yellow },
+  cellReach: { backgroundColor: "#cdeccf" },
+  cellListing: { backgroundColor: rd.white, borderWidth: 2, borderColor: rd.green },
+  cellOff: { backgroundColor: "#ece6d8" },
+  cellText: { fontFamily: rf.bold, fontSize: 9.5, color: rd.ink },
+  legend: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 7 },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: 4 },
+  swatch: { width: 10, height: 10, borderRadius: 2 },
+  legendText: { fontFamily: rf.regular, fontSize: 11, color: "#5a5f55" },
+  route: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: rd.white, borderRadius: 12, padding: 10, shadowColor: "#503c14", shadowOpacity: 0.08, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  sticker: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#d8efd9", alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: rd.white },
+  routeTitle: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
+  routeSub: { fontFamily: rf.regular, fontSize: 12, lineHeight: 16.5, color: rd.muted, marginTop: 1 },
+});
 
 /**
  * The insert's own precondition, in one place.
