@@ -12,7 +12,7 @@ import { rules } from "../../theme/post-tokens";
 import { showDialog } from "../dialog";
 import { RdFace } from "../profile/RdProfile";
 import { Tappable } from "../Tappable";
-import { PAPER, Ticket } from "../paper-kit";
+import { NOTE, PAPER, Ticket } from "../paper-kit";
 import { PostCamera, PostGallery, PostPlus, rdPost } from "./rd-post";
 import { useCountdown } from "./ui";
 
@@ -147,9 +147,15 @@ export function RdStepPhotos({ onOpenCamera, onSeeListing, actingShop, ownedShop
       {atLimit ? <Text style={rdPost.small}>{`That's the most, ${rules.maxPhotos} photos. Tap one to remove it.`}</Text> : null}
       {galleryDenied ? <Text style={rdPost.small}>Baylo needs permission to open your photos. You can allow it in your phone settings, or use the camera.</Text> : null}
 
+      {/* Round 2 (3 Dec 2026): the tip is a taped yellow note with Chiggy as a
+          sticker. Only the note changed; the rest of the step stays. */}
       <View style={s.tip}>
-        <Image source={MASCOT.box} contentFit="contain" style={{ width: 60, height: 60 }} accessibilityIgnoresInvertColors />
-        <Text style={s.tipText}>Tip from Chiggy: photos you take in Baylo are never flagged as copies.</Text>
+        <View style={s.tipTape} />
+        <Image source={MASCOT.box} contentFit="contain" style={s.tipChiggy} accessibilityIgnoresInvertColors />
+        <View style={{ flex: 1 }}>
+          <Text style={s.tipHead}>A tip from Chiggy</Text>
+          <Text style={s.tipText}>Photos you take in Baylo are never flagged as copies.</Text>
+        </View>
       </View>
 
       <View style={s.pickers}>
@@ -261,8 +267,27 @@ const s = StyleSheet.create({
   noteBtns: { flexDirection: "row", gap: 8, marginTop: 4 },
   noteBtn: { flex: 1, borderRadius: 10, paddingVertical: 10, alignItems: "center" },
   noteBtnText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
-  tip: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: rd.lineSoft, borderRadius: 14, paddingVertical: 6, paddingLeft: 4, paddingRight: 12 },
-  tipText: { flex: 1, fontFamily: rf.regular, fontSize: 13.5, lineHeight: 18.2, color: rd.ink },
+  tip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 8,
+    backgroundColor: NOTE,
+    borderRadius: 4,
+    paddingVertical: 10,
+    paddingLeft: 8,
+    paddingRight: 12,
+    transform: [{ rotate: "-1deg" }],
+    shadowColor: "#503c14",
+    shadowOpacity: 0.14,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  },
+  tipTape: { position: "absolute", top: -8, left: "50%", marginLeft: -24, width: 48, height: 15, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  tipChiggy: { width: 58, height: 58, transform: [{ rotate: "-6deg" }] },
+  tipHead: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  tipText: { fontFamily: rf.regular, fontSize: 13.5, lineHeight: 18.2, color: "#3a3d36", marginTop: 1 },
   pickers: { flexDirection: "row", gap: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: rd.line, marginHorizontal: -16, paddingHorizontal: 16 },
   picker: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: rd.control, borderRadius: 10, paddingVertical: 12 },
   pickerText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
