@@ -15,6 +15,8 @@ import Svg, { Path } from "react-native-svg";
 import { useSession } from "../../auth/session";
 import { rd, rf } from "../../theme/redesign";
 import { MASCOT } from "../../media/mascots";
+import { Sticker } from "../home/Scrapbook";
+import { Stamp, Ticket } from "../paper-kit";
 import { useFirstListingReward } from "../post/RdStepReview";
 import { holeFor, isUsable, scrimPath, unionRect, type Hole, type Rect } from "../../tutorial/layout";
 import { TOUR_STEPS, type TourStep } from "../../tutorial/steps";
@@ -79,8 +81,15 @@ const HALO = 7;
 /** Room above a step card for Chiggy peeking over its corner. */
 const PEEK = 60;
 const DOT_OFF = "#d5dbd0";
-/** Chiggy waving, as a still cut-out (MASCOT.wave is the video). */
-const WAVING = require("../../../assets/mascots/Tour_duck_waving.webp");
+/** Chiggy waving, cut close (the Home band's sticker). */
+const WAVING = require("../../../assets/mascots/Chiggy_waving_cut.png");
+/** The pointing poses, for the step cards. */
+const POSE = {
+  up: require("../../../assets/mascots/Tour_duck_pointing_up.webp"),
+  down: require("../../../assets/mascots/Tour_duck_pointing_down.webp"),
+} as const;
+/** The paper the cards are cut from. */
+const CARD = "#fffdf6";
 
 export function TutorialOverlay() {
   const tour = useTourState();
@@ -202,13 +211,13 @@ function ActiveTour({ index }: { index: number }) {
       {!ready ? null : first ? (
         // Board TourWelcome.
         <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, s.centre]}>
-          <View style={[s.bigCard, { paddingTop: 24 }]}>
-            <Image source={WAVING} contentFit="contain" style={[s.bigChiggy, { marginTop: -90 }]} accessible={false} />
-            <Text style={s.bigTitle} accessibilityRole="header">{step.title}</Text>
+          <View style={[s.bigCard, { paddingTop: 66, transform: [{ rotate: "-1.5deg" }] }]}>
+            <View style={[s.tape, { backgroundColor: TAPE.pink }]} />
+            <Sticker source={WAVING} width={110} height={143} style={s.bigChiggy} />
+            <Sparkles />
+            <MarkedTitle title={step.title} word="Chiggy" />
             <Text style={[s.body, { textAlign: "center", marginTop: 6, fontSize: 15 }]}>{step.body}</Text>
-            <Tappable onPress={nextTourStep} accessibilityRole="button" style={s.wideGreen} pressedStyle={s.pressed}>
-              <Text style={s.wideGreenText}>Show me around</Text>
-            </Tappable>
+            <Ticket label="Show me around" onPress={nextTourStep} cutFrom={CARD} style={{ marginTop: 18 }} />
             <Tappable onPress={finish} accessibilityRole="button" style={s.later} pressedStyle={s.pressed}>
               <Text style={s.laterText}>Maybe later</Text>
             </Tappable>
@@ -217,18 +226,18 @@ function ActiveTour({ index }: { index: number }) {
       ) : last ? (
         // Board TourDone: three first steps.
         <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, s.centre]}>
-          <View style={[s.bigCard, { paddingTop: 22, paddingHorizontal: 18, paddingBottom: 16 }]}>
+          <View style={[s.bigCard, { paddingTop: 22, paddingHorizontal: 18, paddingBottom: 16, transform: [{ rotate: "1deg" }] }]}>
+            <View style={[s.tape, { backgroundColor: TAPE.blue }]} />
             <Image source={MASCOT.celebrateTrimmed} contentFit="contain" style={[s.doneChiggy]} accessible={false} />
-            <Text style={[s.bigTitle, { fontSize: 23, marginTop: 2 }]} accessibilityRole="header">{step.title}</Text>
+            <Sparkles />
+            <MarkedTitle title={step.title} word="set" size={23} />
             <Text style={[s.body, { textAlign: "center", marginTop: 4 }]}>{step.body}</Text>
             <View style={s.choices}>
               <Choice label="Post your first item" badge={reward ? `+${reward}` : null} onPress={() => go("/post-item")} />
               <Choice label="Browse the Market" onPress={() => go("/marketplace")} />
               <Choice label="See today's quests" onPress={() => go("/quests")} />
             </View>
-            <Tappable onPress={finish} accessibilityRole="button" style={s.later} pressedStyle={s.pressed}>
-              <Text style={[s.laterText, { color: rd.green, fontFamily: rf.bold }]}>Done</Text>
-            </Tappable>
+            <Ticket label="Done" tone="green" onPress={finish} cutFrom={CARD} style={{ marginTop: 14 }} />
           </View>
         </View>
       ) : (
@@ -237,16 +246,17 @@ function ActiveTour({ index }: { index: number }) {
           onLayout={(e) => setCardHeight(e.nativeEvent.layout.height)}
           style={[s.stepCard, hole ? cardPos : { top: Math.round(win.height * 0.3) }]}
         >
-          <Image source={WAVING} contentFit="contain" style={s.peek} accessible={false} />
+          <View style={[s.tape, { backgroundColor: TAPE.mint }]} />
+          <Image source={step.pose === "up" || step.pose === "down" ? POSE[step.pose] : WAVING} contentFit="contain" style={s.peek} accessible={false} />
           <View style={s.progress}>
             <Dots index={index} />
-            <Text style={s.count}>{`${index + 1} of ${TOUR_STEPS.length}`}</Text>
+            <Stamp label={`${index + 1} OF ${TOUR_STEPS.length}`} rotate={-4} />
           </View>
           <Text style={s.title} accessibilityRole="header">{step.title}</Text>
           <Text style={[s.body, { marginTop: 4 }]}>{step.body}</Text>
           {step.id === "tabs" ? (
             <View style={s.tabChips}>
-              {["Home", "People", "Market", "Trades", "Alerts", "Menu"].map((t) => (
+              {["Home", "Market", "Trades", "Quests", "Profile"].map((t) => (
                 <Text key={t} style={s.tabChip}>{t}</Text>
               ))}
             </View>
@@ -256,12 +266,8 @@ function ActiveTour({ index }: { index: number }) {
               <Text style={s.skip}>Skip tour</Text>
             </Tappable>
             <View style={{ flex: 1 }} />
-            <Tappable onPress={prevTourStep} accessibilityRole="button" style={s.back} pressedStyle={s.pressed}>
-              <Text style={s.backText}>Back</Text>
-            </Tappable>
-            <Tappable onPress={nextTourStep} accessibilityRole="button" style={s.next} pressedStyle={s.pressed}>
-              <Text style={s.nextText}>Next</Text>
-            </Tappable>
+            <Ticket label="Back" tone="white" onPress={prevTourStep} height={38} cutFrom={CARD} style={{ paddingHorizontal: 20 }} textStyle={{ fontSize: 14.5 }} />
+            <Ticket label="Next" onPress={nextTourStep} height={38} cutFrom={CARD} style={{ paddingHorizontal: 22, marginLeft: 8 }} textStyle={{ fontSize: 14.5 }} />
           </View>
         </View>
       )}
@@ -303,43 +309,73 @@ function Choice({ label, badge, onPress }: { label: string; badge?: string | nul
   );
 }
 
+const TAPE = { pink: "rgba(246,170,190,0.85)", mint: "rgba(150,205,160,0.85)", blue: "rgba(160,190,235,0.85)" } as const;
+
+/** The title with one word under a yellow highlighter stroke, centred. */
+function MarkedTitle({ title, word, size = 24 }: { title: string; word: string; size?: number }) {
+  const at = title.indexOf(word);
+  const style = [s.bigTitle, { fontSize: size, marginTop: 0 }];
+  if (at < 0) return <Text style={[style, { marginTop: 4 }]} accessibilityRole="header">{title}</Text>;
+  return (
+    <View style={s.marked} accessible accessibilityRole="header" accessibilityLabel={title}>
+      <Text style={style}>{title.slice(0, at)}</Text>
+      <View>
+        <View style={s.marker} />
+        <Text style={style}>{word}</Text>
+      </View>
+      <Text style={style}>{title.slice(at + word.length)}</Text>
+    </View>
+  );
+}
+
+/** Three yellow four-point sparkles around a big card's Chiggy. */
+function Sparkles() {
+  const d = "M12 1 C12.8 8 16 11.2 23 12 C16 12.8 12.8 16 12 23 C11.2 16 8 12.8 1 12 C8 11.2 11.2 8 12 1 Z";
+  return (
+    <>
+      {[{ left: 30, top: -40, size: 18 }, { right: 36, top: -64, size: 13 }, { right: 22, top: -12, size: 10 }].map(({ size, ...at }, i) => (
+        <Svg key={i} width={size} height={size} viewBox="0 0 24 24" style={[{ position: "absolute", zIndex: 4 }, at]} pointerEvents="none">
+          <Path d={d} fill="#f6d35a" />
+        </Svg>
+      ))}
+    </>
+  );
+}
+
 const shadow = { shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 15, shadowOffset: { width: 0, height: 12 }, elevation: 14 };
 
 const s = StyleSheet.create({
-  outline: { position: "absolute", borderWidth: 3, borderColor: rd.white },
+  outline: { position: "absolute", borderWidth: 2.5, borderStyle: "dashed", borderColor: rd.white },
   halo: { position: "absolute", borderWidth: 2, borderColor: "rgba(255,255,255,0.45)" },
   // A little above centre, as the boards place the welcome and done cards
   // (design gap closed 30 Nov 2026).
   centre: { justifyContent: "center", paddingHorizontal: 20, paddingBottom: 96 },
-  bigCard: { backgroundColor: rd.white, borderRadius: 22, paddingHorizontal: 20, paddingBottom: 18, alignItems: "stretch", ...shadow },
-  bigChiggy: { width: 140, height: 140, alignSelf: "center" },
+  bigCard: { backgroundColor: CARD, borderRadius: 3, paddingHorizontal: 20, paddingBottom: 18, alignItems: "stretch", ...shadow },
+  tape: { position: "absolute", top: -9, left: "50%", marginLeft: -28, width: 56, height: 17, transform: [{ rotate: "-3deg" }], zIndex: 3 },
+  bigChiggy: { position: "absolute", top: -96, left: "50%", marginLeft: -55, transform: [{ rotate: "-4deg" }], zIndex: 2 },
+  marked: { flexDirection: "row", justifyContent: "center", alignItems: "flex-end", flexWrap: "wrap" },
+  marker: { position: "absolute", left: -2, right: -2, bottom: 3, height: "40%", backgroundColor: "#ffe27a" },
   doneChiggy: { width: 130, height: 130, alignSelf: "center", marginTop: -86 },
   bigTitle: { fontFamily: rf.display, fontSize: 24, color: rd.ink, textAlign: "center", marginTop: 4 },
-  wideGreen: { marginTop: 18, backgroundColor: rd.green, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
-  wideGreenText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
   later: { marginTop: 6, paddingVertical: 10, alignItems: "center" },
   laterText: { fontFamily: rf.semi, fontSize: 14.5, color: rd.muted },
   choices: { gap: 8, marginTop: 16 },
-  choice: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: rd.line, borderRadius: 12, padding: 12 },
+  choice: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#d9cfb8", backgroundColor: rd.white, borderRadius: 10, padding: 12 },
   choiceText: { flex: 1, fontFamily: rf.bold, fontSize: 15, color: rd.ink },
-  badge: { backgroundColor: rd.yellow, borderRadius: 999, overflow: "hidden", paddingHorizontal: 9, paddingVertical: 3, fontFamily: rf.bold, fontSize: 12.5, color: rd.ink },
+  badge: { backgroundColor: "#c8361d", borderRadius: 999, overflow: "hidden", paddingHorizontal: 9, paddingVertical: 3, fontFamily: rf.bold, fontSize: 12.5, color: rd.white },
   chev: { fontFamily: rf.regular, fontSize: 18, color: rd.muted },
-  stepCard: { position: "absolute", left: 16, right: 16, backgroundColor: rd.white, borderRadius: 18, paddingTop: 16, paddingHorizontal: 16, paddingBottom: 12, ...shadow },
-  peek: { position: "absolute", right: 8, top: -58, width: 84, height: 84 },
+  stepCard: { position: "absolute", left: 14, right: 14, backgroundColor: CARD, borderRadius: 3, paddingTop: 18, paddingHorizontal: 16, paddingBottom: 12, transform: [{ rotate: "-1deg" }], ...shadow },
+  peek: { position: "absolute", right: 8, top: -62, width: 90, height: 90, transform: [{ rotate: "4deg" }] },
   progress: { flexDirection: "row", alignItems: "center", gap: 10 },
   dots: { flexDirection: "row", gap: 5 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: DOT_OFF },
-  dotOn: { width: 18, backgroundColor: rd.green },
-  count: { fontFamily: rf.semi, fontSize: 12, color: "#8a8f85" },
+  // Leaf-shaped, as the intro's page dots.
+  dot: { width: 9, height: 9, borderTopRightRadius: 9, borderBottomLeftRadius: 9, backgroundColor: DOT_OFF, transform: [{ rotate: "-10deg" }] },
+  dotOn: { width: 20, backgroundColor: "#0f6a24" },
   title: { fontFamily: rf.display, fontSize: 20, color: rd.ink, marginTop: 10, paddingRight: 60 },
   body: { fontFamily: rf.regular, fontSize: 14.5, lineHeight: 21, color: rd.ink2 },
   tabChips: { flexDirection: "row", gap: 4, marginTop: 10 },
-  tabChip: { flex: 1, textAlign: "center", backgroundColor: rd.lineSoft, borderRadius: 6, overflow: "hidden", paddingVertical: 5, fontFamily: rf.bold, fontSize: 11.5, color: rd.ink },
+  tabChip: { flex: 1, textAlign: "center", backgroundColor: rd.white, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#cfc6b3", borderRadius: 6, overflow: "hidden", paddingVertical: 4, fontFamily: rf.bold, fontSize: 11, color: rd.ink },
   buttons: { flexDirection: "row", alignItems: "center", marginTop: 12 },
   skip: { fontFamily: rf.semi, fontSize: 14, color: "#8a8f85" },
-  back: { paddingVertical: 10, paddingHorizontal: 14 },
-  backText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink2 },
-  next: { backgroundColor: rd.green, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 18 },
-  nextText: { fontFamily: rf.bold, fontSize: 14.5, color: rd.white },
   pressed: { opacity: 0.8 },
 });

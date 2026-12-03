@@ -78,8 +78,8 @@ export const TOUR_STEPS: readonly TourStep[] = [
     targets: ["dock"],
     shape: "pill",
     pose: "down",
-    title: "Your four places",
-    body: "Home, Market, Trades and your profile live down here. The bar hides while you scroll and comes back when you scroll up.",
+    title: "Your five places",
+    body: "Home, Market, Trades, Quests and your profile live down here. The bar hides while you scroll and comes back when you scroll up.",
   },
   {
     id: "post",
@@ -87,7 +87,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
     shape: "circle",
     pose: "down",
     title: "Post something to trade",
-    body: "Tap the yellow plus to post an item, post food, or share to your story. Baylo suggests a fair value for you.",
+    body: "Tap the yellow plus to post an item or share to your story. Baylo suggests a fair value for you.",
   },
   {
     id: "leaves",
