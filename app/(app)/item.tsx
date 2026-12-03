@@ -81,6 +81,7 @@ import { sizedImage } from "../../src/media/image-url";
 import { useQueryClient } from "@tanstack/react-query";
 import { confirmRelist } from "../../src/api/relist";
 import { offerHref } from "../../src/components/trades/present";
+import { MINT, PAPER } from "../../src/components/paper-kit";
 
 function normalizeListingText(value: string): string {
   return value.trim().replace(/\s+/g, " ").toLowerCase();
@@ -499,6 +500,7 @@ export default function ItemDetailScreen() {
               counterAt="bottom"
               aspectRatio={screenWidth / photoHeight}
               hairline={false}
+              bottomInset={18}
             />
           </View>
 
@@ -720,7 +722,7 @@ export default function ItemDetailScreen() {
           </Tappable>
 
           {!own && moreFromOwner.length > 0 ? (
-            <View style={[s.section, { borderTopWidth: 0, paddingTop: 0 }]}>
+            <View style={s.section}>
               <View style={s.sectionHead}>
                 <Text style={s.h2}>{`More from ${ownerFirst}`}</Text>
                 <Tappable onPress={() => router.push({ pathname: "/user", params: { id: item.owner.id } })} accessibilityRole="button" hitSlop={8}>
@@ -1491,7 +1493,7 @@ function DetailSkeleton() {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: color.surface },
+  screen: { flex: 1, backgroundColor: PAPER },
   pressed: { opacity: 0.7 },
 
   backRow: { paddingHorizontal: space.screenXTight, paddingTop: 4 },
@@ -1521,7 +1523,8 @@ const s = StyleSheet.create({
   // The kebab glyph is vertical; the photo's "more" is the horizontal ⋯.
   horizontal: { transform: [{ rotate: "90deg" }] },
 
-  body: { paddingHorizontal: 16, paddingTop: 14, gap: 12 },
+  // Style C (3 Dec 2026): the paper slides up over the photo; each section is a white card.
+  body: { marginTop: -18, borderTopLeftRadius: 20, borderTopRightRadius: 20, backgroundColor: PAPER, paddingHorizontal: 16, paddingTop: 18, gap: 12 },
   reviewBanner: {
     flexDirection: "row",
     alignItems: "center",
@@ -1609,7 +1612,7 @@ const s = StyleSheet.create({
 
   // A hairline above, not a box around.
   // Where you'd meet, compact (4 Nov 2026): each hub one white card.
-  section: { borderTopWidth: 1, borderTopColor: rd.line, paddingTop: 12, gap: 8 },
+  section: { backgroundColor: rd.white, borderRadius: 14, padding: 14, gap: 8, shadowColor: "#503c14", shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   meetAt: { color: color.inkSecondary },
   hubBlock: {
     padding: 14,
@@ -1631,7 +1634,7 @@ const s = StyleSheet.create({
   lookingForTitle: { fontFamily: font.sansBold, fontSize: 13, letterSpacing: 0.4, color: color.inkSecondary },
   lookingForChips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   lookingForChip: { height: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: color.controlLineStrong, justifyContent: "center" },
-  includedChip: { flexDirection: "row", alignItems: "center", gap: 6, height: 32, paddingLeft: 10, paddingRight: 12, borderRadius: 16, borderWidth: 1, borderColor: color.controlLineStrong, backgroundColor: rd.white },
+  includedChip: { flexDirection: "row", alignItems: "center", gap: 6, height: 32, paddingLeft: 10, paddingRight: 12, borderRadius: 16, backgroundColor: MINT },
   lookingForChipText: { fontFamily: font.sansMedium, fontSize: 13, color: color.ink },
   sellerCard: { marginTop: 16, borderRadius: 18, borderWidth: 1, borderColor: color.controlLine, backgroundColor: color.searchSurface, overflow: "hidden" },
   askInCard: { alignSelf: "stretch", borderTopWidth: 1, borderTopColor: color.divider, paddingHorizontal: 14 },
@@ -1706,9 +1709,7 @@ const s = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 3,
-    backgroundColor: rd.white,
-    borderBottomWidth: 1,
-    borderBottomColor: rd.line,
+    backgroundColor: PAPER,
   },
   bar: {
     position: "absolute",
@@ -1718,9 +1719,7 @@ const s = StyleSheet.create({
     zIndex: 2,
     paddingHorizontal: 16,
     paddingTop: 10,
-    backgroundColor: rd.white,
-    borderTopWidth: 1,
-    borderTopColor: rd.line,
+    backgroundColor: PAPER,
   },
   barRow: { flexDirection: "row", alignItems: "stretch", gap: 8 },
   // 54 square, bordered, white (4 Nov 2026), beside a 54-high Send offer.
@@ -1777,7 +1776,7 @@ const s = StyleSheet.create({
   timeBadge: {
     position: "absolute",
     left: 12,
-    bottom: 12,
+    bottom: 30,
     backgroundColor: rd.red,
     borderRadius: 999,
     paddingHorizontal: 11,
@@ -1785,14 +1784,14 @@ const s = StyleSheet.create({
   },
   timeBadgeText: { fontFamily: rf.bold, fontSize: 12.5, color: rd.white },
   p: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink2 },
-  h1: { fontFamily: rf.bold, fontSize: 22, lineHeight: 28, color: rd.ink },
-  h2: { fontFamily: rf.bold, fontSize: 16, lineHeight: 21, color: rd.ink },
+  h1: { fontFamily: rf.display, fontSize: 24, lineHeight: 30, color: rd.ink },
+  h2: { fontFamily: rf.display, fontSize: 17, lineHeight: 22, color: rd.ink },
   chipLine: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 6 },
-  bracketChip: { backgroundColor: rd.field, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
+  bracketChip: { backgroundColor: rd.yellow, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 3, transform: [{ rotate: "-2deg" }] },
   bracketChipText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
   muted14: { fontFamily: rf.regular, fontSize: 14, color: rd.muted, flexShrink: 1 },
   placed: { fontFamily: rf.regular, fontSize: 13, color: rd.muted, marginTop: 4 },
-  closingCard: { borderWidth: 1, borderColor: rd.redLine, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, gap: 8 },
+  closingCard: { borderWidth: 1.5, borderStyle: "dashed", borderColor: rd.redLine, backgroundColor: rd.white, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, gap: 8 },
   closingHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   closingText: { fontFamily: rf.bold, fontSize: 15, color: rd.red },
   closingNote: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
@@ -1801,7 +1800,7 @@ const s = StyleSheet.create({
   endedCard: { flexDirection: "row", alignItems: "flex-start", gap: 10, backgroundColor: rd.ended, borderRadius: 12, padding: 12 },
   cardTitle: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
   cardBody: { fontFamily: rf.regular, fontSize: 13, lineHeight: 18, color: rd.ink2, marginTop: 2 },
-  lockCard: { flexDirection: "row", alignItems: "flex-start", gap: 12, borderWidth: 1, borderColor: rd.line, borderRadius: 12, padding: 12 },
+  lockCard: { flexDirection: "row", alignItems: "flex-start", gap: 12, backgroundColor: "#fff3c4", borderRadius: 12, padding: 12, transform: [{ rotate: "-0.6deg" }] },
   lockSquare: { width: 36, height: 36, borderRadius: 10, backgroundColor: rd.yellow, alignItems: "center", justifyContent: "center" },
   lockTitle: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
   lockBody: { fontFamily: rf.regular, fontSize: 13, lineHeight: 18, color: rd.ink2, marginTop: 2 },
@@ -1812,12 +1811,12 @@ const s = StyleSheet.create({
   sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   link: { fontFamily: rf.semi, fontSize: 14, color: rd.green },
   small: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
-  hubLine: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
-  hubNum: { width: 26, height: 26, borderRadius: 13, backgroundColor: rd.green, alignItems: "center", justifyContent: "center" },
-  hubNumText: { fontFamily: rf.bold, fontSize: 13, color: rd.white },
+  hubLine: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, paddingHorizontal: 8, marginTop: 6, borderRadius: 10, backgroundColor: "#fffdf6", borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8" },
+  hubNum: { width: 34, height: 34, borderRadius: 6, backgroundColor: rd.green, alignItems: "center", justifyContent: "center" },
+  hubNumText: { fontFamily: rf.display, fontSize: 16, color: rd.white },
   hubSub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 1 },
   hubGo: { fontFamily: rf.semi, fontSize: 13.5, color: rd.green },
-  ownerLine: { flexDirection: "row", alignItems: "center", gap: 12, borderTopWidth: 1, borderTopColor: rd.line, paddingTop: 12 },
+  ownerLine: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: rd.white, borderRadius: 14, padding: 12, shadowColor: "#503c14", shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   ownerAvatar: { width: 44, height: 44, borderRadius: 22, overflow: "hidden", alignItems: "center", justifyContent: "center" },
   ownerInitial: { fontFamily: rf.bold, fontSize: 18, color: rd.ink },
   ownerName: { fontFamily: rf.bold, fontSize: 15, color: rd.ink, flexShrink: 1 },
@@ -1835,8 +1834,8 @@ const s = StyleSheet.create({
   mainInert: { backgroundColor: rd.control },
   mainDark: { backgroundColor: rd.ink, flexDirection: "row", gap: 8 },
   mainText: { fontFamily: rf.display, fontSize: 16, color: rd.ink, textAlign: "center" },
-  secondary: { minHeight: 48, borderRadius: 10, paddingHorizontal: 18, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
+  secondary: { minHeight: 48, borderRadius: 10, paddingHorizontal: 18, backgroundColor: rd.white, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8", alignItems: "center", justifyContent: "center" },
   secondaryText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
-  save: { width: 48, minHeight: 48, borderRadius: 10, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
+  save: { width: 48, minHeight: 48, borderRadius: 10, backgroundColor: rd.white, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8", alignItems: "center", justifyContent: "center" },
   barNote: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 6 },
 });
