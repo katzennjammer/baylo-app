@@ -309,17 +309,13 @@ export function HandoffPanel({
       {expired && !burned ? (
         <View style={{ gap: 8 }}>
           <Text style={s.body}>{copy.handoff.expired}</Text>
-          <Tappable onPress={reissue} disabled={start.isPending} accessibilityRole="button" style={s.greyBtn} pressedStyle={{ opacity: 0.85 }}>
-            <Text style={s.greyBtnText}>{copy.handoff.newCodes}</Text>
-          </Tappable>
+          <Ticket label={copy.handoff.newCodes} tone="white" onPress={reissue} disabled={start.isPending} height={48} cutFrom={rd.white} />
         </View>
       ) : null}
 
       <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: rd.line, paddingTop: 12 }}>
         {burned ? (
-          <Tappable onPress={reissue} accessibilityRole="button" style={s.greyBtn} pressedStyle={{ opacity: 0.85 }}>
-            <Text style={s.greyBtnText}>{copy.code.readItAgainButton(partner)}</Text>
-          </Tappable>
+          <Ticket label={copy.code.readItAgainButton(partner)} tone="white" onPress={reissue} height={48} cutFrom={rd.white} />
         ) : sides.iSubmitted || expired ? null : (
           <Ticket
             label={busy ? "Checking…" : "Confirm swap"}

@@ -458,5 +458,5 @@ const s = StyleSheet.create({
   footer: { flexDirection: "row", gap: 8, paddingTop: 12, paddingHorizontal: 16, borderTopWidth: 1, borderTopColor: rd.line },
   save: { flex: 1, height: 50, borderRadius: 12, backgroundColor: rd.green, alignItems: "center", justifyContent: "center" },
   saveText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
-  trash: { width: 52, height: 50, borderRadius: 12, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
+  trash: { width: 50, height: 50, borderRadius: 10, backgroundColor: rd.white, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8", alignItems: "center", justifyContent: "center" },
 });

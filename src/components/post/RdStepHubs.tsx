@@ -14,6 +14,7 @@ import { MapErrorBoundary } from "../map/MapErrorBoundary";
 import type { MapHub } from "../map/map-html";
 import { MascotEmptyState } from "../MascotEmptyState";
 import { Tappable } from "../Tappable";
+import { Ticket } from "../paper-kit";
 import { PostBack, PostMapGlyph, PostSearch, PostTick, PostX, rdPost } from "./rd-post";
 
 function hubLine(h: SafeZoneHub): string {
@@ -197,12 +198,16 @@ function HubPickerMap({ open, onClose, hubs, chosen, onToggle, here }: {
                 <Text style={s.sheetMeta}>{[here ? formatDistanceKm(distanceKm(here.latitude, here.longitude, selected)) : null, selected.city].filter(Boolean).join(" · ")}</Text>
               </View>
               <View style={s.sheetBtns}>
-                <Tappable onPress={() => onToggle(selected.id)} disabled={!isChosen && full} accessibilityRole="button" style={[s.sheetMain, isChosen && { backgroundColor: rd.control }, !isChosen && full && { opacity: 0.5 }]}>
-                  <Text style={[s.sheetMainText, isChosen && { color: rd.ink }]}>{isChosen ? "Remove this hub" : full ? `${rules.maxHubs} chosen already` : "Add this hub"}</Text>
-                </Tappable>
-                <Tappable onPress={() => void openDirections({ latitude: selected.latitude, longitude: selected.longitude, name: selected.name })} accessibilityRole="button" style={s.sheetSide}>
-                  <Text style={s.sheetSideText}>Directions</Text>
-                </Tappable>
+                <Ticket
+                  label={isChosen ? "Remove this hub" : full ? `${rules.maxHubs} chosen already` : "Add this hub"}
+                  tone={isChosen ? "white" : "yellow"}
+                  onPress={() => onToggle(selected.id)}
+                  disabled={!isChosen && full}
+                  height={48}
+                  cutFrom={rd.white}
+                  style={{ flex: 1 }}
+                />
+                <Ticket label="Directions" tone="white" onPress={() => void openDirections({ latitude: selected.latitude, longitude: selected.longitude, name: selected.name })} height={48} cutFrom={rd.white} style={{ width: 136 }} />
               </View>
             </>
           ) : (

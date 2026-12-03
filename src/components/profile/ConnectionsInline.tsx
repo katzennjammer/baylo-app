@@ -172,6 +172,6 @@ const s = StyleSheet.create({
   sub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted, marginTop: 1 },
   btn: { borderRadius: 999, paddingVertical: 7, paddingHorizontal: 14 },
   btnGreen: { backgroundColor: rd.yellow },
-  btnGrey: { backgroundColor: rd.control },
+  btnGrey: { backgroundColor: rd.white, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8", paddingVertical: 5.5 },
   btnText: { fontFamily: rf.bold, fontSize: 13, color: rd.ink },
 });

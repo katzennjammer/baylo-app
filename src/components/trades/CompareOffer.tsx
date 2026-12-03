@@ -238,28 +238,30 @@ export function CompareOffer({
       </ScrollView>
 
       <View style={[s.bar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <Tappable
+        <TicketButton
+          label="Decline"
+          tone="white"
           onPress={flow.decline}
           disabled={flow.busy}
-          accessibilityRole="button"
           accessibilityLabel={`Decline ${partner}'s offer`}
-          style={[s.decline, flow.unavailable && { flex: 1 }]}
-          pressedStyle={{ opacity: 0.8 }}
-        >
-          <Text style={s.declineText}>Decline</Text>
-        </Tappable>
+          height={50}
+          cutFrom={rd.white}
+          style={flow.unavailable ? { flex: 1 } : s.decline}
+          textStyle={s.declineText}
+        />
         {/* Counter (1 Dec 2026): ask for a different listing of theirs. */}
         {flow.unavailable ? null : (
-          <Tappable
+          <TicketButton
+            label="Counter"
+            tone="white"
             onPress={() => setCountering(true)}
             disabled={flow.busy}
-            accessibilityRole="button"
             accessibilityLabel={`Counter ${partner}'s offer`}
+            height={50}
+            cutFrom={rd.white}
             style={s.decline}
-            pressedStyle={{ opacity: 0.8 }}
-          >
-            <Text style={s.declineText}>Counter</Text>
-          </Tappable>
+            textStyle={s.declineText}
+          />
         )}
         {/* The item went away: Decline is the only thing left to do. */}
         {flow.unavailable ? null : (
@@ -400,8 +402,8 @@ const s = StyleSheet.create({
     borderTopColor: rd.line,
     backgroundColor: rd.white,
   },
-  decline: { backgroundColor: rd.control, borderRadius: 10, paddingVertical: 13, paddingHorizontal: 18, alignItems: "center", justifyContent: "center" },
-  declineText: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  decline: { width: 108 },
+  declineText: { fontSize: 15 },
   // A counter, said plainly (1 Dec 2026): what was offered, struck, and what
   // they asked for instead. A rule on the left, no tinted box.
   counterNote: { borderLeftWidth: 3, borderLeftColor: rd.ink, paddingLeft: 12, paddingVertical: 2 },

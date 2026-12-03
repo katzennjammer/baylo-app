@@ -25,6 +25,7 @@ import { SwapIcon } from "./icons";
 import { RdBack } from "./market/glyphs";
 import { tradeSides } from "./trades/present";
 import { rd, rf } from "../theme/redesign";
+import { Ticket } from "./paper-kit";
 
 const labels = ["", "Poor", "Fair", "Good", "Great", "Excellent"];
 /** Waits between refetches while a just-finished trade is not in history yet. */
@@ -278,18 +279,15 @@ export default function RateTradeScreen() {
 
       <View style={[r.bar, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         {alreadyRated ? (
-          <Pressable onPress={goBack} style={[r.btn, { backgroundColor: rd.control }]} accessibilityRole="button">
-            <Text style={[r.btnText, { color: rd.ink }]}>Back</Text>
-          </Pressable>
+          <Ticket label="Back" tone="white" onPress={goBack} height={50} cutFrom={rd.white} />
         ) : (
-          <Pressable
+          <Ticket
+            label={submit.isPending ? "Sending…" : "Submit review"}
             onPress={submitReview}
             disabled={submit.isPending || stars === 0}
-            style={[r.btn, { backgroundColor: rd.yellow, opacity: stars > 0 ? 1 : 0.5 }]}
-            accessibilityRole="button"
-          >
-            <Text style={[r.btnText, { color: rd.ink }]}>{submit.isPending ? "Sending…" : "Submit review"}</Text>
-          </Pressable>
+            height={50}
+            cutFrom={rd.white}
+          />
         )}
       </View>
     </View>

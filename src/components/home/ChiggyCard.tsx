@@ -77,7 +77,7 @@ const s = StyleSheet.create({
   actions: { flexDirection: "row", gap: 8, marginTop: 12, zIndex: 1 },
   btn: { borderRadius: 8, paddingVertical: 7, paddingHorizontal: 12 },
   primary: { backgroundColor: rd.yellow },
-  secondary: { backgroundColor: rd.control },
+  secondary: { backgroundColor: rd.white, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8", paddingVertical: 5.5 },
   btnText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
   duck: { position: "absolute", right: -10, bottom: -26, width: 128, height: 140 },
 });

@@ -12,6 +12,7 @@ import { rules } from "../../theme/post-tokens";
 import { showDialog } from "../dialog";
 import { RdFace } from "../profile/RdProfile";
 import { Tappable } from "../Tappable";
+import { PAPER, Ticket } from "../paper-kit";
 import { PostCamera, PostGallery, PostPlus, rdPost } from "./rd-post";
 import { useCountdown } from "./ui";
 
@@ -226,9 +227,7 @@ function PhotoNote({ photo, index, seconds, onKeep, onTakeOwn, onChooseAnother, 
       <Text style={s.noteBody}>{body}</Text>
       <View style={s.noteBtns}>
         {buttons.map((b) => (
-          <Tappable key={b.label} onPress={b.disabled ? undefined : b.onPress} disabled={b.disabled} accessibilityRole="button" style={[s.noteBtn, b.main ? { backgroundColor: rd.yellow } : { backgroundColor: rd.control }, b.disabled && { opacity: 0.5 }]}>
-            <Text style={[s.noteBtnText, b.main && { color: rd.ink }]} numberOfLines={1}>{b.label}</Text>
-          </Tappable>
+          <Ticket key={b.label} label={b.label} tone={b.main ? "yellow" : "white"} onPress={b.onPress} disabled={b.disabled} height={44} cutFrom={PAPER} style={{ flex: 1 }} textStyle={{ fontSize: 14.5 }} />
         ))}
       </View>
     </View>

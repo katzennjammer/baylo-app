@@ -754,13 +754,9 @@ function MeetupCard({
         {detail ? <Text style={s.meetNote}>{detail}</Text> : null}
       </View>
       <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: 12, paddingBottom: 12 }}>
-        <Tappable onPress={onHere} disabled={!onHere} accessibilityRole="button" style={[s.meetBtn, { backgroundColor: rd.yellow }]} pressedStyle={{ opacity: 0.85 }}>
-          <Text style={s.meetBtnText}>{hereLabel}</Text>
-        </Tappable>
+        <Ticket label={hereLabel} onPress={onHere} disabled={!onHere} height={42} cutFrom={rd.white} style={{ flex: 1 }} textStyle={s.meetBtnText} />
         {onSuggest ? (
-          <Tappable onPress={onSuggest} accessibilityRole="button" style={[s.meetBtn, { backgroundColor: rd.control }]} pressedStyle={{ opacity: 0.85 }}>
-            <Text style={s.meetBtnText}>Suggest another</Text>
-          </Tappable>
+          <Ticket label="Suggest another" tone="white" onPress={onSuggest} height={42} cutFrom={rd.white} style={{ flex: 1 }} textStyle={s.meetBtnText} />
         ) : null}
       </View>
     </View>
@@ -786,12 +782,8 @@ function AtHubDialog({
           <Text style={s.dialogTitle}>{ask ? `Are you at ${ask.hub.name} now?` : ""}</Text>
           <Text style={s.dialogBody}>{`Your codes last 15 minutes, so open them when you're both there.${far}`}</Text>
           <View style={{ flexDirection: "row", gap: 8, alignSelf: "stretch", marginTop: 8 }}>
-            <Tappable onPress={onNotYet} accessibilityRole="button" style={[s.dialogBtn, { backgroundColor: rd.control }]} pressedStyle={{ opacity: 0.85 }}>
-              <Text style={[s.dialogBtnText, { color: rd.ink }]}>Not yet</Text>
-            </Tappable>
-            <Tappable onPress={onHere} accessibilityRole="button" style={[s.dialogBtn, { backgroundColor: rd.yellow }]} pressedStyle={{ opacity: 0.85 }}>
-              <Text style={[s.dialogBtnText, { color: rd.ink }]}>I'm here</Text>
-            </Tappable>
+            <Ticket label="Not yet" tone="white" onPress={onNotYet} height={48} cutFrom={rd.white} style={{ flex: 1 }} />
+            <Ticket label="I'm here" onPress={onHere} height={48} cutFrom={rd.white} style={{ flex: 1 }} />
           </View>
         </View>
       </View>
@@ -827,9 +819,7 @@ function WaitingAtHub({
         </View>
       </View>
       <View style={{ flexDirection: "row", gap: 8 }}>
-        <Tappable onPress={onWrong} accessibilityRole="button" style={s.greyBtn} pressedStyle={{ opacity: 0.85 }}>
-          <Text style={s.greyBtnText}>Something's wrong</Text>
-        </Tappable>
+        <Ticket label="Something's wrong" tone="white" onPress={onWrong} height={48} cutFrom={color.surface} style={{ flex: 1 }} />
       </View>
     </View>
   );
@@ -920,7 +910,7 @@ const s = StyleSheet.create({
   meetWhen: { fontFamily: rf.regular, fontSize: 13.5, color: rd.ink2 },
   meetNote: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },
   meetBtn: { flex: 1, borderRadius: 10, paddingVertical: 10, alignItems: "center", justifyContent: "center" },
-  meetBtnText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
+  meetBtnText: { fontSize: 14.5 },
   profileRow: {
     marginTop: space.home.sectionTop,
     minHeight: size.control.social,
