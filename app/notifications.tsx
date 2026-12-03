@@ -34,6 +34,7 @@ import {
   offerSpace,
 } from "../src/theme/offer-tokens";
 import { useDockScroll, useDockSpace } from "../src/lib/dock";
+import { PAPER } from "../src/components/paper-kit";
 
 /**
  * The bell's destination.
@@ -540,7 +541,7 @@ function RemoveButton({ itemId }: { itemId: string }) {
 }
 
 const st = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
   head: { flexDirection: "row", alignItems: "center", gap: 4, paddingTop: 8, paddingBottom: 4, paddingLeft: 4, paddingRight: 16 },
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   h1: { flex: 1, fontFamily: rf.display, fontSize: 24, color: rd.ink },

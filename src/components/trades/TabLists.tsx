@@ -443,7 +443,7 @@ export function DoneList({ trades }: { trades: ActiveTrade[] }) {
 
 const s = StyleSheet.create({
   intro: { fontFamily: rf.regular, fontSize: 13, color: rd.ink2, paddingBottom: 4 },
-  row: { gap: 10, padding: 12, marginTop: 10, borderWidth: 1, borderColor: "#e1e5dc", borderRadius: 16, backgroundColor: rd.white },
+  row: { gap: 10, padding: 12, marginTop: 10, borderRadius: 16, backgroundColor: rd.white, shadowColor: "#503c14", shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   top: { flexDirection: "row", alignItems: "center" },
   thumb: { width: 54, height: 54, borderRadius: 12, overflow: "hidden", backgroundColor: rd.field },
   swap: {
@@ -469,7 +469,7 @@ const s = StyleSheet.create({
   btn: { flex: 1, borderRadius: 10, padding: 10, alignItems: "center" },
   btnText: { fontFamily: rf.bold, fontSize: 14, color: rd.ink },
   link: { fontFamily: rf.bold, fontSize: 14, color: rd.green },
-  note: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 18, borderWidth: 1, borderColor: rd.line, borderRadius: 12, padding: 12 },
+  note: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 18, backgroundColor: "#fff3c4", borderRadius: 10, padding: 12, transform: [{ rotate: "-0.6deg" }] },
   noteText: { flex: 1, fontFamily: rf.regular, fontSize: 13, lineHeight: 18, color: rd.ink2 },
   doneHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   filter: { fontFamily: rf.semi, fontSize: 13, color: rd.ink2 },

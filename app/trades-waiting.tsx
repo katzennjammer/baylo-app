@@ -15,6 +15,7 @@ import { TradesErrorPanel, TradesSkeleton } from "../src/components/trades/state
 import { useWithdraw } from "../src/components/trades/useWithdraw";
 import { useTradeLiveness } from "../src/lib/trade-liveness";
 import { rd, rf } from "../src/theme/redesign";
+import { PAPER } from "../src/components/paper-kit";
 
 /**
  * Board C6: trades that need a step. "Your move" first, then "Waiting on
@@ -228,6 +229,6 @@ function TheirMoveRow({
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
   section: { paddingTop: 12, paddingHorizontal: 16, paddingBottom: 2, fontFamily: rf.bold, fontSize: 13, color: rd.muted },
 });

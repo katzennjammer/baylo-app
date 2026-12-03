@@ -58,7 +58,7 @@ import {
   offerType,
   textStyle,
 } from "../src/theme/offer-tokens";
-import { Ticket } from "../src/components/paper-kit";
+import { Ticket, PAPER } from "../src/components/paper-kit";
 
 /**
  * The offer flow, bracket-based. One scrolling screen.
@@ -659,7 +659,7 @@ export default function OfferScreen() {
         {sending ? (
           <SendingButton label={copy.sending.label} />
         ) : (
-          <Ticket label={proposerFee > 0 ? copy.button.sendWithFee(proposerFee) : "Send offer"} onPress={onPrimary} cutFrom={rd.white} />
+          <Ticket label={proposerFee > 0 ? copy.button.sendWithFee(proposerFee) : "Send offer"} onPress={onPrimary} />
         )}
         {footnote ? <Text style={rs.foot}>{footnote}</Text> : null}
       </View>
@@ -778,7 +778,7 @@ function MiniPick({
 }
 
 const rs = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.field },
+  screen: { flex: 1, backgroundColor: PAPER },
   nav: {
     flexDirection: "row",
     alignItems: "center",
@@ -828,7 +828,7 @@ const rs = StyleSheet.create({
     fontSize: 14,
     color: rd.ink,
   },
-  bar: { backgroundColor: rd.white, borderTopWidth: 1, borderTopColor: rd.line, paddingTop: 12, paddingHorizontal: 16, gap: 6 },
+  bar: { backgroundColor: PAPER, paddingTop: 12, paddingHorizontal: 16, gap: 6 },
   send: { backgroundColor: rd.green, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
   sendText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
   foot: { fontFamily: rf.regular, fontSize: 12, color: rd.muted, textAlign: "center" },

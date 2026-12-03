@@ -23,6 +23,7 @@ import { useRealtimeLiveness } from "../../src/lib/trade-liveness";
 import { color, font, type } from "../../src/theme/tokens";
 import { sizedImage } from "../../src/media/image-url";
 import { PremiumName } from "../../src/components/PremiumName";
+import { PAPER } from "../../src/components/paper-kit";
 
 /** Board 5's times: "9:14" today, "Yesterday", a weekday this week, else a date. */
 function chatTime(dateIso: string): string {
@@ -368,7 +369,7 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 },
   shopTag: { backgroundColor: rd.check, borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1 },
   shopTagText: { color: "#ffffff", fontSize: 10, fontFamily: rf.bold, letterSpacing: 0.4 },
-  head: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 8, backgroundColor: rd.white },
+  head: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingBottom: 8, backgroundColor: PAPER },
   headBack: { width: 40, height: 40, marginLeft: -8, alignItems: "center", justifyContent: "center" },
   h1: { flex: 1, fontFamily: rf.display, fontSize: 26, color: rd.ink },
   newBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: rd.control, alignItems: "center", justifyContent: "center" },
@@ -386,8 +387,8 @@ const styles = StyleSheet.create({
   previewUnread: { fontFamily: rf.bold, color: rd.ink },
   time: { fontFamily: rf.regular, fontSize: 12, color: rd.muted },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: rd.green },
-  screen: { flex: 1, backgroundColor: rd.white },
-  centered: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 24, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
+  centered: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 24, backgroundColor: PAPER },
   headline: { marginTop: 16, fontFamily: font.displayBold, fontSize: 22, lineHeight: 28, color: color.ink, textAlign: "center" },
   errorCode: { marginTop: 8, ...type.gridMeta, color: color.inkMuted, textAlign: "center" },
   shopStrip: {

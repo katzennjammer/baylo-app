@@ -18,6 +18,7 @@ import { bracketOf } from "../src/lib/brackets";
 import { goBack } from "../src/lib/go-back";
 import { sizedImage } from "../src/media/image-url";
 import { rd, rf } from "../src/theme/redesign";
+import { PAPER } from "../src/components/paper-kit";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 /** "Sat, 3 PM" or "Sat, 3:30 PM". */
@@ -140,7 +141,7 @@ export default function MyListingsScreen() {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
   section: { paddingTop: 14, paddingHorizontal: 16, paddingBottom: 4, fontFamily: rf.bold, fontSize: 13, color: rd.muted },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 16 },
   photo: { width: 64, height: 64, borderRadius: 8 },

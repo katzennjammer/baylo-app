@@ -16,6 +16,7 @@ import { rd, rf } from "../src/theme/redesign";
 import { Tappable } from "../src/components/Tappable";
 import { border, color, font, radius, size, space } from "../src/theme/tokens";
 import { MASCOT } from "../src/media/mascots";
+import { PAPER } from "../src/components/paper-kit";
 
 /**
  * Achievements: every badge, and which of the earned ones show on the profile.
@@ -277,7 +278,7 @@ const styles = StyleSheet.create({
   notYetSub: { fontFamily: font.sans, fontSize: 12, color: color.inkSecondary },
   notYetProgress: { fontFamily: font.sansBold, fontSize: 13, color: color.forest },
   ...toastStyles,
-  screen: { flex: 1, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
   gutter: { paddingHorizontal: space.screenX },
 
   chips: { flexDirection: "row", flexWrap: "wrap", gap: space.home.searchGap },

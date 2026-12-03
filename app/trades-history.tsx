@@ -16,6 +16,7 @@ import { firstName, tradeHref } from "../src/components/trades/present";
 import { TradesErrorPanel, TradesSkeleton } from "../src/components/trades/states";
 import { sizedImage } from "../src/media/image-url";
 import { rd, rf } from "../src/theme/redesign";
+import { PAPER } from "../src/components/paper-kit";
 
 /**
  * Finished trades, design B5 "Headline" (john, 30 Nov 2026).
@@ -178,7 +179,7 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
   headline: { paddingTop: 6, paddingBottom: 4, gap: 4 },
   since: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 1.3, color: "#8a8f85" },
   big: { fontFamily: rf.display, fontSize: 28, lineHeight: 32, color: rd.ink },

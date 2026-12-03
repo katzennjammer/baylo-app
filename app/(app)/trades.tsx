@@ -24,6 +24,7 @@ import { usePullToRefresh } from "../../src/lib/pull-to-refresh";
 import { useTradeLiveness } from "../../src/lib/trade-liveness";
 import { rd, rf } from "../../src/theme/redesign";
 import { useDockScroll, useDockSpace } from "../../src/lib/dock";
+import { PAPER } from "../../src/components/paper-kit";
 
 /**
  * The Trades tab, design A "Next meetup first" (john, 30 Nov 2026).
@@ -155,7 +156,7 @@ export default function TradesScreen() {
   return (
     <TradesHost>
       <ScrollView
-        style={{ backgroundColor: rd.white }}
+        style={{ backgroundColor: PAPER }}
         contentContainerStyle={[s.page, { paddingBottom: 40 + dockSpace }]}
         onScroll={onDockScroll}
         scrollEventThrottle={16}
@@ -540,7 +541,8 @@ function EndOfList({ title, body }: { title: string; body: string }) {
 const s = StyleSheet.create({
   page: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 40, gap: 18, flexGrow: 1 },
   // The next meetup (design A).
-  nm: { backgroundColor: rd.green, borderRadius: 20, padding: 16, gap: 6 },
+  // Style C: the next meetup is a green ticket with a dashed perforation.
+  nm: { backgroundColor: rd.green, borderRadius: 16, padding: 16, gap: 6, borderWidth: 2, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.35)" },
   nmKicker: { fontFamily: rf.bold, fontSize: 11.5, letterSpacing: 1.2, color: "#b9d7bf" },
   nmTitle: { fontFamily: rf.display, fontSize: 22, lineHeight: 26, color: rd.white, marginBottom: 2 },
   nmLine: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -551,10 +553,10 @@ const s = StyleSheet.create({
   nmBtnText: { fontFamily: rf.bold, fontSize: 14, color: rd.white },
   // Sections and rows.
   sh: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 2 },
-  shText: { fontFamily: rf.bold, fontSize: 16, color: rd.ink },
+  shText: { fontFamily: rf.display, fontSize: 18, color: rd.ink },
   shCount: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: "center", justifyContent: "center" },
   shCountText: { fontFamily: rf.bold, fontSize: 11.5, color: rd.white },
-  arow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: rd.lineSoft },
+  arow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10, marginTop: 8, borderRadius: 14, backgroundColor: rd.white, shadowColor: "#503c14", shadowOpacity: 0.07, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   photo: { width: 52, height: 52, borderRadius: 12, overflow: "hidden", backgroundColor: rd.field },
   rowTitle: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
   sub: { fontFamily: rf.regular, fontSize: 12.5, color: rd.muted },

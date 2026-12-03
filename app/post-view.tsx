@@ -19,6 +19,7 @@ import { RdScreenHead } from "../src/components/trades/RdScreenHead";
 import { Tappable } from "../src/components/Tappable";
 import { goBack } from "../src/lib/go-back";
 import { rd, rf } from "../src/theme/redesign";
+import { PAPER } from "../src/components/paper-kit";
 
 /** "3d", "5h", "12m", "now": Facebook's short post time. */
 function shortTime(iso: string): string {
@@ -222,7 +223,7 @@ function CommentRow({ comment, onReply, onUser }: { comment: ItemComment; onRepl
 
 const s = StyleSheet.create({
   rule: { height: 1, backgroundColor: rd.lineSoft },
-  screen: { flex: 1, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
   postHead: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 10, paddingHorizontal: 14, paddingBottom: 4 },
   postWho: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
   nameRow: { flexDirection: "row", alignItems: "center", gap: 5 },

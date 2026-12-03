@@ -26,6 +26,7 @@ import { TRADING_POLICY_PATH } from "../src/lib/trade-rules";
 import { Notifications, notificationsAvailable } from "../src/notifications/notifications-safe";
 import { rd, rf } from "../src/theme/redesign";
 import { startTour } from "../src/tutorial/store";
+import { PAPER } from "../src/components/paper-kit";
 
 /**
  * SETTINGS AND PRIVACY (board 9, phase 5).
@@ -376,7 +377,7 @@ function premiumLine(rep: ViewerReputation | undefined): string {
 
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.lineSoft },
+  screen: { flex: 1, backgroundColor: PAPER },
   head: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingBottom: 8, backgroundColor: rd.white, borderBottomWidth: 1, borderBottomColor: rd.line },
   back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   h1: { flex: 1, fontFamily: rf.bold, fontSize: 19, color: rd.ink },

@@ -19,6 +19,7 @@ import { RdFace } from "../src/components/profile/RdProfile";
 import { tierLabel } from "../src/components/profile/profile-data";
 import { showDialog } from "../src/components/dialog";
 import { MascotEmptyState } from "../src/components/MascotEmptyState";
+import { PAPER } from "../src/components/paper-kit";
 
 export default function EditProfileScreen() {
   const router = useRouter();
@@ -318,7 +319,7 @@ function splitPlace(location: string): { barangay: string; city: string } {
 }
 
 const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.lineSoft },
+  screen: { flex: 1, backgroundColor: PAPER },
   scroll: { flex: 1 },
   state: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 },
   content: { paddingTop: 12, paddingHorizontal: 12, gap: 14 },

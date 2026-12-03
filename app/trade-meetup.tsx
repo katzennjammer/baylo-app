@@ -46,7 +46,7 @@ import {
 import { useTradeLiveness } from "../src/lib/trade-liveness";
 import { color, space, textStyle, type } from "../src/theme/tokens";
 import { MascotEmptyState } from "../src/components/MascotEmptyState";
-import { Ticket } from "../src/components/paper-kit";
+import { Ticket, PAPER } from "../src/components/paper-kit";
 
 /**
  * The hub picker: "Plan your meetup with Aj" (three-step layout, Oct 2026).
@@ -477,7 +477,7 @@ export default function TradeMeetupScreen() {
         ) : !gap && chosenHub && chosenWhen ? (
           <Text style={[ms.small, { color: rd.ink, textAlign: "center" }]}>{copy.picker.summary(fullWhen(chosenWhen), chosenHub.name)}</Text>
         ) : null}
-        <Ticket label={propose.isPending ? "Sending…" : gap ? gapLabel(gap) : `Suggest to ${partner}`} onPress={send} disabled={!!gap || propose.isPending} cutFrom={rd.white} />
+        <Ticket label={propose.isPending ? "Sending…" : gap ? gapLabel(gap) : `Suggest to ${partner}`} onPress={send} disabled={!!gap || propose.isPending} />
         <Text style={[ms.small, { textAlign: "center" }]}>
           {`${partner} can agree or suggest another. You each get ${maxSuggestions} suggestions; after that Baylo picks a fair hub between you.`}
         </Text>
@@ -537,7 +537,7 @@ function Pick({ label, on, grow, onPress }: { label: string; on: boolean; grow?:
 }
 
 const ms = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: rd.white },
+  screen: { flex: 1, backgroundColor: PAPER },
   grip: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: rd.chipLine, marginTop: 8 },
   head: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingTop: 10 },
   h1: { flex: 1, fontFamily: rf.bold, fontSize: 19, color: rd.ink },
@@ -558,7 +558,7 @@ const ms = StyleSheet.create({
   pickOn: { backgroundColor: rd.ink, borderColor: rd.ink },
   pickText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
   note: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, fontFamily: rf.regular, fontSize: 14, color: rd.ink },
-  bar: { paddingHorizontal: 16, paddingTop: 10, gap: 6, borderTopWidth: 1, borderTopColor: rd.line, backgroundColor: rd.white },
+  bar: { paddingHorizontal: 16, paddingTop: 10, gap: 6, backgroundColor: PAPER },
   send: { backgroundColor: rd.green, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
   sendText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
 });
