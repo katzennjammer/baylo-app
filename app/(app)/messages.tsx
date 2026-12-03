@@ -10,7 +10,7 @@ import { useHome } from "../../src/api/home";
 import { getActingOrgId } from "../../src/api/org-context";
 import { subscribeToUserChannel } from "../../src/api/pusher";
 import { useSession } from "../../src/auth/session";
-import { PencilIcon, StoreIcon } from "../../src/components/icons";
+import { PencilIcon } from "../../src/components/icons";
 import { RdBack, RdSearch } from "../../src/components/market/glyphs";
 import { rd, rf } from "../../src/theme/redesign";
 import { OnlineDot } from "../../src/components/OnlineDot";
@@ -150,14 +150,6 @@ export default function MessagesScreen() {
     </View>
   );
 
-  const shopStrip = shopName ? (
-    <View style={styles.shopStrip}>
-      <StoreIcon size={14} stroke={1.6} color={color.forest} />
-      <Text style={styles.shopStripText} numberOfLines={1}>
-        {`Inbox for ${shopName} · replies are sent as the shop`}
-      </Text>
-    </View>
-  ) : null;
 
   if (isPending) {
     return (
@@ -197,7 +189,6 @@ export default function MessagesScreen() {
     return (
       <View style={styles.screen}>
         {header}
-        {shopStrip}
         <ScrollView
           contentContainerStyle={{ flexGrow: 1 }}
           refreshControl={
@@ -288,7 +279,6 @@ export default function MessagesScreen() {
   return (
     <View style={styles.screen}>
       {header}
-      {shopStrip}
       <View style={{ paddingHorizontal: 16 }}>
         <View style={styles.search}>
           <RdSearch size={18} color={rd.muted} />
@@ -416,15 +406,4 @@ const styles = StyleSheet.create({
   centered: { flex: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 24, backgroundColor: PAPER },
   headline: { marginTop: 16, fontFamily: font.displayBold, fontSize: 22, lineHeight: 28, color: color.ink, textAlign: "center" },
   errorCode: { marginTop: 8, ...type.gridMeta, color: color.inkMuted, textAlign: "center" },
-  shopStrip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    backgroundColor: color.greenWash,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-  },
-  shopStripText: { flex: 1, fontFamily: font.sansSemi, fontSize: 12, color: color.forest },
 });
