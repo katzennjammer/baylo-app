@@ -89,27 +89,50 @@ export function ScrapbookTop({ children }: { children?: ReactNode }) {
   const first = acting ? acting.name : name.split(/\s+/)[0];
   const points = acting ? acting.leaves : viewer?.leaves;
 
+  // Board 1 (3 Dec 2026): a green gingham band with a wave, Chiggy waving.
   return (
     <View>
-      <View style={s.top}>
-        <Text style={s.date}>{date}</Text>
-        <Text style={s.hello} accessibilityRole="header" accessibilityLabel={first ? `${greeting(now)}, ${first}` : greeting(now)}>
-          {first ? `${greeting(now)},` : greeting(now)}
-        </Text>
-        {first ? (
-          <View style={s.nameWrap} accessible={false}>
-            <View style={s.highlight} />
-            <Text style={s.hello} numberOfLines={1} importantForAccessibility="no">{first}</Text>
-          </View>
-        ) : null}
-        {points !== undefined ? (
-          <Text style={s.points}>
-            You've got <Text style={s.chip}>{` ${points.toLocaleString()} points `}</Text> ready for your next trade
+      <View style={s.hero}>
+        <Gingham />
+        <View style={s.top}>
+          <Text style={s.date}>{date}</Text>
+          <Text style={s.hello} accessibilityRole="header" accessibilityLabel={first ? `${greeting(now)}, ${first}` : greeting(now)}>
+            {first ? `${greeting(now)},` : greeting(now)}
           </Text>
-        ) : null}
-        <Sticker source={MASCOT.leaf} width={92} height={137} style={s.chiggy} />
+          {first ? (
+            <Text style={s.hello} numberOfLines={1} importantForAccessibility="no">{first}</Text>
+          ) : null}
+          {points !== undefined ? (
+            <Text style={s.points}>
+              You've got <Text style={s.chip}>{` ${points.toLocaleString()} points `}</Text> ready for your next trade
+            </Text>
+          ) : null}
+        </View>
+        <Sticker source={MASCOT.celebrate} width={112} height={124} style={s.chiggy} />
+        <Svg width="100%" height={30} viewBox="0 0 360 30" preserveAspectRatio="none" style={s.wave}>
+          <Path d="M0 8 C60 26 120 26 180 14 C240 2 300 2 360 16 L360 30 L0 30 Z" fill="#9fd3a8" />
+          <Path d="M0 16 C60 32 120 32 180 22 C240 12 300 12 360 24 L360 30 L0 30 Z" fill={PAPER} />
+        </Svg>
       </View>
       {children}
+    </View>
+  );
+}
+
+/** Green gingham: two washes of white stripes crossing on the brand green. */
+function Gingham() {
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Svg width="100%" height="100%">
+        <Defs>
+          <Pattern id="gingham" width={28} height={28} patternUnits="userSpaceOnUse">
+            <Rect x={0} y={0} width={28} height={28} fill="#1f6b3a" />
+            <Rect x={0} y={0} width={14} height={28} fill="rgba(255,255,255,0.10)" />
+            <Rect x={0} y={0} width={28} height={14} fill="rgba(255,255,255,0.10)" />
+          </Pattern>
+        </Defs>
+        <Rect x={0} y={0} width="100%" height="100%" fill="url(#gingham)" />
+      </Svg>
     </View>
   );
 }
@@ -304,14 +327,14 @@ export function ScrapbookFast() {
 }
 
 const s = StyleSheet.create({
-  top: { paddingTop: 16, paddingHorizontal: 18, paddingRight: 118 },
-  date: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 1.5, color: rd.muted },
-  hello: { fontFamily: rf.display, fontSize: 29, lineHeight: 30.5, color: rd.ink, letterSpacing: -0.3 },
-  nameWrap: { alignSelf: "flex-start" },
-  highlight: { position: "absolute", left: 0, right: 0, bottom: 1, height: "38%", backgroundColor: "#ffe27a" },
-  points: { fontFamily: rf.regular, fontSize: 13, lineHeight: 19, color: rd.ink2, marginTop: 8 },
-  chip: { fontFamily: rf.semi, color: "#1B4D2B", backgroundColor: "#dff0e2" },
-  chiggy: { position: "absolute", right: 14, top: 4, transform: [{ rotate: "8deg" }] },
+  hero: { overflow: "hidden", paddingBottom: 34 },
+  top: { paddingTop: 16, paddingHorizontal: 18, paddingRight: 128 },
+  date: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 1.5, color: "rgba(255,255,255,0.75)" },
+  hello: { fontFamily: rf.display, fontSize: 29, lineHeight: 31, color: "#ffffff", letterSpacing: -0.3 },
+  points: { fontFamily: rf.regular, fontSize: 13, lineHeight: 19, color: "rgba(255,255,255,0.9)", marginTop: 8 },
+  chip: { fontFamily: rf.bold, color: rd.ink, backgroundColor: rd.yellow },
+  chiggy: { position: "absolute", right: 10, top: 8, transform: [{ rotate: "6deg" }] },
+  wave: { position: "absolute", left: 0, right: 0, bottom: 0 },
 
   head: { flexDirection: "row", alignItems: "flex-end", gap: 10, paddingTop: 14, paddingHorizontal: 14 },
   h2: { fontFamily: rf.display, fontSize: 21, lineHeight: 25, color: rd.ink },
@@ -364,7 +387,7 @@ const s = StyleSheet.create({
   more: { fontFamily: rf.display, fontSize: 20, color: rd.ink, marginTop: 8 },
   stackNote: { position: "absolute", left: -6, bottom: -24, fontFamily: rf.semi, fontSize: 12, color: HAND, transform: [{ rotate: "-3deg" }] },
 
-  emptyWrap: { paddingHorizontal: 16, paddingTop: 22, paddingBottom: 18, paddingRight: 100 },
+  emptyWrap: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, paddingRight: 100 },
   empty: {
     backgroundColor: "#fffdf6",
     padding: 16,
