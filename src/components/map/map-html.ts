@@ -356,6 +356,42 @@ export function buildMapHtml({
     font-weight: 800;
     box-shadow: 0 0 0 6px rgba(61, 190, 90, 0.3), 0 4px 12px rgba(20, 20, 15, 0.3);
   }
+  /* Pin C: a yellow sticker over a white name tag. Its bottom edge sits on
+     the ground point. */
+  .baylo-sel {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translate(-50%, -100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .baylo-sel .stk {
+    width: 42px;
+    height: 42px;
+    border-radius: 21px;
+    background: #F6D35A;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: rotate(-8deg);
+    outline: 2px dashed rgba(20, 20, 15, 0.35);
+    outline-offset: -7px;
+    box-shadow: 0 0 0 3px #FFFFFF, 0 3px 8px rgba(20, 20, 15, 0.25);
+  }
+  .baylo-sel b {
+    margin-top: 6px;
+    background: #FFFFFF;
+    color: #14140F;
+    font: 700 13px sans-serif;
+    white-space: nowrap;
+    padding: 5px 10px;
+    border-radius: 4px;
+    transform: rotate(-2deg);
+    box-shadow: 0 2px 6px rgba(20, 20, 15, 0.2);
+  }
+  .baylo-sel.is-inactive b { color: #8C8A7E; text-decoration: line-through; }
   .baylo-label.is-selected .disc { width: 30px; height: 30px; border-radius: 15px; background: #3DBE5A; }
   /* The tapped pin lifts slightly and takes a green ring. Transform only, so it
      never reflows the tile layer underneath. */
@@ -509,6 +545,21 @@ export function buildMapHtml({
     var stroke = selected ? "#0B2A15" : c.glyph;
     var full = String(hub.name);
     var label = selected ? (full.length > 26 ? full.slice(0, 25) + "\u2026" : full) : shortName(full);
+    if (selected) {
+      // Pin C (3 Dec 2026): the tapped or highlighted hub is a yellow sticker
+      // with its full name on a white tag under it, in place of the bold green
+      // pill.
+      return (
+        '<div class="baylo-sel' + (hub.isActive ? '' : ' is-inactive') + '">' +
+          '<span class="stk"><svg width="18" height="18" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">' +
+            '<g fill="none" stroke="#14140F" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' +
+              '<path d="' + glyph + '"/>' +
+            '</g>' +
+          '</svg></span>' +
+          '<b>' + esc(label) + '</b>' +
+        '</div>'
+      );
+    }
     var cls = "baylo-label" + (selected ? " is-selected" : "") + (hub.nearby && !selected ? " is-nearby" : "") + (hub.isActive ? "" : " is-inactive");
     return (
       '<div class="' + cls + '">' +
