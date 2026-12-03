@@ -93,7 +93,13 @@ export function useDetection() {
       }
     }, GIVE_UP_AFTER_MS);
 
-    identifyPhoto(url)
+    // The other photos that have finished uploading go too: the condition is
+    // averaged over all of them (3 Dec 2026). Photos still uploading are not
+    // waited for; the name and category never depend on them.
+    const more = state.photos
+      .filter((p) => p.upload === "done" && p.url && p.url !== url && p.dup !== "failed")
+      .map((p) => p.url as string);
+    identifyPhoto(url, more)
       .then((result) => {
         if (settled) return; // The 15 s clock already moved on. Do not overwrite.
         settled = true;
