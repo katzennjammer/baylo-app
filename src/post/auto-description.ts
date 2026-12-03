@@ -1,5 +1,4 @@
-import { CATEGORY_LABELS, type Category } from "../api/post";
-import { bracketOf } from "../lib/brackets";
+import type { Category } from "../api/post";
 
 /**
  * What the server will write as the description of a standard listing when
@@ -41,14 +40,32 @@ export function previewDescription(input: {
   const lines = [own ? `${sentence(title)} ${sentence(own)}` : sentence(title)];
   const cond = CONDITION_LINE[input.condition];
   if (cond) lines.push(cond);
-  const facts = [`Category: ${input.category ? CATEGORY_LABELS[input.category] : CATEGORY_LABELS.OTHER}.`];
-  if (input.valueLeaves != null && input.valueLeaves > 0) {
-    facts.push(`Bracket ${bracketOf(input.valueLeaves)} on Baylo (${input.valueLeaves.toLocaleString("en-US")} leaves).`);
-  }
-  lines.push(facts.join(" "));
-  if (input.included.length > 0) lines.push(`Comes with: ${input.included.join(", ")}.`);
-  const wants = input.wanted.trim();
-  if (wants) lines.push(`Looking for: ${wants.replace(/[.\s]+$/, "")}.`);
-  lines.push("Swap at a Baylo Safe Hub.");
+  // Title and condition only (3 Dec 2026): the listing page shows the
+  // category, bracket, "Comes with" and "Looking for" itself, and never
+  // the leaves value.
   return lines.join("\n");
+}
+
+/**
+ * Only the owner's own words from a listing's description (3 Dec 2026).
+ *
+ * The template above (and the server's `describeListing()`) adds lines that
+ * the listing page already shows on its own: the category, the bracket WITH
+ * its leaves value (which other people must not see), "Comes with",
+ * "Looking for", the condition sentence and "Swap at a Baylo Safe Hub."
+ * Listings posted before the template was trimmed still carry them, so the
+ * page strips them when it shows the text. What is left is what the owner
+ * typed; "" when that is nothing but the title.
+ */
+const TEMPLATE_LINES = [/^Category:/i, /^Bracket \d+ on Baylo/i, /^Comes with:/i, /^Looking for:/i, /^Swap at a Baylo Safe Hub\.?$/i];
+const CONDITION_SENTENCES = new Set(Object.values(CONDITION_LINE));
+
+export function ownerWords(description: string, title: string): string {
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const kept = description
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !TEMPLATE_LINES.some((re) => re.test(l)) && !CONDITION_SENTENCES.has(l));
+  const text = kept.join("\n").trim();
+  return norm(text) === norm(title) || norm(text) === "" ? "" : text;
 }

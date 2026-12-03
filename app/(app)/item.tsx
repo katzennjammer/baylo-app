@@ -81,11 +81,10 @@ import { sizedImage } from "../../src/media/image-url";
 import { useQueryClient } from "@tanstack/react-query";
 import { confirmRelist } from "../../src/api/relist";
 import { offerHref } from "../../src/components/trades/present";
-import { MINT, PAPER, Ticket } from "../../src/components/paper-kit";
-
-function normalizeListingText(value: string): string {
-  return value.trim().replace(/\s+/g, " ").toLowerCase();
-}
+import { Highlight, MINT, NOTE, PAPER, Stamp, Ticket } from "../../src/components/paper-kit";
+import { CONDITIONS, type Category } from "../../src/api/post";
+import { FALLBACK_CATEGORY_ICON, HOME_CATEGORY_ICONS } from "../../src/components/home-redesign/category-icon-map";
+import { ownerWords } from "../../src/post/auto-description";
 
 /**
  * The listing screen. Every listing opens here, whatever its kind: a person's
@@ -364,7 +363,9 @@ export default function ItemDetailScreen() {
       : null;
   const amount = item.perishable ? perishableAmount(item.perishable) : null;
   const wanted = item.wanted?.trim() ?? "";
-  const lookingFor = item.lookingForLabels.join(" · ");
+  const condIndex = CONDITIONS.findIndex((c) => c.value === item.condition);
+  const condition = condIndex >= 0 ? CONDITIONS[condIndex]! : null;
+  const own_words = ownerWords(item.description, item.title);
 
   /**
    * A reason was picked. The menu stays up while the request is in flight —
@@ -633,48 +634,79 @@ export default function ItemDetailScreen() {
 
           {!own ? reachInsert : null}
 
-          <View style={s.section}>
-            <Text style={s.h2}>Details</Text>
-            <View style={s.details}>
-              {item.perishable ? (
-                <>
-                  {amount ? <DetailRow label="Amount" value={amount} /> : null}
-                  <DetailRow
-                    label="Trade within"
-                    value={`${item.perishable.tradeWithinHours} hours${own || ended ? "" : ` (set by ${ownerFirst})`}`}
-                  />
-                </>
-              ) : (
-                <>
-                  <DetailRow label="Condition" value={item.conditionLabel} />
-                  <DetailRow label="Category" value={item.categoryLabel} />
-                </>
-              )}
-              {lookingFor || wanted ? (
-                <DetailRow label="Looking for" value={[item.lookingForLabels.join(", "), wanted].filter(Boolean).join(". ")} />
-              ) : null}
-            </View>
-            {item.description.trim() &&
-            normalizeListingText(item.description) !== normalizeListingText(item.title) ? (
-              <Text style={s.p}>{item.description}</Text>
+          {/* Details, design A (john, 3 Dec 2026): one taped card. Condition
+              gets its own spot with the post flow's five steps; Comes with and
+              Looking for are icon chips, once each; the text is only what the
+              owner typed. No category, and never the leaves value. */}
+          <View style={s.detailsCard}>
+            <View style={s.detailsTape} />
+            <Highlight style={s.h2}>Details</Highlight>
+            {item.perishable ? (
+              <View style={s.details}>
+                {amount ? <DetailRow label="Amount" value={amount} /> : null}
+                <DetailRow
+                  label="Trade within"
+                  value={`${item.perishable.tradeWithinHours} hours${own || ended ? "" : ` (set by ${ownerFirst})`}`}
+                />
+              </View>
+            ) : condition ? (
+              <View>
+                <Text style={s.kicker}>CONDITION</Text>
+                <View style={s.condRow}>
+                  <Stamp label={condition.label.toUpperCase()} size={12} rotate={-5} />
+                  <Text style={s.condText}>{condition.description}.</Text>
+                </View>
+                <View style={s.condScale} accessible accessibilityLabel={`Condition: ${condition.label}, step ${condIndex + 1} of ${CONDITIONS.length}`}>
+                  {CONDITIONS.map((c, i) => (
+                    <View key={c.value} style={{ flex: 1, alignItems: "center", gap: 4 }}>
+                      <View style={[s.condBar, i === condIndex && s.condBarOn]} />
+                      <Text style={[s.condStep, i === condIndex && s.condStepOn]} numberOfLines={1}>{c.label}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+            {item.included && item.included.length > 0 ? (
+              <View>
+                <Text style={s.kicker}>COMES WITH</Text>
+                <View style={s.lookingForChips}>
+                  {item.included.map((label) => (
+                    <View key={label} style={s.includedChip}>
+                      <Ionicons name={includedIcon(label)} size={16} color={rd.green} />
+                      <Text style={s.lookingForChipText}>{label}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+            {item.lookingFor.length > 0 || wanted ? (
+              <View>
+                <Text style={s.kicker}>LOOKING FOR</Text>
+                {item.lookingFor.length > 0 ? (
+                  <View style={s.lookingForChips}>
+                    {item.lookingFor.map((code, i) => {
+                      const Icon = HOME_CATEGORY_ICONS[code as Category] ?? FALLBACK_CATEGORY_ICON;
+                      return (
+                        <View key={code} style={s.wantChip}>
+                          <Icon size={15} color={rd.muted} weight="bold" />
+                          <Text style={s.lookingForChipText}>{item.lookingForLabels[i] ?? code}</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : null}
+                {wanted ? <Text style={[s.p, { marginTop: 6 }]}>{wanted}</Text> : null}
+              </View>
+            ) : null}
+            {own_words ? (
+              <View>
+                <Text style={s.kicker}>FROM THE OWNER</Text>
+                <View style={s.ownerSlip}>
+                  <Text style={s.ownerText}>{own_words}</Text>
+                </View>
+              </View>
             ) : null}
           </View>
-
-          {/* "Comes with" (1 Dec 2026): what the owner will bring, each with
-              its icon. Not drawn when nothing was listed. */}
-          {item.included && item.included.length > 0 ? (
-            <View style={s.section}>
-              <Text style={s.h2}>Comes with</Text>
-              <View style={s.lookingForChips}>
-                {item.included.map((label) => (
-                  <View key={label} style={s.includedChip}>
-                    <Ionicons name={includedIcon(label)} size={16} color={rd.green} />
-                    <Text style={s.lookingForChipText}>{label}</Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-          ) : null}
 
           {hubs.length > 0 ? (
             <View style={s.section}>
@@ -1607,6 +1639,19 @@ const s = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: color.ink,
   },
+  detailsCard: { marginTop: 18, backgroundColor: rd.white, borderRadius: 4, padding: 14, paddingTop: 16, gap: 14, transform: [{ rotate: "-0.5deg" }], shadowColor: "#503c14", shadowOpacity: 0.12, shadowRadius: 7, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  detailsTape: { position: "absolute", top: -9, left: "42%", width: 56, height: 17, backgroundColor: "rgba(240,190,40,0.85)", transform: [{ rotate: "-3deg" }], zIndex: 2 },
+  kicker: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 1.3, color: rd.muted, marginBottom: 7 },
+  condRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  condText: { flex: 1, fontFamily: rf.regular, fontSize: 13.5, lineHeight: 18, color: rd.ink2 },
+  condScale: { flexDirection: "row", gap: 4, marginTop: 10 },
+  condBar: { alignSelf: "stretch", height: 8, borderRadius: 4, backgroundColor: "#e7e0cf" },
+  condBarOn: { backgroundColor: rd.green },
+  condStep: { fontFamily: rf.regular, fontSize: 10.5, color: "#9a9e94" },
+  condStepOn: { fontFamily: rf.bold, color: rd.ink },
+  wantChip: { flexDirection: "row", alignItems: "center", gap: 6, height: 32, paddingLeft: 10, paddingRight: 12, borderRadius: 16, backgroundColor: rd.white, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#e0d3b8" },
+  ownerSlip: { backgroundColor: NOTE, borderRadius: 2, paddingHorizontal: 12, paddingVertical: 10, transform: [{ rotate: "0.4deg" }] },
+  ownerText: { fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink },
   lookingFor: { marginTop: 16, gap: 8 },
   lookingForTitle: { fontFamily: font.sansBold, fontSize: 13, letterSpacing: 0.4, color: color.inkSecondary },
   lookingForChips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
