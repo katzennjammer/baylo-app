@@ -30,8 +30,9 @@ import { Tappable } from "../Tappable";
  */
 
 export const PAPER = "#fbf7ee";
-/** The board's waving Chiggy: a still frame, not the animated Duck_wave. */
-const WAVING = require("../../../assets/mascots/Tour_duck_waving.webp");
+/** The prototype's waving Chiggy: the same still, cut close (231 x 300). */
+const WAVING = require("../../../assets/mascots/Chiggy_waving_cut.png");
+const BAND = "#25603f";
 const DOT = "#e3dccb";
 const HAND = "#c8361d";
 const TAPES = ["rgba(246,211,90,0.72)", "rgba(246,170,190,0.72)", "rgba(150,205,160,0.72)", "rgba(160,190,235,0.72)"];
@@ -91,48 +92,75 @@ export function ScrapbookTop({ children }: { children?: ReactNode }) {
   const first = acting ? acting.name : name.split(/\s+/)[0];
   const points = acting ? acting.leaves : viewer?.leaves;
 
-  // Board 1 (3 Dec 2026): a green gingham band with a wave, Chiggy waving.
-  // Round 2 (john, 3 Dec 2026), matched to the board: the waving Chiggy,
-  // smaller so his feet show; a gold underline on the name; points in a
-  // rounded yellow pill; the dashed stitch line and yellow sparkles.
+  // Round 3 (john, 3 Dec 2026): copied from "Baylo scrapbook, clickable",
+  // Home. A #25603f band with 22 px gingham and white doodles, Chiggy 104 px
+  // wide tilted 6 degrees at the top right, and a wavy edge over a mint wave
+  // with the stitch line following the curve. Numbers are the prototype's,
+  // drawn for a 360 px phone.
   return (
     <View>
       <View style={s.hero}>
-        <Gingham />
-        <Sparkle size={16} style={{ position: "absolute", left: 150, top: 14 }} />
-        <Sparkle size={11} style={{ position: "absolute", left: 196, top: 88 }} />
-        <View style={s.stitch} />
-        <View style={s.top}>
-          <Text style={s.date}>{date}</Text>
-          <Text style={s.hello} accessibilityRole="header" accessibilityLabel={first ? `${greeting(now)}, ${first}` : greeting(now)}>
-            {first ? `${greeting(now)},` : greeting(now)}
-          </Text>
-          {first ? (
-            <View style={s.nameWrap} importantForAccessibility="no-hide-descendants">
-              <View style={s.nameLine} />
-              <Text style={s.hello} numberOfLines={1}>{first}</Text>
-            </View>
-          ) : null}
-          {points !== undefined ? (
-            <View style={s.pointsWrap} accessible accessibilityLabel={`You've got ${points.toLocaleString()} points ready for your next trade`}>
-              <View style={s.pointsRow}>
-                <Text style={s.points}>{"You've got "}</Text>
-                <View style={s.chip}>
-                  <Text style={s.chipText}>{`${points.toLocaleString()} points`}</Text>
-                </View>
+        <View style={s.band}>
+          <Gingham />
+          <Doodles />
+          <View style={s.top}>
+            <Text style={s.date}>{date}</Text>
+            <Text style={s.hello} accessibilityRole="header" accessibilityLabel={first ? `${greeting(now)}, ${first}` : greeting(now)}>
+              {first ? `${greeting(now)},` : greeting(now)}
+            </Text>
+            {first ? (
+              <View style={s.nameWrap} importantForAccessibility="no-hide-descendants">
+                <View style={s.nameLine} />
+                <Text style={s.hello} numberOfLines={1}>{first}</Text>
               </View>
-              <Text style={s.points}>ready for your next trade</Text>
-            </View>
-          ) : null}
+            ) : null}
+            {points !== undefined ? (
+              <View style={s.pointsWrap} accessible accessibilityLabel={`You've got ${points.toLocaleString()} points ready for your next trade`}>
+                <Text style={s.points}>
+                  {"You've got "}
+                  <Text style={s.chipText}>{` ${points.toLocaleString()} points `}</Text>
+                  {" ready for your next trade"}
+                </Text>
+              </View>
+            ) : null}
+          </View>
         </View>
-        <Sticker source={WAVING} width={88} height={114} style={s.chiggy} />
-        <Svg width="100%" height={30} viewBox="0 0 360 30" preserveAspectRatio="none" style={s.wave}>
-          <Path d="M0 8 C60 26 120 26 180 14 C240 2 300 2 360 16 L360 30 L0 30 Z" fill="#9fd3a8" />
-          <Path d="M0 16 C60 32 120 32 180 22 C240 12 300 12 360 24 L360 30 L0 30 Z" fill={PAPER} />
+        <Svg width="100%" height={70} viewBox="0 0 360 70" preserveAspectRatio="none" style={s.edge} pointerEvents="none">
+          <Defs>
+            <Pattern id="gingEdge" width={22} height={22} y={8} patternUnits="userSpaceOnUse">
+              <Rect width={11} height={22} fill="#ffffff" opacity={0.09} />
+              <Rect width={22} height={11} fill="#ffffff" opacity={0.09} />
+            </Pattern>
+          </Defs>
+          <Path d="M0 0H360V52C320 66 280 62 236 50S150 36 100 48S30 64 0 56Z" fill="#9fd3a8" />
+          <Path d="M0 0H360V30C318 50 270 52 226 38S140 14 90 26S24 48 0 40Z" fill={BAND} />
+          <Path d="M0 0H360V30C318 50 270 52 226 38S140 14 90 26S24 48 0 40Z" fill="url(#gingEdge)" />
+          <Path d="M8 32C34 40 60 30 90 21S150 8 226 31S318 42 352 26" fill="none" stroke="#ffffff" strokeWidth={1.4} strokeDasharray="5 5" opacity={0.6} />
         </Svg>
+        <Sticker source={WAVING} width={104} height={135} style={s.chiggy} />
       </View>
+      {/* The wave hangs 66 px below the band; the feed starts under it. */}
+      <View style={{ height: 62 }} />
       {children}
     </View>
+  );
+}
+
+/** The prototype's band doodles: swap arrows, a loop, a heart, dots and five sparkles. */
+function Doodles() {
+  const star = "M0-8L2-2 8 0 2 2 0 8-2 2-8 0-2-2Z";
+  return (
+    <Svg width="100%" height="100%" viewBox="0 0 360 180" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Path transform="translate(150 18) rotate(-8)" d="M0 6H22L17 1M24 16H2L7 21" fill="none" stroke="#ffffff" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" opacity={0.45} />
+      <Path d="M150 150c10-16 26-4 18 6s-22 0-12-14 30-10 34 4" fill="none" stroke="#ffffff" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" opacity={0.4} />
+      <Path transform="translate(270 128) rotate(12)" d="M8 14C2 9 0 6 0 3.5 0 1.5 1.6 0 3.6 0 5.4 0 7 1.2 8 3 9-1.2 10.6 0 12.4 0 14.4 0 16 1.5 16 3.5 16 6 14 9 8 14Z" fill="none" stroke="#ffffff" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" opacity={0.45} />
+      {[[110, 30], [126, 120], [190, 96], [250, 24], [60, 100], [300, 140]].map(([x, y]) => (
+        <Circle key={`${x}-${y}`} cx={x} cy={y} r={1.6} fill="#ffffff" opacity={0.35} />
+      ))}
+      {[[206, 30, 1.1], [236, 150, 0.9], [338, 136, 1], [180, 120, 0.7], [300, 16, 0.8]].map(([x, y, k]) => (
+        <Path key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(${k})`} d={star} fill="#f6d35a" opacity={0.9} />
+      ))}
+    </Svg>
   );
 }
 
@@ -142,10 +170,10 @@ export function Gingham() {
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Svg width="100%" height="100%">
         <Defs>
-          <Pattern id="gingham" width={28} height={28} patternUnits="userSpaceOnUse">
-            <Rect x={0} y={0} width={28} height={28} fill="#1f6b3a" />
-            <Rect x={0} y={0} width={14} height={28} fill="rgba(255,255,255,0.10)" />
-            <Rect x={0} y={0} width={28} height={14} fill="rgba(255,255,255,0.10)" />
+          <Pattern id="gingham" width={22} height={22} patternUnits="userSpaceOnUse">
+            <Rect x={0} y={0} width={22} height={22} fill={BAND} />
+            <Rect x={0} y={0} width={11} height={22} fill="#ffffff" opacity={0.09} />
+            <Rect x={0} y={0} width={22} height={11} fill="#ffffff" opacity={0.09} />
           </Pattern>
         </Defs>
         <Rect x={0} y={0} width="100%" height="100%" fill="url(#gingham)" />
@@ -353,20 +381,18 @@ export function ScrapbookFast() {
 }
 
 const s = StyleSheet.create({
-  hero: { overflow: "hidden", paddingBottom: 44 },
-  top: { paddingTop: 16, paddingHorizontal: 18, paddingRight: 112 },
-  date: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 1.5, color: "rgba(255,255,255,0.75)" },
-  hello: { fontFamily: rf.display, fontSize: 29, lineHeight: 31, color: "#ffffff", letterSpacing: -0.3 },
-  nameWrap: { alignSelf: "flex-start", maxWidth: "100%" },
-  nameLine: { position: "absolute", left: -2, right: -2, bottom: 1, height: "40%", backgroundColor: "#e9b93a" },
-  pointsWrap: { marginTop: 8 },
-  pointsRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
-  points: { fontFamily: rf.regular, fontSize: 13, lineHeight: 19, color: "rgba(255,255,255,0.9)" },
-  chip: { backgroundColor: rd.yellow, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 },
-  chipText: { fontFamily: rf.bold, fontSize: 13, lineHeight: 18, color: rd.ink },
-  chiggy: { position: "absolute", right: 12, top: 8 },
-  stitch: { position: "absolute", left: 10, right: 10, bottom: 30, borderTopWidth: 2, borderStyle: "dashed", borderColor: "rgba(255,255,255,0.45)" },
-  wave: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  hero: { zIndex: 2 },
+  band: { overflow: "hidden", backgroundColor: BAND, paddingTop: 18, paddingHorizontal: 18, paddingBottom: 4 },
+  top: {},
+  date: { fontFamily: rf.bold, fontSize: 11, letterSpacing: 1.5, color: "#b9d9c2" },
+  hello: { fontFamily: rf.display, fontSize: 29, lineHeight: 30, color: "#ffffff", marginTop: 4 },
+  nameWrap: { alignSelf: "flex-start", maxWidth: 200 },
+  nameLine: { position: "absolute", left: 0, right: 0, bottom: 0, height: "38%", backgroundColor: "#c99a12" },
+  pointsWrap: { marginTop: 8, maxWidth: 190 },
+  points: { fontFamily: rf.regular, fontSize: 13, lineHeight: 19, color: "#e7f3ea" },
+  chipText: { fontFamily: rf.bold, fontSize: 13, color: "#12140f", backgroundColor: "#f6d35a", borderRadius: 6 },
+  chiggy: { position: "absolute", right: 6, top: 2, transform: [{ rotate: "6deg" }], zIndex: 3 },
+  edge: { position: "absolute", left: 0, right: 0, bottom: -66 },
 
   head: { flexDirection: "row", alignItems: "flex-end", gap: 10, paddingTop: 14, paddingHorizontal: 14 },
   h2: { fontFamily: rf.display, fontSize: 21, lineHeight: 25, color: rd.ink },
