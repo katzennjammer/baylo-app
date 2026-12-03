@@ -254,6 +254,12 @@ export interface MapHtmlOptions {
    * Interactive maps always cluster.
    */
   cluster?: boolean;
+  /**
+   * Open fitted to every hub passed in, even when the user's position is
+   * known. The hub picker's search uses it so the map moves to the matches
+   * instead of staying on you and the hubs you already chose (3 Dec 2026).
+   */
+  fitHubs?: boolean;
 }
 
 export function buildMapHtml({
@@ -264,6 +270,7 @@ export function buildMapHtml({
   zoomOut,
   highlightHubId,
   cluster,
+  fitHubs,
 }: MapHtmlOptions): string {
   return `<!DOCTYPE html>
 <html lang="en">
@@ -437,6 +444,7 @@ export function buildMapHtml({
   var INTERACTIVE = ${interactive ? "true" : "false"};
   var ZOOM_OUT = ${Math.max(0, Math.round(zoomOut ?? 0))};
   var HIGHLIGHT_ID = ${safeJson(highlightHubId ?? null)};
+  var FIT_HUBS = ${fitHubs ? "true" : "false"};
   var CLUSTERED = ${interactive || cluster ? "true" : "false"};
   var GLYPHS = ${safeJson(GLYPHS)};
   var FALLBACK_GLYPH = ${safeJson(FALLBACK_GLYPH)};
@@ -759,7 +767,7 @@ export function buildMapHtml({
       map.setView([f.latitude, f.longitude], ${SINGLE_HUB_ZOOM});
       // reveal, not select: at this zoom the pin can still sit in a bubble.
       reveal(FOCUS_ID);
-    } else if (USER_LOCATION) {
+    } else if (USER_LOCATION && !FIT_HUBS) {
       fitNearby(false);
     } else {
       fitAll(false);
