@@ -134,7 +134,9 @@ export function tradeRequestWords(trade: ActiveTrade): RowWords {
 export function acceptedTradeWords(trade: ActiveTrade): RowWords {
   const state = meetupState(trade);
   const title =
-    state === "agreed" && trade.meetup
+    state === "expired"
+      ? "Accepted · meetup time passed"
+      : state === "agreed" && trade.meetup
       ? copy.waiting.acceptedMeetingSet(meetupWhen(new Date(trade.meetup.at)))
       : state === "yours-to-answer"
         ? copy.waiting.acceptedYoursToAnswer
@@ -179,6 +181,7 @@ export function meetupWords(trade: ActiveTrade): { line: string; detail: string 
 
   const where = copy.meetup.where(plan.hub.name, meetupWhen(new Date(plan.at)));
 
+  if (state === "expired") return { line: "Meetup time passed", detail: `${where} · reschedule to continue` };
   if (state === "agreed") return { line: `${copy.meetup.agreed} · ${where}`, detail: plan.note };
   if (state === "yours-to-answer") {
     return { line: copy.meetup.theyProposed(partner), detail: where };
@@ -514,6 +517,19 @@ export function yourMoveCard(item: NeedsItem, phase?: CodePhase): CardWords {
   // the viewer's move. `buildTradesModel()` never files "waiting-on-them" here.
   const state = meetupState(trade);
   const plan = trade.meetup;
+  if (state === "expired" && plan) {
+    return {
+      ...base,
+      progress: { current: 1, done: [true, false, false, false], tone: "amber" },
+      footer: `Meetup time passed · ${meetupWhen(new Date(plan.at))}`,
+      action: {
+        label: "Reschedule meetup",
+        tone: "amber",
+        href: tradeHref(trade.id),
+        a11y: `Reschedule the missed meetup with ${trade.counterparty.name}`,
+      },
+    };
+  }
   if (state === "agreed" && plan) {
     return {
       ...base,

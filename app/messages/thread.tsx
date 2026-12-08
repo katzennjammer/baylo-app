@@ -47,7 +47,10 @@ import { SheetRow, SheetRows, SheetShell } from "../../src/components/sheet-ui";
 import { ChatBubble, useBubbleContentMax, type GroupPosition } from "../../src/components/messages/ChatBubble";
 import { previewFromContent, renderMessageBody } from "../../src/components/messages/MessagePayloads";
 import { chatTradeFor, fromChat, offerHref, tradeHref } from "../../src/components/trades/present";
+import { showMeetupCounterIntro } from "../../src/components/trades/meetup-counter-intro";
+import { showMeetupExpiredPrompt } from "../../src/components/trades/meetup-expired-prompt";
 import { color, font, radius, textStyle } from "../../src/theme/tokens";
+import { useLiveDerived } from "../../src/lib/live-clock";
 import { showDialog } from "../../src/components/dialog";
 import { sizedImage } from "../../src/media/image-url";
 import { cacheMeasuredChatImageSize } from "../../src/components/messages/chat-image-sizing";
@@ -135,6 +138,8 @@ export default function MessagesThreadScreen() {
   const lastReadRefreshMessageId = useRef<string | null>(null);
   const activeTrades = useActiveTrades();
   const tradeHistory = useTradeHistory(true);
+  const meetupMinute = useLiveDerived((now) => Math.floor(now / 60));
+  const meetupNow = meetupMinute * 60_000;
   const sendMessage = useSendMessage();
   const chatSettings = useChatSettings(partner);
   const standing = (() => {
@@ -899,7 +904,14 @@ export default function MessagesThreadScreen() {
                       },
                       onOpenTrade: (tradeId) => router.push(fromChat(tradeHref(tradeId))),
                       onImHere: (tradeId) => router.push(`${fromChat(tradeHref(tradeId))}&here=1` as never),
-                      onSuggestMeetup: (tradeId) => router.push(`/trade-meetup?id=${encodeURIComponent(tradeId)}` as never),
+                      onSuggestMeetup: (tradeId) => showMeetupCounterIntro(
+                        () => router.push(`/trade-meetup?id=${encodeURIComponent(tradeId)}` as never),
+                      ),
+                      onRescheduleMeetup: (tradeId) => showMeetupExpiredPrompt(
+                        otherFirst,
+                        () => router.push(`/trade-meetup?id=${encodeURIComponent(tradeId)}` as never),
+                      ),
+                      meetupNow,
                       offerTradeId,
                       offerTrade,
                       partnerName: otherName,

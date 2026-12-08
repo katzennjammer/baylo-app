@@ -55,10 +55,12 @@ export default function TradesScreen() {
   const [tab, setTab] = useState<Tab | null>(null);
   const active = useActiveTrades();
   const history = useTradeHistory();
+  const hasMeetupPlan = (active.data?.trades ?? []).some((t) => t.status === "ACCEPTED" && t.meetup);
+  const meetupMinute = useLiveDerived((now) => Math.floor(now / 60), hasMeetupPlan);
 
   const model = useMemo(
     () => buildTradesModel({ active: active.data, history: history.data }),
-    [active.data, history.data],
+    [active.data, history.data, meetupMinute],
   );
 
   const received = useMemo(
@@ -441,6 +443,14 @@ function needStep(trade: ActiveTrade, item: NeedsItem, phase?: present.CodePhase
     return { trade, title: `${partner} wants to swap for your ${lowerFirst(shortTitle(trade.requestedItem.title))}`, sub: `Swap request · ${short(trade.createdAt)}`, cta: { label: "Review", href } };
   }
   if (trade.status === "CONFIRMING" || (state === "agreed" && plan)) return nextStep(trade, phase);
+  if (state === "expired" && plan) {
+    return {
+      trade,
+      title: `Meetup time passed with ${partner}`,
+      sub: `${plan.hub.name} · ${meetWhen(plan.at)} · reschedule needed`,
+      cta: { label: "Reschedule", href },
+    };
+  }
   if (state === "yours-to-answer" && plan) {
     return { trade, title: `${partner} suggested ${plan.hub.name}`, sub: `${meetWhen(plan.at)} · ${thing}`, cta: { label: "Answer", href } };
   }

@@ -3,6 +3,8 @@ import { Image } from "expo-image";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Tappable } from "../Tappable";
 import type { ActiveTrade, LiveOffer } from "../../api/types";
+import { meetupPlanExpired } from "../../api/trades";
+import { serverNow } from "../../lib/server-time";
 import * as copy from "../trades/copy";
 import type { CardSide } from "../trades/present";
 import { giveGet } from "../../lib/trade-sides";
@@ -126,6 +128,8 @@ export function renderMessageBody({
   onOpenTrade,
   onImHere,
   onSuggestMeetup,
+  onRescheduleMeetup,
+  meetupNow = serverNow(),
   contentMax = Number.POSITIVE_INFINITY,
   screenWidth = Number.POSITIVE_INFINITY,
   onImageSizeChange,
@@ -156,6 +160,10 @@ export function renderMessageBody({
   onImHere?: (tradeId: string) => void;
   /** An agreed meetup card's Suggest another: the meetup picker. */
   onSuggestMeetup?: (tradeId: string) => void;
+  /** An expired meetup card's free reschedule action. */
+  onRescheduleMeetup?: (tradeId: string) => void;
+  /** Server-corrected clock used to update an open chat as plans expire. */
+  meetupNow?: number;
   /**
    * The room inside a bubble, in px (`useBubbleContentMax()`). Media below is
    * min(its fixed width, this), so a narrow phone shrinks it rather than
@@ -241,14 +249,23 @@ export function renderMessageBody({
       const live = !!tradeDetails && (tradeDetails.status === "ACCEPTED" || tradeDetails.status === "CONFIRMING");
       // This suggestion is still the plan when the trade's plan matches it.
       const current = !!plan && typeof parsed.at === "string" && Date.parse(plan.at) === Date.parse(parsed.at) && plan.hub.name === hub;
-      const agreed = current && !!plan?.agreedAt;
-      const title = agreed ? "Meetup agreed by both of you" : `${byThem ? `${name} suggested` : "You suggested"} a meetup`;
+      const expired =
+        !!plan &&
+        current &&
+        tradeDetails?.status === "ACCEPTED" &&
+        meetupPlanExpired(plan.at, meetupNow);
+      const agreed = current && !!plan?.agreedAt && !expired;
+      const title = expired
+        ? "Meetup time passed"
+        : agreed
+          ? "Meetup agreed by both of you"
+          : `${byThem ? `${name} suggested` : "You suggested"} a meetup`;
       const sub = [hub, when].filter(Boolean).join(" · ");
       // Board 14 (3 Dec 2026): a stub card, the date on a green stub, then
       // ticket buttons while this is still the plan.
       return (
         <View style={styles.meetCard}>
-          <View style={[styles.meetStub, { backgroundColor: agreed ? "#24603a" : current ? "#a3601a" : "#9a9384" }]}>
+          <View style={[styles.meetStub, { backgroundColor: expired ? "#9a9384" : agreed ? "#24603a" : current ? "#a3601a" : "#9a9384" }]}>
             {at && !Number.isNaN(at.getTime()) ? (
               <>
                 <Text style={styles.meetStubSmall}>{["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][at.getDay()]}</Text>
@@ -262,10 +279,22 @@ export function renderMessageBody({
           <View style={styles.meetPerf} />
           <View style={styles.meetBody}>
             <Text style={styles.meetTitle}>{title}</Text>
-            <Text style={styles.meetSub}>{current || !tradeDetails ? sub : `${sub} · replaced by a newer plan`}</Text>
+            <Text style={styles.meetSub}>
+              {expired
+                ? `${sub} · reschedule needed`
+                : current || !tradeDetails
+                  ? sub
+                  : `${sub} · replaced by a newer plan`}
+            </Text>
             {tradeId && live && current ? (
               <View style={styles.meetBtns}>
-                {agreed ? (
+                {expired ? (
+                  onRescheduleMeetup ? (
+                    <Ticket label="Reschedule" tone="yellow" onPress={() => onRescheduleMeetup(tradeId)} height={38} cutFrom={MEET_BODY} style={{ width: 138 }} textStyle={{ fontSize: 14.5 }} />
+                  ) : onOpenTrade ? (
+                    <Ticket label="Open trade" tone="white" onPress={() => onOpenTrade(tradeId)} height={38} cutFrom={MEET_BODY} style={{ width: 138 }} textStyle={{ fontSize: 14.5 }} />
+                  ) : null
+                ) : agreed ? (
                   <>
                     {onImHere ? <Ticket label="I'm here" onPress={() => onImHere(tradeId)} height={38} cutFrom={MEET_BODY} style={{ width: 118 }} textStyle={{ fontSize: 14.5 }} /> : null}
                     {onSuggestMeetup ? <Ticket label="Suggest another" tone="white" onPress={() => onSuggestMeetup(tradeId)} height={38} cutFrom={MEET_BODY} style={{ width: 168 }} textStyle={{ fontSize: 14.5 }} /> : null}

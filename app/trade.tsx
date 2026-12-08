@@ -62,7 +62,9 @@ import { showDialog } from "../src/components/dialog";
 import { MASCOT } from "../src/media/mascots";
 import { PinIcon } from "../src/components/icons";
 import { SentOfferView } from "../src/components/trades/SentOfferView";
+import { showMeetupCounterIntro } from "../src/components/trades/meetup-counter-intro";
 import { NOTE, Ticket } from "../src/components/paper-kit";
+import { useLiveDerived } from "../src/lib/live-clock";
 
 /**
  * ONE SCREEN PER TRADE (Round 2, 1 Oct 2026).
@@ -189,6 +191,8 @@ export default function TradeScreen() {
 
   const refreshing = active.isFetching || history.isFetching;
   const trade = liveTrade ?? (refreshing ? heldTrade : null);
+  const meetupMinute = useLiveDerived((now) => Math.floor(now / 60), !!trade?.meetup);
+  const meetupNow = meetupMinute * 60_000;
 
   // AN ID THE CACHED LISTS DO NOT HAVE IS ASKED FOR ONCE BEFORE IT IS CALLED
   // GONE. A push opens this screen on lists cached before the event it is
@@ -215,7 +219,7 @@ export default function TradeScreen() {
   const autoAskHub =
     trade &&
     trade.status === "ACCEPTED" &&
-    meetupState(trade) === "agreed" &&
+    meetupState(trade, meetupNow) === "agreed" &&
     trade.meetup &&
     !trade.arrival?.me &&
     !forceHandoff
@@ -325,9 +329,9 @@ export default function TradeScreen() {
    * codes on Wednesday.
    */
   if (trade && arrivedAgreed.current === null) {
-    arrivedAgreed.current = trade.status === "ACCEPTED" && meetupState(trade) === "agreed";
+    arrivedAgreed.current = trade.status === "ACCEPTED" && meetupState(trade, meetupNow) === "agreed";
   }
-  const agreedNow = !!trade && trade.status === "ACCEPTED" && meetupState(trade) === "agreed";
+  const agreedNow = !!trade && trade.status === "ACCEPTED" && meetupState(trade, meetupNow) === "agreed";
   const handoff =
     !!trade &&
     (trade.status === "CONFIRMING" ||
@@ -336,7 +340,9 @@ export default function TradeScreen() {
       // days early minted the two 15-minute codes. See confirmAtHub().
       // and, since the arrival handshake (7 Nov 2026), only once BOTH traders
       // have said they are at the hub: then either phone opens the codes.
-      (trade.status === "ACCEPTED" && (forceHandoff || (!!trade.arrival?.me && !!trade.arrival?.partner))));
+      (trade.status === "ACCEPTED" &&
+        meetupState(trade, meetupNow) === "agreed" &&
+        (forceHandoff || (!!trade.arrival?.me && !!trade.arrival?.partner))));
 
   /**
    * "Show code" asks first. Opening the code panel ISSUES both codes and they
@@ -487,7 +493,9 @@ export default function TradeScreen() {
         }
         hereLabel={locating ? "Checking…" : "I'm here"}
         onHere={locating ? undefined : () => void confirmAtHub(trade!.meetup!.hub)}
-        onSuggest={left === 0 ? undefined : () => router.push(`/trade-meetup?id=${encodeURIComponent(trade!.id)}`)}
+        onSuggest={left === 0 ? undefined : () => showMeetupCounterIntro(
+          () => router.push(`/trade-meetup?id=${encodeURIComponent(trade!.id)}`),
+        )}
       />
     );
   } else if (trade!.status === "ACCEPTED") {

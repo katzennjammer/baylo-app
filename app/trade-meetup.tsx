@@ -9,6 +9,7 @@ import { showDialog } from "../src/components/dialog";
 import {
   planConflictOf,
   replacesOf,
+  meetupPlanExpired,
   useActiveTrades,
   useCancelTrade,
   useMeetupOptions,
@@ -24,6 +25,7 @@ import {
   SafeHubRewardSheet,
 } from "../src/components/trades/MeetupSheets";
 import { SuggestionCard } from "../src/components/trades/TradePanels";
+import { showMeetupCounterIntro } from "../src/components/trades/meetup-counter-intro";
 import { Gutter, TradesBackTitle } from "../src/components/trades/chrome";
 import * as copy from "../src/components/trades/copy";
 import { TradesErrorPanel, TradesSkeleton } from "../src/components/trades/states";
@@ -106,6 +108,7 @@ export default function TradeMeetupScreen() {
   const plan = options.data ? options.data.plan : (trade?.meetup ?? null);
   const you = options.data?.you ?? (trade?.direction === "sent" ? "sender" : "receiver");
   const theirSuggestion = plan && !plan.agreedAt && plan.proposedBy !== you ? plan.hub.id : null;
+  const expiredPlan = !!plan && meetupPlanExpired(plan.at);
 
   useTradeLiveness(
     useCallback(
@@ -134,10 +137,15 @@ export default function TradeMeetupScreen() {
   }, [basis, options.isFetchedAfterMount, options.data]);
 
   // Local choice wins; the standing plan fills in what was not touched.
-  const planAt = plan ? new Date(plan.at) : null;
+  const previousPlanAt = plan ? new Date(plan.at) : null;
+  const planAt = plan && !expiredPlan ? previousPlanAt : null;
   const chosenHubId = hubId ?? plan?.hub.id ?? null;
-  const chosenDay = day ?? (planAt ? startOfDay(planAt) : null);
-  const chosenTime = time ?? (planAt ? { h: planAt.getHours(), m: planAt.getMinutes() } : null);
+  const chosenDay = day ?? (planAt ? startOfDay(planAt) : expiredPlan ? addDays(startOfDay(new Date()), 1) : null);
+  const chosenTime = time ?? (planAt
+    ? { h: planAt.getHours(), m: planAt.getMinutes() }
+    : expiredPlan && previousPlanAt
+      ? { h: previousPlanAt.getHours(), m: previousPlanAt.getMinutes() }
+      : null);
   const chosenWhen = chosenDay && chosenTime ? combine(chosenDay, chosenTime) : null;
 
   const partner = firstName(trade?.counterparty.name ?? "them");
@@ -163,7 +171,9 @@ export default function TradeMeetupScreen() {
   // already agreed. After MAX counters the server only takes the fair hub, so
   // the hub is fixed to it and the screen says why, with a free cancel.
   const standingNow = basis !== undefined ? basis : plan;
-  const isCounter = !!standingNow && (standingNow.proposedBy !== you || !!standingNow.agreedAt);
+  const isCounter = !!standingNow &&
+    (standingNow.proposedBy !== you || !!standingNow.agreedAt) &&
+    !meetupPlanExpired(standingNow.at);
   const counterInfo = options.data?.counters;
   const fair = options.data?.fairHub ?? null;
   const limitReached = isCounter && counterInfo?.yoursLeft === 0;
@@ -294,10 +304,10 @@ export default function TradeMeetupScreen() {
               shared={shared.has(conflictPlan.hub.id)}
               notice={copy.picker.alreadySuggested(partner)}
               onAgreed={() => router.back()}
-              onSuggestAnother={() => {
+              onSuggestAnother={() => showMeetupCounterIntro(() => {
                 setBasis(conflictPlan);
                 setConflictPlan(null);
-              }}
+              })}
             />
           </Gutter>
           {/* The duck in the space below the card (7 Nov 2026), centred. */}
@@ -365,6 +375,11 @@ export default function TradeMeetupScreen() {
         {options.isError ? <TradesErrorPanel onRetry={() => void options.refetch()} /> : null}
 
         <Text style={ms.label}>Where</Text>
+        {expiredPlan ? (
+          <Text style={ms.small}>
+            The previous meetup time passed. Pick a new hub and time for your partner to agree to; this reschedule won&apos;t use a suggestion.
+          </Text>
+        ) : null}
         {limitReached ? (
           <CounterLimitCard partner={partner} max={maxSuggestions} fair={fair} cancelling={cancel.isPending} onCancel={confirmCancel} />
         ) : null}
@@ -479,7 +494,9 @@ export default function TradeMeetupScreen() {
         ) : null}
         <Ticket label={propose.isPending ? "Sending…" : gap ? gapLabel(gap) : `Suggest to ${partner}`} onPress={send} disabled={!!gap || propose.isPending} />
         <Text style={[ms.small, { textAlign: "center" }]}>
-          {`${partner} can agree or suggest another. You each get ${maxSuggestions} suggestions; after that Baylo picks a fair hub between you.`}
+          {expiredPlan
+            ? `${partner} needs to agree to the new meetup. This reschedule doesn't use a suggestion.`
+            : `${partner} can agree or suggest another. You each get ${maxSuggestions} suggestions; after that Baylo picks a fair hub between you.`}
         </Text>
       </View>
 
