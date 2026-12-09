@@ -11,6 +11,7 @@ import {
   useMeetupOptions,
   suggestRoom,
   meetupPlanExpired,
+  meetupPlanPassed,
   useArrive,
   useTradeDecision,
   useTradeHistory,
@@ -477,7 +478,9 @@ export default function TradeScreen() {
   } else if (agreedNow && trade!.meetup) {
     const left = meetupOptions.data?.counters?.yoursLeft;
     const room = suggestRoom(meetupOptions.data?.counters, trade!.meetup);
-    // 24 h past the time: the server refuses "I'm here" and reschedules free.
+    // Once the time has passed a new one is free to suggest; 24 h after it the
+    // server refuses "I'm here" as well (9 Dec 2026).
+    const passed = meetupPlanPassed(trade!.meetup);
     const stale = meetupPlanExpired(trade!.meetup);
     panel = (
       <MeetupCard
@@ -485,7 +488,9 @@ export default function TradeScreen() {
         when={[meetupWhen(new Date(trade!.meetup.at)), trade!.meetup.note].filter(Boolean).join(" · ")}
         detail={
           stale
-            ? "That time has passed. Suggest a new time; it doesn't use up a suggestion."
+            ? "You missed this meetup. Suggest a new time; it doesn't use up a suggestion."
+            : passed
+              ? "That time has passed. Tap I'm here if you're meeting now, or suggest a new time for free."
             : room === "none"
               ? "You've used your suggestions. You can still cancel at no cost from ···."
               : room === "fairOnly"

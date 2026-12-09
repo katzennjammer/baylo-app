@@ -10,6 +10,7 @@ import {
   useAcceptMeetup,
   useMeetupOptions,
   suggestRoom,
+  meetupPlanPassed,
   type OfferDecided,
 } from "../../api/trades";
 import type { ActiveTrade, LiveOffer, MeetupPlan } from "../../api/types";
@@ -331,6 +332,7 @@ export function SuggestionCard({
   const qc = useQueryClient();
   const [failure, setFailure] = useState<string | null>(null);
   const [rewardOpen, setRewardOpen] = useState(false);
+  const passed = meetupPlanPassed(plan);
 
   const agree = () => {
     setFailure(null);
@@ -372,25 +374,30 @@ export function SuggestionCard({
         {plan.note ? <Body>{plan.note}</Body> : null}
       </View>
       <Failure>{failure}</Failure>
-      {onSuggestAnother ? null : (
+      {passed ? (
+        // 9 Dec 2026: the server refuses to agree to a time that has gone by.
+        <Body>{`That time has passed. Pick a new time for ${partner}; it doesn't use up a suggestion.`}</Body>
+      ) : onSuggestAnother ? null : (
         <Body>{`You have used all your suggestions. Agree to meet here, or cancel at no cost from ···.`}</Body>
       )}
       <View style={s.pair}>
         {onSuggestAnother ? (
           <TradeButton
-            label={copy.tradeScreen.suggestAnother}
+            label={passed ? "Pick a new time" : copy.tradeScreen.suggestAnother}
             tone="outline"
             onPress={onSuggestAnother}
             style={{ flex: 1 }}
           />
         ) : null}
-        <TradeButton
-          label={copy.tradeScreen.agree}
-          onPress={agree}
-          disabled={accept.isPending}
-          accessibilityLabel={`Agree to meet at ${plan.hub.name}`}
-          style={{ flex: 1 }}
-        />
+        {passed ? null : (
+          <TradeButton
+            label={copy.tradeScreen.agree}
+            onPress={agree}
+            disabled={accept.isPending}
+            accessibilityLabel={`Agree to meet at ${plan.hub.name}`}
+            style={{ flex: 1 }}
+          />
+        )}
       </View>
       {rewardOpen ? <SafeHubRewardSheet onClose={() => setRewardOpen(false)} /> : null}
     </View>

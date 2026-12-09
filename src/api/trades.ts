@@ -677,7 +677,16 @@ export interface MeetupOptions {
 /** The server's grace period: a plan this long past its time can be rescheduled freely. */
 export const MEETUP_PLAN_GRACE_MS = 24 * 60 * 60 * 1000;
 
-/** Mirrors the server's meetupPlanExpired(): 24 hours past the planned time. */
+/**
+ * Mirrors the server's meetupPlanPassed() (9 Dec 2026): the planned time has
+ * gone by. From then a new time is free to suggest, even past the limit, and
+ * a suggestion nobody agreed to in time can no longer be agreed to.
+ */
+export function meetupPlanPassed(plan: { at: string } | null | undefined, now = Date.now()): boolean {
+  return !!plan && Date.parse(plan.at) <= now;
+}
+
+/** Mirrors the server's meetupPlanExpired(): 24 hours past the planned time, "I'm here" is refused. */
 export function meetupPlanExpired(plan: { at: string } | null | undefined, now = Date.now()): boolean {
   return !!plan && Date.parse(plan.at) <= now - MEETUP_PLAN_GRACE_MS;
 }
@@ -685,7 +694,7 @@ export function meetupPlanExpired(plan: { at: string } | null | undefined, now =
 /**
  * What the viewer may still do instead of agreeing (9 Dec 2026):
  *   "any"       suggest any hub and time (counters left, no counters yet, or
- *               the standing plan expired, which the server reschedules free)
+ *               the standing plan's time has passed, which reschedules free)
  *   "fairOnly"  normal suggestions used up: one last one, at the fair hub
  *   "none"      that one is used too: agree or cancel at no cost
  */
@@ -695,7 +704,7 @@ export function suggestRoom(
   counters: MeetupOptions["counters"] | undefined,
   plan: { at: string } | null | undefined,
 ): SuggestRoom {
-  if (!counters || counters.yoursLeft > 0 || meetupPlanExpired(plan)) return "any";
+  if (!counters || counters.yoursLeft > 0 || meetupPlanPassed(plan)) return "any";
   return counters.yourFairHubLeft === 0 ? "none" : "fairOnly";
 }
 

@@ -3,7 +3,7 @@ import { useMemo } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { buildTradesModel, meetupState, useActiveTrades, type NeedsItem, type WaitingItem } from "../src/api/trades";
+import { buildTradesModel, meetupPlanExpired, meetupPlanPassed, meetupState, useActiveTrades, type NeedsItem, type WaitingItem } from "../src/api/trades";
 import type { ActiveTrade, LiveOffer } from "../src/api/types";
 import { FailurePopup } from "../src/components/FailurePopup";
 import { MascotEmptyState } from "../src/components/MascotEmptyState";
@@ -146,7 +146,16 @@ function YourMoveRow({ item, open, message }: { item: NeedsItem; open: Open; mes
   } else {
     const state = meetupState(t);
     const plan = t.meetup;
-    if (state === "yours-to-answer" && plan) {
+    const repick = { label: "Pick a new time", onPress: () => open(`/trade-meetup?id=${encodeURIComponent(t.id)}`) };
+    if (state === "yours-to-answer" && plan && meetupPlanPassed(plan)) {
+      // 9 Dec 2026: a time that has gone by cannot be agreed to; a new one is free.
+      title = `${p}'s suggested time has passed`;
+      primary = repick;
+    } else if (state === "agreed" && plan && meetupPlanExpired(plan)) {
+      title = `You missed the meetup ${when(plan.at)}`;
+      sub = `${deal} · with ${p}`;
+      primary = repick;
+    } else if (state === "yours-to-answer" && plan) {
       title = `${p} suggested ${shortTitle(plan.hub.name)}, ${when(plan.at)}`;
       primary = { label: "Agree", onPress: () => open(href) };
       secondary = { label: "Change suggestion", onPress: () => open(`/trade-meetup?id=${encodeURIComponent(t.id)}`) };
@@ -214,14 +223,14 @@ function TheirMoveRow({
     <DealRow
       give={give?.image}
       get={get?.image}
-      title={pending ? `Waiting for ${p} to answer` : t.meetup ? `You suggested ${shortTitle(t.meetup.hub.name)}` : `Waiting for ${p}`}
+      title={pending ? `Waiting for ${p} to answer` : t.meetup && meetupPlanPassed(t.meetup) ? "Your suggested time passed" : t.meetup ? `You suggested ${shortTitle(t.meetup.hub.name)}` : `Waiting for ${p}`}
       sub={pending ? deal : t.meetup ? `${deal} · ${when(t.meetup.at)}` : deal}
       done={stepsDone(t)}
       primary={{ label: "Message", onPress: () => message(t.counterparty) }}
       secondary={
         pending
           ? { label: "Withdraw", onPress: () => withdrawRequest(t) }
-          : { label: "Change suggestion", onPress: () => open(`/trade-meetup?id=${encodeURIComponent(t.id)}`) }
+          : { label: t.meetup && meetupPlanPassed(t.meetup) ? "Pick a new time" : "Change suggestion", onPress: () => open(`/trade-meetup?id=${encodeURIComponent(t.id)}`) }
       }
       onPress={() => open(tradeHref(t.id))}
     />
