@@ -658,9 +658,45 @@ export interface MeetupOptions {
    * The counter limit (29 Nov 2026). Absent on an older server. `yoursLeft` 0:
    * the viewer may only propose `fairHub`, or cancel at no cost.
    */
-  counters?: { max: number; yoursLeft: number; theirsLeft: number };
+  counters?: {
+    max: number;
+    yoursLeft: number;
+    theirsLeft: number;
+    /**
+     * 9 Dec 2026: after `yoursLeft` runs out, each side gets ONE fair-hub
+     * suggestion (1), then may only agree or cancel (0). Absent on an older
+     * server, which let the fair hub be sent back and forth forever.
+     */
+    yourFairHubLeft?: number;
+    theirFairHubLeft?: number;
+  };
   /** The hub fairest to both listings' areas; null when neither named a hub. */
   fairHub?: { hub: SafeZoneHub; kmFromYours: number | null; kmFromTheirs: number | null; shared: boolean } | null;
+}
+
+/** The server's grace period: a plan this long past its time can be rescheduled freely. */
+export const MEETUP_PLAN_GRACE_MS = 24 * 60 * 60 * 1000;
+
+/** Mirrors the server's meetupPlanExpired(): 24 hours past the planned time. */
+export function meetupPlanExpired(plan: { at: string } | null | undefined, now = Date.now()): boolean {
+  return !!plan && Date.parse(plan.at) <= now - MEETUP_PLAN_GRACE_MS;
+}
+
+/**
+ * What the viewer may still do instead of agreeing (9 Dec 2026):
+ *   "any"       suggest any hub and time (counters left, no counters yet, or
+ *               the standing plan expired, which the server reschedules free)
+ *   "fairOnly"  normal suggestions used up: one last one, at the fair hub
+ *   "none"      that one is used too: agree or cancel at no cost
+ */
+export type SuggestRoom = "any" | "fairOnly" | "none";
+
+export function suggestRoom(
+  counters: MeetupOptions["counters"] | undefined,
+  plan: { at: string } | null | undefined,
+): SuggestRoom {
+  if (!counters || counters.yoursLeft > 0 || meetupPlanExpired(plan)) return "any";
+  return counters.yourFairHubLeft === 0 ? "none" : "fairOnly";
 }
 
 export function useMeetupOptions(tradeId: string | undefined) {

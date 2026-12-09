@@ -9,6 +9,8 @@ import {
   useActiveTrades,
   useListingOffers,
   useMeetupOptions,
+  suggestRoom,
+  meetupPlanExpired,
   useArrive,
   useTradeDecision,
   useTradeHistory,
@@ -474,20 +476,27 @@ export default function TradeScreen() {
     );
   } else if (agreedNow && trade!.meetup) {
     const left = meetupOptions.data?.counters?.yoursLeft;
+    const room = suggestRoom(meetupOptions.data?.counters, trade!.meetup);
+    // 24 h past the time: the server refuses "I'm here" and reschedules free.
+    const stale = meetupPlanExpired(trade!.meetup);
     panel = (
       <MeetupCard
         hub={trade!.meetup.hub.name}
         when={[meetupWhen(new Date(trade!.meetup.at)), trade!.meetup.note].filter(Boolean).join(" · ")}
         detail={
-          left === 0
+          stale
+            ? "That time has passed. Suggest a new time; it doesn't use up a suggestion."
+            : room === "none"
               ? "You've used your suggestions. You can still cancel at no cost from ···."
-              : left != null
+              : room === "fairOnly"
+                ? "You have one last suggestion, at the fair hub Baylo picked. You can also cancel at no cost from ···."
+              : left != null && left > 0
                 ? `You can still suggest another place ${left} more ${left === 1 ? "time" : "times"}.`
                 : null
         }
         hereLabel={locating ? "Checking…" : "I'm here"}
-        onHere={locating ? undefined : () => void confirmAtHub(trade!.meetup!.hub)}
-        onSuggest={left === 0 ? undefined : () => router.push(`/trade-meetup?id=${encodeURIComponent(trade!.id)}`)}
+        onHere={locating || stale ? undefined : () => void confirmAtHub(trade!.meetup!.hub)}
+        onSuggest={room === "none" ? undefined : () => router.push(`/trade-meetup?id=${encodeURIComponent(trade!.id)}`)}
       />
     );
   } else if (trade!.status === "ACCEPTED") {
