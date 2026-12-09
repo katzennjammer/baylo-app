@@ -6,6 +6,7 @@ import { LIVE_OFFERS_KEY, withdrawOffer } from "./offer";
 import { grouped } from "../lib/gap";
 import { bracketLabel, bracketOf } from "../lib/brackets";
 import { giveGet, viewerIsSender } from "../lib/trade-sides";
+import { serverNow } from "../lib/server-time";
 import type { Consent } from "./offer";
 import type {
   ActiveTrade,
@@ -674,21 +675,13 @@ export interface MeetupOptions {
   fairHub?: { hub: SafeZoneHub; kmFromYours: number | null; kmFromTheirs: number | null; shared: boolean } | null;
 }
 
-/** The server's grace period: a plan this long past its time can be rescheduled freely. */
-export const MEETUP_PLAN_GRACE_MS = 24 * 60 * 60 * 1000;
-
 /**
  * Mirrors the server's meetupPlanPassed() (9 Dec 2026): the planned time has
  * gone by. From then a new time is free to suggest, even past the limit, and
  * a suggestion nobody agreed to in time can no longer be agreed to.
  */
-export function meetupPlanPassed(plan: { at: string } | null | undefined, now = Date.now()): boolean {
-  return !!plan && Date.parse(plan.at) <= now;
-}
-
-/** Mirrors the server's meetupPlanExpired(): 24 hours past the planned time, "I'm here" is refused. */
-export function meetupPlanExpired(plan: { at: string } | null | undefined, now = Date.now()): boolean {
-  return !!plan && Date.parse(plan.at) <= now - MEETUP_PLAN_GRACE_MS;
+export function meetupPlanPassed(at: string, now = serverNow()): boolean {
+  return Date.parse(at) <= now;
 }
 
 /**
@@ -704,7 +697,7 @@ export function suggestRoom(
   counters: MeetupOptions["counters"] | undefined,
   plan: { at: string } | null | undefined,
 ): SuggestRoom {
-  if (!counters || counters.yoursLeft > 0 || meetupPlanPassed(plan)) return "any";
+  if (!counters || counters.yoursLeft > 0 || (!!plan && meetupPlanPassed(plan.at))) return "any";
   return counters.yourFairHubLeft === 0 ? "none" : "fairOnly";
 }
 
@@ -839,11 +832,19 @@ export function useAcceptMeetup(tradeId: string | undefined) {
  * than re-deriving it from `proposedBy` and `direction`, which is the comparison
  * that is easy to get backwards.
  */
-export type MeetupState = "none" | "yours-to-answer" | "waiting-on-them" | "agreed";
+/** Mirrors the server's 24-hour meetup-plan grace period. */
+export const MEETUP_PLAN_GRACE_MS = 24 * 60 * 60 * 1000;
 
-export function meetupState(trade: ActiveTrade): MeetupState {
+export function meetupPlanExpired(at: string, now = serverNow()): boolean {
+  return Date.parse(at) <= now - MEETUP_PLAN_GRACE_MS;
+}
+
+export type MeetupState = "none" | "yours-to-answer" | "waiting-on-them" | "agreed" | "expired";
+
+export function meetupState(trade: ActiveTrade, now = serverNow()): MeetupState {
   // `direction` says which side the viewer is; the plan says which side spoke.
-  return meetupStateOf(trade.meetup, trade.direction === "sent" ? "sender" : "receiver");
+  if (trade.status !== "ACCEPTED" && trade.meetup?.agreedAt) return "agreed";
+  return meetupStateOf(trade.meetup, trade.direction === "sent" ? "sender" : "receiver", now);
 }
 
 /**
@@ -852,8 +853,14 @@ export function meetupState(trade: ActiveTrade): MeetupState {
  * row. One derivation, two callers, so the comparison that is easy to get
  * backwards is written exactly once.
  */
-export function meetupStateOf(plan: MeetupPlan | null, you: "sender" | "receiver"): MeetupState {
+export function meetupStateOf(plan: MeetupPlan | null, you: "sender" | "receiver", now = serverNow()): MeetupState {
   if (!plan) return "none";
+  // "expired": the plan needs a new time (9 Dec 2026, matching the server).
+  // An AGREED plan still allows "I'm here" for 24 h after its time, so a late
+  // meetup can finish. An UNANSWERED one cannot be agreed to once its time
+  // has passed, so it needs a new time straight away. Either way the new
+  // time costs no suggestion.
+  if (plan.agreedAt ? meetupPlanExpired(plan.at, now) : meetupPlanPassed(plan.at, now)) return "expired";
   if (plan.agreedAt) return "agreed";
   return plan.proposedBy === you ? "waiting-on-them" : "yours-to-answer";
 }
@@ -974,6 +981,7 @@ export function buildTradesModel(input: {
   const oldestFirst = (a: ActiveTrade, b: ActiveTrade) =>
     Date.parse(a.createdAt) - Date.parse(b.createdAt);
 
+  const expiredMeetups = accepted.filter((t) => meetupState(t) === "expired").sort(byMeetupTime);
   const agreed = accepted.filter((t) => meetupState(t) === "agreed");
   const meetingToday = agreed.filter((t) => isToday(t.meetup!.at)).sort(byMeetupTime);
   const meetingLater = agreed.filter((t) => !isToday(t.meetup!.at)).sort(byMeetupTime);
@@ -988,6 +996,7 @@ export function buildTradesModel(input: {
 
   const needsToday: NeedsItem[] = [
     ...codeTrades.map((trade) => ({ kind: "code" as const, key: `code:${trade.id}`, trade })),
+    ...expiredMeetups.map(meetupItem),
     ...meetingToday.map(meetupItem),
     ...incoming.map((offer) => ({ kind: "offer" as const, key: `offer:${offer.id}`, offer })),
     ...incomingTrades.map((trade) => ({

@@ -10,7 +10,6 @@ import {
   useListingOffers,
   useMeetupOptions,
   suggestRoom,
-  meetupPlanExpired,
   meetupPlanPassed,
   useArrive,
   useTradeDecision,
@@ -65,7 +64,9 @@ import { showDialog } from "../src/components/dialog";
 import { MASCOT } from "../src/media/mascots";
 import { PinIcon } from "../src/components/icons";
 import { SentOfferView } from "../src/components/trades/SentOfferView";
+import { showMeetupCounterIntro } from "../src/components/trades/meetup-counter-intro";
 import { NOTE, Ticket } from "../src/components/paper-kit";
+import { useLiveDerived } from "../src/lib/live-clock";
 
 /**
  * ONE SCREEN PER TRADE (Round 2, 1 Oct 2026).
@@ -192,6 +193,8 @@ export default function TradeScreen() {
 
   const refreshing = active.isFetching || history.isFetching;
   const trade = liveTrade ?? (refreshing ? heldTrade : null);
+  const meetupMinute = useLiveDerived((now) => Math.floor(now / 60), !!trade?.meetup);
+  const meetupNow = meetupMinute * 60_000;
 
   // AN ID THE CACHED LISTS DO NOT HAVE IS ASKED FOR ONCE BEFORE IT IS CALLED
   // GONE. A push opens this screen on lists cached before the event it is
@@ -218,7 +221,7 @@ export default function TradeScreen() {
   const autoAskHub =
     trade &&
     trade.status === "ACCEPTED" &&
-    meetupState(trade) === "agreed" &&
+    meetupState(trade, meetupNow) === "agreed" &&
     trade.meetup &&
     !trade.arrival?.me &&
     !forceHandoff
@@ -328,9 +331,9 @@ export default function TradeScreen() {
    * codes on Wednesday.
    */
   if (trade && arrivedAgreed.current === null) {
-    arrivedAgreed.current = trade.status === "ACCEPTED" && meetupState(trade) === "agreed";
+    arrivedAgreed.current = trade.status === "ACCEPTED" && meetupState(trade, meetupNow) === "agreed";
   }
-  const agreedNow = !!trade && trade.status === "ACCEPTED" && meetupState(trade) === "agreed";
+  const agreedNow = !!trade && trade.status === "ACCEPTED" && meetupState(trade, meetupNow) === "agreed";
   const handoff =
     !!trade &&
     (trade.status === "CONFIRMING" ||
@@ -339,7 +342,9 @@ export default function TradeScreen() {
       // days early minted the two 15-minute codes. See confirmAtHub().
       // and, since the arrival handshake (7 Nov 2026), only once BOTH traders
       // have said they are at the hub: then either phone opens the codes.
-      (trade.status === "ACCEPTED" && (forceHandoff || (!!trade.arrival?.me && !!trade.arrival?.partner))));
+      (trade.status === "ACCEPTED" &&
+        meetupState(trade, meetupNow) === "agreed" &&
+        (forceHandoff || (!!trade.arrival?.me && !!trade.arrival?.partner))));
 
   /**
    * "Show code" asks first. Opening the code panel ISSUES both codes and they
@@ -478,18 +483,15 @@ export default function TradeScreen() {
   } else if (agreedNow && trade!.meetup) {
     const left = meetupOptions.data?.counters?.yoursLeft;
     const room = suggestRoom(meetupOptions.data?.counters, trade!.meetup);
-    // Once the time has passed a new one is free to suggest; 24 h after it the
-    // server refuses "I'm here" as well (9 Dec 2026).
-    const passed = meetupPlanPassed(trade!.meetup);
-    const stale = meetupPlanExpired(trade!.meetup);
+    // Once the time has passed a new one is free to suggest. A day after it
+    // the state is "expired" and the hub step's Reschedule panel shows instead.
+    const passed = meetupPlanPassed(trade!.meetup.at, meetupNow);
     panel = (
       <MeetupCard
         hub={trade!.meetup.hub.name}
         when={[meetupWhen(new Date(trade!.meetup.at)), trade!.meetup.note].filter(Boolean).join(" · ")}
         detail={
-          stale
-            ? "You missed this meetup. Suggest a new time; it doesn't use up a suggestion."
-            : passed
+          passed
               ? "That time has passed. Tap I'm here if you're meeting now, or suggest a new time for free."
             : room === "none"
               ? "You've used your suggestions. You can still cancel at no cost from ···."
@@ -500,8 +502,10 @@ export default function TradeScreen() {
                 : null
         }
         hereLabel={locating ? "Checking…" : "I'm here"}
-        onHere={locating || stale ? undefined : () => void confirmAtHub(trade!.meetup!.hub)}
-        onSuggest={room === "none" ? undefined : () => router.push(`/trade-meetup?id=${encodeURIComponent(trade!.id)}`)}
+        onHere={locating ? undefined : () => void confirmAtHub(trade!.meetup!.hub)}
+        onSuggest={room === "none" ? undefined : () => showMeetupCounterIntro(
+          () => router.push(`/trade-meetup?id=${encodeURIComponent(trade!.id)}`),
+        )}
       />
     );
   } else if (trade!.status === "ACCEPTED") {

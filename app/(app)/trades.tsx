@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { ApiError } from "../../src/api/client";
-import { buildTradesModel, meetupPlanExpired, meetupPlanPassed, meetupState, useActiveTrades, useTradeHistory, type NeedsItem } from "../../src/api/trades";
+import { buildTradesModel, meetupPlanPassed, meetupState, useActiveTrades, useTradeHistory, type NeedsItem } from "../../src/api/trades";
 import type { ActiveTrade, LiveOffer } from "../../src/api/types";
 import { Splash } from "../../src/components/Splash";
 import { Tappable } from "../../src/components/Tappable";
@@ -55,10 +55,12 @@ export default function TradesScreen() {
   const [tab, setTab] = useState<Tab | null>(null);
   const active = useActiveTrades();
   const history = useTradeHistory();
+  const hasMeetupPlan = (active.data?.trades ?? []).some((t) => t.status === "ACCEPTED" && t.meetup);
+  const meetupMinute = useLiveDerived((now) => Math.floor(now / 60), hasMeetupPlan);
 
   const model = useMemo(
     () => buildTradesModel({ active: active.data, history: history.data }),
-    [active.data, history.data],
+    [active.data, history.data, meetupMinute],
   );
 
   const received = useMemo(
@@ -422,19 +424,10 @@ function nextStep(trade: ActiveTrade, phase?: present.CodePhase): Step {
     const live = (phase ?? (trade.codesLive ? "live" : "expired")) === "live";
     return { trade, title: `Swap codes with ${partner}`, sub: `${plan.hub.name} · ${live ? "codes are open" : "codes ran out"}`, cta: { label: "Show code", href } };
   }
-  // A day after the time, "I'm here" is refused (9 Dec 2026): ask for a new time.
-  if (meetupPlanExpired(plan)) {
-    return {
-      trade,
-      title: `You missed the meetup with ${partner}`,
-      sub: `${plan.hub.name} · ${clockOf(plan.at)} · pick a new time, it's free`,
-      cta: { label: "Pick a new time", href: `/trade-meetup?id=${encodeURIComponent(trade.id)}` },
-    };
-  }
   return {
     trade,
     title: `Meet ${partner} at ${plan.hub.name}`,
-    sub: `For the ${thingOf(trade)} · ${clockOf(plan.at)} · ${meetupPlanPassed(plan) ? "time passed" : "agreed"}`,
+    sub: `For the ${thingOf(trade)} · ${clockOf(plan.at)} · ${meetupPlanPassed(plan.at) ? "time passed" : "agreed"}`,
     cta: { label: "I'm here", href: `${href}&here=1` },
   };
 }
@@ -450,12 +443,12 @@ function needStep(trade: ActiveTrade, item: NeedsItem, phase?: present.CodePhase
     return { trade, title: `${partner} wants to swap for your ${lowerFirst(shortTitle(trade.requestedItem.title))}`, sub: `Swap request · ${short(trade.createdAt)}`, cta: { label: "Review", href } };
   }
   if (trade.status === "CONFIRMING" || (state === "agreed" && plan)) return nextStep(trade, phase);
-  if (state === "yours-to-answer" && plan && meetupPlanPassed(plan)) {
+  if (state === "expired" && plan) {
     return {
       trade,
-      title: `${partner}'s suggested time has passed`,
-      sub: `${plan.hub.name} · ${meetWhen(plan.at)} · ${thing}`,
-      cta: { label: "Pick a new time", href: `/trade-meetup?id=${encodeURIComponent(trade.id)}` },
+      title: `Meetup time passed with ${partner}`,
+      sub: `${plan.hub.name} · ${meetWhen(plan.at)} · reschedule needed`,
+      cta: { label: "Reschedule", href },
     };
   }
   if (state === "yours-to-answer" && plan) {
@@ -471,11 +464,7 @@ function progressStep(trade: ActiveTrade): Step {
   return {
     trade,
     title: `With ${partner} · ${thingOf(trade)}`,
-    sub: plan
-      ? meetupPlanPassed(plan)
-        ? `${plan.hub.name} · your time passed, change it`
-        : `${plan.hub.name} · waiting for ${partner}`
-      : `Waiting for ${partner} to pick a time`,
+    sub: plan ? `${plan.hub.name} · waiting for ${partner}` : `Waiting for ${partner} to pick a time`,
     cta: null,
   };
 }

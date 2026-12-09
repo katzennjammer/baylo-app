@@ -283,6 +283,8 @@ export function ActiveList({ trades }: { trades: ActiveTrade[] }) {
         const tag =
           t.status === "CONFIRMING"
             ? { text: "Swap codes", bg: TAG.yours }
+            : state === "expired"
+              ? { text: "Reschedule meetup", bg: TAG.yours }
             : state === "agreed"
               ? { text: today ? "Meetup today" : "Meetup set", bg: TAG.meet }
               : state === "yours-to-answer"
@@ -296,6 +298,8 @@ export function ActiveList({ trades }: { trades: ActiveTrade[] }) {
         const main: Btn =
           t.status === "CONFIRMING"
             ? { label: "Show code", onPress: () => router.push(href as never), tone: "yellow" }
+            : state === "expired"
+              ? { label: "Reschedule", onPress: () => router.push(href as never), tone: "green" }
             : state === "agreed"
               ? { label: "I'm here", onPress: () => router.push(`${href}&here=1` as never), tone: "yellow" }
               : state === "yours-to-answer"
@@ -309,7 +313,7 @@ export function ActiveList({ trades }: { trades: ActiveTrade[] }) {
             give={give?.image}
             get={get?.image}
             title={`With ${p} · ${lower(short(get?.title ?? "trade"))}`}
-            sub={plan && state !== "agreed" ? `${when} · ${state === "yours-to-answer" ? "your call" : `waiting for ${p}`}` : when}
+            sub={plan && state !== "agreed" ? `${when} · ${state === "expired" ? "time passed · reschedule" : state === "yours-to-answer" ? "your call" : `waiting for ${p}`}` : when}
             onPress={() => router.push(href as never)}
             buttons={[main, { label: "Message", onPress: () => message(router, t.counterparty) }]}
           >

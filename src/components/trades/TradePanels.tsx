@@ -30,6 +30,8 @@ import { consent as consentCopy, replyBy } from "../offer/copy";
 import { color, radius, space, textStyle, type } from "../../theme/tokens";
 import { offerBorder } from "../../theme/offer-tokens";
 import { FailurePopup } from "../FailurePopup";
+import { showMeetupCounterIntro } from "./meetup-counter-intro";
+import { showMeetupExpiredPrompt } from "./meetup-expired-prompt";
 import { Image } from "expo-image";
 import { MASCOT } from "../../media/mascots";
 import { Tappable } from "../Tappable";
@@ -234,6 +236,7 @@ export function HubStepPanel({ trade }: { trade: ActiveTrade }) {
   const you = options.data?.you ?? (trade.direction === "sent" ? "sender" : "receiver");
   const state = meetupStateOf(plan, you);
   const openPicker = () => router.push(`/trade-meetup?id=${encodeURIComponent(trade.id)}`);
+  const suggestAnother = () => showMeetupCounterIntro(openPicker);
 
   if (state === "waiting-on-them" && plan) {
     return (
@@ -253,6 +256,20 @@ export function HubStepPanel({ trade }: { trade: ActiveTrade }) {
     return <AgreedRefresh tradeId={trade.id} line={copy.meetup.where(plan.hub.name, meetupWhen(new Date(plan.at)))} />;
   }
 
+  if (state === "expired" && plan) {
+    const reopen = () => showMeetupExpiredPrompt(partner, openPicker);
+    return (
+      <View style={s.panel}>
+        <Title>Meetup time passed</Title>
+        <Body>
+          The planned time at {plan.hub.name} has passed. Your trade is still active.
+          Pick a new hub and time for {partner} to agree to; this reschedule won&apos;t use a suggestion.
+        </Body>
+        <TradeButton label="Reschedule meetup" onPress={reopen} />
+      </View>
+    );
+  }
+
   if (state === "yours-to-answer" && plan) {
     return (
       <SuggestionCard
@@ -263,7 +280,7 @@ export function HubStepPanel({ trade }: { trade: ActiveTrade }) {
         // Out of suggestions, the fair hub one included (9 Dec 2026): agree
         // or cancel from ···. Before this the button stayed and the two sides
         // could bounce the fair hub back and forth forever.
-        onSuggestAnother={suggestRoom(options.data?.counters, plan) === "none" ? undefined : openPicker}
+        onSuggestAnother={suggestRoom(options.data?.counters, plan) === "none" ? undefined : suggestAnother}
       />
     );
   }
@@ -332,7 +349,7 @@ export function SuggestionCard({
   const qc = useQueryClient();
   const [failure, setFailure] = useState<string | null>(null);
   const [rewardOpen, setRewardOpen] = useState(false);
-  const passed = meetupPlanPassed(plan);
+  const passed = meetupPlanPassed(plan.at);
 
   const agree = () => {
     setFailure(null);

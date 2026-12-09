@@ -18,6 +18,7 @@
  *      while the trade is ACCEPTED, never once the codes are out (CONFIRMING).
  */
 import type { ActiveTrade } from "../src/api/types";
+import { MEETUP_PLAN_GRACE_MS, meetupPlanExpired, meetupState, meetupStateOf } from "../src/api/trades";
 import * as copy from "../src/components/trades/copy";
 import { chatTradeChip, chatTradeFor } from "../src/components/trades/present";
 import {
@@ -165,6 +166,45 @@ function eq<T>(label: string, got: T, want: T) {
   // Decision 3: nothing in the sheet's copy implies a consequence for the other person.
   const words = JSON.stringify(Object.values(copy.help).map((v) => (typeof v === "function" ? v("Aj", "x") : v)));
   eq("no consequence words", /penalt|record|strike|flag|ban|suspend|warning/i.test(words), false);
+}
+
+/* 8. expired meetup handling */
+{
+  const at = "2026-10-18T12:00:00.000Z";
+  const scheduledAt = Date.parse(at);
+  const plan = {
+    at,
+    proposedBy: "sender" as const,
+    agreedAt: at,
+    note: null,
+    hub: {
+      id: "hub",
+      name: "Central Hub",
+      type: "mall",
+      typeLabel: "Mall",
+      address: "",
+      latitude: 0,
+      longitude: 0,
+      city: "",
+      landmark: "",
+      isActive: true,
+    },
+  } satisfies NonNullable<ActiveTrade["meetup"]>;
+  const nowAt = scheduledAt + MEETUP_PLAN_GRACE_MS;
+  eq("not expired just before 24h", meetupPlanExpired(at, nowAt - 1), false);
+  eq("expires at 24h boundary", meetupPlanExpired(at, nowAt), true);
+  eq("state expires at boundary", meetupStateOf(plan, "receiver", nowAt), "expired");
+  eq("state stays agreed just before boundary", meetupStateOf(plan, "receiver", nowAt - 1), "agreed");
+
+  const unanswered = { ...plan, agreedAt: null };
+  eq("unanswered suggestion is live before its time", meetupStateOf(unanswered, "receiver", scheduledAt - 1), "yours-to-answer");
+  eq("unanswered suggestion needs a new time once it passes", meetupStateOf(unanswered, "receiver", scheduledAt), "expired");
+  eq("agreed meetup keeps a day of grace", meetupStateOf(plan, "receiver", scheduledAt + 1), "agreed");
+
+  const accepted = { status: "ACCEPTED", direction: "sent", meetup: plan } as ActiveTrade;
+  eq("accepted meetup expires", meetupState(accepted, nowAt), "expired");
+  const confirming = { status: "CONFIRMING", direction: "sent", meetup: plan } as ActiveTrade;
+  eq("handoff already started is not expired", meetupState(confirming, nowAt), "agreed");
 }
 
 console.log(failures === 0 ? `verify-meetup-chat: all ${checks} checks passed` : `verify-meetup-chat: ${failures} of ${checks} FAILED`);
