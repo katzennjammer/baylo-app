@@ -9,6 +9,7 @@ import {
   TRADES_ACTIVE_KEY,
   useAcceptMeetup,
   useMeetupOptions,
+  suggestRoom,
   type OfferDecided,
 } from "../../api/trades";
 import type { ActiveTrade, LiveOffer, MeetupPlan } from "../../api/types";
@@ -258,7 +259,10 @@ export function HubStepPanel({ trade }: { trade: ActiveTrade }) {
         plan={plan}
         partner={partner}
         shared={!!options.data?.sharedHubIds.includes(plan.hub.id)}
-        onSuggestAnother={openPicker}
+        // Out of suggestions, the fair hub one included (9 Dec 2026): agree
+        // or cancel from ···. Before this the button stayed and the two sides
+        // could bounce the fair hub back and forth forever.
+        onSuggestAnother={suggestRoom(options.data?.counters, plan) === "none" ? undefined : openPicker}
       />
     );
   }
@@ -319,7 +323,8 @@ export function SuggestionCard({
   /** Both listings name the suggested hub: show the safe hub reward chip. */
   shared?: boolean;
   notice?: string | null;
-  onSuggestAnother: () => void;
+  /** Leave out when the viewer has no suggestions left: only Agree shows. */
+  onSuggestAnother?: () => void;
   onAgreed?: () => void;
 }) {
   const accept = useAcceptMeetup(tradeId);
@@ -367,13 +372,18 @@ export function SuggestionCard({
         {plan.note ? <Body>{plan.note}</Body> : null}
       </View>
       <Failure>{failure}</Failure>
+      {onSuggestAnother ? null : (
+        <Body>{`You have used all your suggestions. Agree to meet here, or cancel at no cost from ···.`}</Body>
+      )}
       <View style={s.pair}>
-        <TradeButton
-          label={copy.tradeScreen.suggestAnother}
-          tone="outline"
-          onPress={onSuggestAnother}
-          style={{ flex: 1 }}
-        />
+        {onSuggestAnother ? (
+          <TradeButton
+            label={copy.tradeScreen.suggestAnother}
+            tone="outline"
+            onPress={onSuggestAnother}
+            style={{ flex: 1 }}
+          />
+        ) : null}
         <TradeButton
           label={copy.tradeScreen.agree}
           onPress={agree}

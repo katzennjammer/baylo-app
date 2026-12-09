@@ -9,6 +9,8 @@ import { showDialog } from "../src/components/dialog";
 import {
   planConflictOf,
   replacesOf,
+  meetupPlanExpired,
+  suggestRoom,
   useActiveTrades,
   useCancelTrade,
   useMeetupOptions,
@@ -162,11 +164,18 @@ export default function TradeMeetupScreen() {
   // Sending from here COUNTERS the standing plan when it is the partner's or
   // already agreed. After MAX counters the server only takes the fair hub, so
   // the hub is fixed to it and the screen says why, with a free cancel.
+  //
+  // 9 Dec 2026: the fair hub is ONE last suggestion, not an endless one. Once
+  // it is used too ("none"), this screen only offers Agree and a free cancel.
+  // A plan 24 h past its time is rescheduled free, so it is not a counter.
   const standingNow = basis !== undefined ? basis : plan;
-  const isCounter = !!standingNow && (standingNow.proposedBy !== you || !!standingNow.agreedAt);
+  const isCounter =
+    !!standingNow && !meetupPlanExpired(standingNow) && (standingNow.proposedBy !== you || !!standingNow.agreedAt);
   const counterInfo = options.data?.counters;
   const fair = options.data?.fairHub ?? null;
-  const limitReached = isCounter && counterInfo?.yoursLeft === 0;
+  const room = isCounter ? suggestRoom(counterInfo, standingNow) : "any";
+  const limitReached = room !== "any";
+  const allUsed = room === "none";
   const effectiveHubId = limitReached && fair ? fair.hub.id : (chosenHubId ?? defaultHubId);
   const chosenHub = hubs.find((h) => h.id === effectiveHubId) ?? null;
 
@@ -294,10 +303,14 @@ export default function TradeMeetupScreen() {
               shared={shared.has(conflictPlan.hub.id)}
               notice={copy.picker.alreadySuggested(partner)}
               onAgreed={() => router.back()}
-              onSuggestAnother={() => {
-                setBasis(conflictPlan);
-                setConflictPlan(null);
-              }}
+              onSuggestAnother={
+                suggestRoom(counterInfo, conflictPlan) === "none"
+                  ? undefined
+                  : () => {
+                      setBasis(conflictPlan);
+                      setConflictPlan(null);
+                    }
+              }
             />
           </Gutter>
           {/* The duck in the space below the card (7 Nov 2026), centred. */}
@@ -366,8 +379,22 @@ export default function TradeMeetupScreen() {
 
         <Text style={ms.label}>Where</Text>
         {limitReached ? (
-          <CounterLimitCard partner={partner} max={maxSuggestions} fair={fair} cancelling={cancel.isPending} onCancel={confirmCancel} />
+          <CounterLimitCard partner={partner} max={maxSuggestions} fair={allUsed ? null : fair} allUsed={allUsed} cancelling={cancel.isPending} onCancel={confirmCancel} />
         ) : null}
+        {allUsed && standingNow && id ? (
+          standingNow.agreedAt ? (
+            <Text style={ms.small}>{`You both agreed: ${copy.meetup.where(standingNow.hub.name, meetupWhen(new Date(standingNow.at)))}.`}</Text>
+          ) : (
+            <SuggestionCard
+              tradeId={id}
+              plan={standingNow}
+              partner={partner}
+              shared={shared.has(standingNow.hub.id)}
+              onAgreed={() => router.back()}
+            />
+          )
+        ) : null}
+        {allUsed ? null : (<>
         {(limitReached && chosenHub ? [chosenHub] : hubRows).map((h) => {
           const on = chosenHub?.id === h.id;
           const km = kmTo ? kmTo(h) : null;
@@ -467,6 +494,7 @@ export default function TradeMeetupScreen() {
           cursorColor={rd.green}
           accessibilityLabel="Note, optional"
         />
+        </>)}
       </ScrollView>
 
       <View style={[ms.bar, { paddingBottom: Math.max(16, insets.bottom) }]}>
@@ -477,10 +505,16 @@ export default function TradeMeetupScreen() {
         ) : !gap && chosenHub && chosenWhen ? (
           <Text style={[ms.small, { color: rd.ink, textAlign: "center" }]}>{copy.picker.summary(fullWhen(chosenWhen), chosenHub.name)}</Text>
         ) : null}
-        <Ticket label={propose.isPending ? "Sending…" : gap ? gapLabel(gap) : `Suggest to ${partner}`} onPress={send} disabled={!!gap || propose.isPending} />
-        <Text style={[ms.small, { textAlign: "center" }]}>
-          {`${partner} can agree or suggest another. You each get ${maxSuggestions} suggestions; after that Baylo picks a fair hub between you.`}
-        </Text>
+        {allUsed ? null : (
+          <>
+            <Ticket label={propose.isPending ? "Sending…" : gap ? gapLabel(gap) : `Suggest to ${partner}`} onPress={send} disabled={!!gap || propose.isPending} />
+            <Text style={[ms.small, { textAlign: "center" }]}>
+              {limitReached
+                ? `This is your last suggestion. After it you can only agree or cancel at no cost.`
+                : `${partner} can agree or suggest another. You each get ${maxSuggestions} suggestions, then one last one at a fair hub Baylo picks.`}
+            </Text>
+          </>
+        )}
       </View>
 
       {sheet === "hubs" ? (
@@ -574,12 +608,15 @@ function CounterLimitCard({
   partner,
   max,
   fair,
+  allUsed = false,
   cancelling,
   onCancel,
 }: {
   partner: string;
   max: number;
   fair: { hub: SafeZoneHub; kmFromYours: number | null; kmFromTheirs: number | null } | null;
+  /** The one fair-hub suggestion is used too (9 Dec 2026): agree or cancel. */
+  allUsed?: boolean;
   cancelling: boolean;
   onCancel: () => void;
 }) {
@@ -590,11 +627,13 @@ function CounterLimitCard({
   return (
     <View style={{ borderRadius: 14, borderWidth: 1, borderColor: color.controlLine, backgroundColor: color.inset, padding: 14, gap: 8 }}>
       <Text style={[textStyle(type.detailBody), { color: color.ink, fontFamily: "PublicSans-SemiBold" }]}>
-        {fair ? `Meet in the middle at ${fair.hub.name}` : "Time to settle the meeting"}
+        {allUsed ? "You have used all your suggestions" : fair ? `Meet in the middle at ${fair.hub.name}` : "Time to settle the meeting"}
       </Text>
       <Text style={[textStyle(type.detailBody), { color: color.inkSecondary }]}>
-        {fair
-          ? `You have suggested another place ${max} times. To settle it, Baylo picked the fairest hub for you both.${distances} Pick a time there, or cancel the trade at no cost.`
+        {allUsed
+          ? `Your ${max} suggestions and your one at the fair hub are used up, so the plan stays as it is. Agree to it, or cancel the trade at no cost.`
+          : fair
+          ? `You have suggested another place ${max} times. To settle it, Baylo picked the fairest hub for you both.${distances} Pick a time there for your last suggestion, or cancel the trade at no cost.`
           : `You have suggested another place ${max} times. Agree to the current plan, or cancel the trade at no cost.`}
       </Text>
       <Tappable onPress={onCancel} disabled={cancelling} accessibilityRole="button" accessibilityLabel="Cancel trade at no cost">
