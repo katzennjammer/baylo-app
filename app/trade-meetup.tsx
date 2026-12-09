@@ -9,7 +9,7 @@ import { showDialog } from "../src/components/dialog";
 import {
   planConflictOf,
   replacesOf,
-  meetupPlanExpired,
+  meetupPlanPassed,
   suggestRoom,
   useActiveTrades,
   useCancelTrade,
@@ -167,10 +167,10 @@ export default function TradeMeetupScreen() {
   //
   // 9 Dec 2026: the fair hub is ONE last suggestion, not an endless one. Once
   // it is used too ("none"), this screen only offers Agree and a free cancel.
-  // A plan 24 h past its time is rescheduled free, so it is not a counter.
+  // A plan whose time has passed is rescheduled free, so it is not a counter.
   const standingNow = basis !== undefined ? basis : plan;
   const isCounter =
-    !!standingNow && !meetupPlanExpired(standingNow) && (standingNow.proposedBy !== you || !!standingNow.agreedAt);
+    !!standingNow && !meetupPlanPassed(standingNow) && (standingNow.proposedBy !== you || !!standingNow.agreedAt);
   const counterInfo = options.data?.counters;
   const fair = options.data?.fairHub ?? null;
   const room = isCounter ? suggestRoom(counterInfo, standingNow) : "any";
