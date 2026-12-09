@@ -31,11 +31,11 @@ import { color, radius, space, textStyle, type } from "../../theme/tokens";
 import { offerBorder } from "../../theme/offer-tokens";
 import { FailurePopup } from "../FailurePopup";
 import { showMeetupCounterIntro } from "./meetup-counter-intro";
-import { showMeetupExpiredPrompt } from "./meetup-expired-prompt";
 import { Image } from "expo-image";
 import { MASCOT } from "../../media/mascots";
 import { Tappable } from "../Tappable";
 import { Ticket } from "../paper-kit";
+import { WarningIcon } from "../icons";
 import { rd, rf } from "../../theme/redesign";
 
 /**
@@ -257,17 +257,9 @@ export function HubStepPanel({ trade }: { trade: ActiveTrade }) {
   }
 
   if (state === "expired" && plan) {
-    const reopen = () => showMeetupExpiredPrompt(partner, openPicker);
-    return (
-      <View style={s.panel}>
-        <Title>Meetup time passed</Title>
-        <Body>
-          The planned time at {plan.hub.name} has passed. Your trade is still active.
-          Pick a new hub and time for {partner} to agree to; this reschedule won&apos;t use a suggestion.
-        </Body>
-        <TradeButton label="Reschedule meetup" onPress={reopen} />
-      </View>
-    );
+    // The card already says what happened and that it is free, so the button
+    // goes straight to the picker (the chat card, with less room, still asks).
+    return <MissedMeetupCard plan={plan} partner={partner} onReschedule={openPicker} />;
   }
 
   if (state === "yours-to-answer" && plan) {
@@ -400,7 +392,7 @@ export function SuggestionCard({
       <View style={s.pair}>
         {onSuggestAnother ? (
           <TradeButton
-            label={passed ? "Pick a new time" : copy.tradeScreen.suggestAnother}
+            label={passed ? "Reschedule" : copy.tradeScreen.suggestAnother}
             tone="outline"
             onPress={onSuggestAnother}
             style={{ flex: 1 }}
@@ -417,6 +409,41 @@ export function SuggestionCard({
         )}
       </View>
       {rewardOpen ? <SafeHubRewardSheet onClose={() => setRewardOpen(false)} /> : null}
+    </View>
+  );
+}
+
+/**
+ * A meetup whose time went by (Copilot's reschedule, restyled 9 Dec 2026 as
+ * the agreed meetup card's sibling on the trade screen: same white card and
+ * head strip, a red-tinted head instead of the green check, one ticket).
+ */
+export function MissedMeetupCard({
+  plan,
+  partner,
+  onReschedule,
+}: {
+  plan: MeetupPlan;
+  partner: string;
+  onReschedule: () => void;
+}) {
+  const agreed = !!plan.agreedAt;
+  return (
+    <View style={s.missed}>
+      <View style={s.missedHead}>
+        <WarningIcon size={16} stroke={2.2} color={rd.red} />
+        <Text style={s.missedHeadText}>{agreed ? "You missed this meetup" : "This suggested time has passed"}</Text>
+      </View>
+      <View style={{ paddingHorizontal: 12, paddingVertical: 10, gap: 4 }}>
+        <Text style={s.missedHub}>{plan.hub.name}</Text>
+        <Text style={s.missedWhen}>{meetupWhen(new Date(plan.at))}</Text>
+        <Text style={s.missedNote}>
+          {`Your trade is still on. Pick a new place and time for ${partner} to agree to. It doesn't use up a suggestion.`}
+        </Text>
+      </View>
+      <View style={{ paddingHorizontal: 12, paddingBottom: 12 }}>
+        <Ticket label="Reschedule" onPress={onReschedule} height={42} cutFrom={rd.white} textStyle={{ fontSize: 14.5 }} />
+      </View>
     </View>
   );
 }
@@ -569,6 +596,12 @@ export function FeeNote({ trade }: { trade: ActiveTrade }) {
 
 const s = StyleSheet.create({
   panel: { gap: space.home.tileBody },
+  missed: { backgroundColor: rd.white, borderRadius: 16, overflow: "hidden", shadowColor: "#503c14", shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  missedHead: { backgroundColor: rd.redTrack, paddingVertical: 10, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 8 },
+  missedHeadText: { fontFamily: rf.bold, fontSize: 13.5, color: rd.red },
+  missedHub: { fontFamily: rf.bold, fontSize: 15, color: rd.ink },
+  missedWhen: { fontFamily: rf.regular, fontSize: 13.5, color: rd.muted, textDecorationLine: "line-through" },
+  missedNote: { fontFamily: rf.regular, fontSize: 12.5, color: rd.ink2, lineHeight: 17 },
   pair: { flexDirection: "row", gap: space.browse.searchGap },
   links: {
     flexDirection: "row",
