@@ -585,7 +585,7 @@ export const picker = {
   needHub: "Choose a hub first",
   needDay: "Choose a day",
   needTime: "Choose a time",
-  pastTime: "Choose a time later than now",
+  pastTime: "Choose a time at least 30 minutes from now",
   tooFar: (days: number) => `Choose a day within ${days} days`,
   /** The plain-words line above the button: `Sun 18 Oct, 20:00 at Parkmall`. */
   summary: (when: string, hub: string) => `${when} at ${hub}`,

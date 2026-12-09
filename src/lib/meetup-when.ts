@@ -18,6 +18,16 @@ import { shortDate } from "./gap";
  */
 export const MEETUP_MAX_DAYS_AHEAD = 90;
 
+/**
+ * How soon a suggested meeting may be (9 Dec 2026). MIRRORS the server's
+ * `MIN_LEAD_MS` in the API's meetup route. A time closer than this has
+ * "passed" before the other trader can agree to it, and replacing a passed
+ * time is free, so "now" suggestions could go back and forth forever without
+ * spending a counter. The server refuses them; the picker says so first.
+ */
+export const MEETUP_MIN_LEAD_MINUTES = 30;
+const MIN_LEAD_MS = MEETUP_MIN_LEAD_MINUTES * 60 * 1000;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
@@ -72,7 +82,7 @@ export function meetupGap({
   const at = combine(day, time);
   // Minute precision: the picker has no seconds, so 20:00 chosen at 20:00:40 is "now", not past.
   const thisMinute = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes());
-  if (at.getTime() < thisMinute.getTime()) return "past";
+  if (at.getTime() < thisMinute.getTime() + MIN_LEAD_MS) return "past";
   if (at.getTime() > now.getTime() + MEETUP_MAX_DAYS_AHEAD * DAY_MS) return "tooFar";
   return null;
 }
@@ -86,8 +96,11 @@ export function meetupGap({
 export function pickerStartTime(day: Date | null, now: Date): Date {
   const base = day ?? startOfDay(now);
   const twoPm = new Date(base.getFullYear(), base.getMonth(), base.getDate(), 14, 0);
-  if (twoPm.getTime() > now.getTime()) return twoPm;
-  const nextHour = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1, 0);
+  const soonest = new Date(now.getTime() + MIN_LEAD_MS);
+  if (twoPm.getTime() >= soonest.getTime()) return twoPm;
+  // The first full hour at least MEETUP_MIN_LEAD_MINUTES away.
+  const roundUp = soonest.getMinutes() || soonest.getSeconds() || soonest.getMilliseconds() ? 1 : 0;
+  const nextHour = new Date(soonest.getFullYear(), soonest.getMonth(), soonest.getDate(), soonest.getHours() + roundUp, 0);
   // Past 23:00 the next hour is tomorrow; keep the dial on the chosen day.
   return nextHour.getDate() === base.getDate() ? nextHour : twoPm;
 }
