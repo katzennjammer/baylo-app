@@ -27,6 +27,7 @@ import {
   fullWhen,
   groupHubs,
   meetupGap,
+  MEETUP_MIN_LEAD_MINUTES,
   pickerStartTime,
   startOfDay,
 } from "../src/lib/meetup-when";
@@ -58,7 +59,10 @@ function eq<T>(label: string, got: T, want: T) {
   eq("no time", meetupGap({ hubId: "h", day: today, time: null, now }), "time");
   eq("today, earlier", meetupGap({ hubId: "h", day: today, time: { h: 8, m: 0 }, now }), "past");
   eq("today, a minute ago", meetupGap({ hubId: "h", day: today, time: { h: 19, m: 59 }, now }), "past");
-  eq("today, this minute", meetupGap({ hubId: "h", day: today, time: { h: 20, m: 0 }, now }), null);
+  eq("today, this minute", meetupGap({ hubId: "h", day: today, time: { h: 20, m: 0 }, now }), "past");
+  eq("today, 29 minutes on", meetupGap({ hubId: "h", day: today, time: { h: 20, m: 29 }, now }), "past");
+  eq("today, 30 minutes on", meetupGap({ hubId: "h", day: today, time: { h: 20, m: 30 }, now }), null);
+  eq("min lead mirrors the API", MEETUP_MIN_LEAD_MINUTES, 30);
   eq("today, later", meetupGap({ hubId: "h", day: today, time: { h: 21, m: 0 }, now }), null);
   eq("tomorrow, early", meetupGap({ hubId: "h", day: addDays(today, 1), time: { h: 6, m: 0 }, now }), null);
   eq("yesterday's plan", meetupGap({ hubId: "h", day: addDays(today, -1), time: { h: 22, m: 0 }, now }), "past");
@@ -80,6 +84,8 @@ function eq<T>(label: string, got: T, want: T) {
   eq("evening, today", hm(pickerStartTime(startOfDay(evening), evening)), [18, 21, 0]);
   eq("evening, tomorrow", hm(pickerStartTime(addDays(startOfDay(evening), 1), evening)), [19, 14, 0]);
   eq("no day yet, evening", hm(pickerStartTime(null, evening)), [18, 21, 0]);
+  const twenty40 = new Date(2026, 9, 18, 20, 40);
+  eq("20:40 skips 21:00, which is under 30 min away", hm(pickerStartTime(startOfDay(twenty40), twenty40)), [18, 22, 0]);
   const late = new Date(2026, 9, 18, 23, 20);
   eq("23:20 stays on the day", hm(pickerStartTime(startOfDay(late), late)), [18, 14, 0]);
 }
