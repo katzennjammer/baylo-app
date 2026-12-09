@@ -49,7 +49,7 @@ import {
 import { useTradeLiveness } from "../src/lib/trade-liveness";
 import { color, space, textStyle, type } from "../src/theme/tokens";
 import { MascotEmptyState } from "../src/components/MascotEmptyState";
-import { Ticket, PAPER } from "../src/components/paper-kit";
+import { Ticket, PAPER, NOTE } from "../src/components/paper-kit";
 
 /**
  * The hub picker: "Plan your meetup with Aj" (three-step layout, Oct 2026).
@@ -387,10 +387,17 @@ export default function TradeMeetupScreen() {
         {options.isError ? <TradesErrorPanel onRetry={() => void options.refetch()} /> : null}
 
         <Text style={ms.label}>Where</Text>
-        {expiredPlan ? (
-          <Text style={ms.small}>
-            The previous meetup time passed. Pick a new hub and time for your partner to agree to; this reschedule won&apos;t use a suggestion.
-          </Text>
+        {expiredPlan && plan ? (
+          // Copilot's reschedule note, restyled as the screen's own notice (9 Dec 2026).
+          <View style={ms.notice}>
+            <View style={ms.freePill}>
+              <Text style={ms.freePillText}>Free</Text>
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={ms.noticeTitle}>{`${fullWhen(new Date(plan.at))} has passed`}</Text>
+              <Text style={ms.small}>{`Pick a new place and time for ${partner} to agree to. It doesn't use up a suggestion.`}</Text>
+            </View>
+          </View>
         ) : null}
         {limitReached ? (
           <CounterLimitCard partner={partner} max={maxSuggestions} fair={allUsed ? null : fair} allUsed={allUsed} cancelling={cancel.isPending} onCancel={confirmCancel} />
@@ -608,6 +615,14 @@ const ms = StyleSheet.create({
   pickOn: { backgroundColor: rd.ink, borderColor: rd.ink },
   pickText: { fontFamily: rf.semi, fontSize: 13.5, color: rd.ink },
   note: { borderWidth: 1, borderColor: rd.chipLine, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 12, fontFamily: rf.regular, fontSize: 14, color: rd.ink },
+  notice: { flexDirection: "row", alignItems: "flex-start", gap: 10, backgroundColor: NOTE, borderRadius: 12, padding: 12 },
+  noticeTitle: { fontFamily: rf.bold, fontSize: 13.5, color: rd.ink },
+  freePill: { backgroundColor: rd.green, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2, marginTop: 1 },
+  freePillText: { fontFamily: rf.bold, fontSize: 11, color: rd.white },
+  limit: { backgroundColor: rd.field, borderRadius: 12, padding: 14, gap: 6 },
+  limitTitle: { fontFamily: rf.bold, fontSize: 14.5, color: rd.ink },
+  limitBody: { fontFamily: rf.regular, fontSize: 13, lineHeight: 18, color: rd.ink2 },
+  limitCancel: { fontFamily: rf.bold, fontSize: 13.5, color: rd.red, marginTop: 2 },
   bar: { paddingHorizontal: 16, paddingTop: 10, gap: 6, backgroundColor: PAPER },
   send: { backgroundColor: rd.green, borderRadius: 12, paddingVertical: 14, alignItems: "center" },
   sendText: { fontFamily: rf.bold, fontSize: 16, color: rd.white },
@@ -641,11 +656,11 @@ function CounterLimitCard({
       ? ` It is about ${fair.kmFromYours} km from your hubs and ${fair.kmFromTheirs} km from ${partner}'s.`
       : "";
   return (
-    <View style={{ borderRadius: 14, borderWidth: 1, borderColor: color.controlLine, backgroundColor: color.inset, padding: 14, gap: 8 }}>
-      <Text style={[textStyle(type.detailBody), { color: color.ink, fontFamily: "PublicSans-SemiBold" }]}>
+    <View style={ms.limit}>
+      <Text style={ms.limitTitle}>
         {allUsed ? "You have used all your suggestions" : fair ? `Meet in the middle at ${fair.hub.name}` : "Time to settle the meeting"}
       </Text>
-      <Text style={[textStyle(type.detailBody), { color: color.inkSecondary }]}>
+      <Text style={ms.limitBody}>
         {allUsed
           ? `Your ${max} suggestions and your one at the fair hub are used up, so the plan stays as it is. Agree to it, or cancel the trade at no cost.`
           : fair
@@ -653,7 +668,7 @@ function CounterLimitCard({
           : `You have suggested another place ${max} times. Agree to the current plan, or cancel the trade at no cost.`}
       </Text>
       <Tappable onPress={onCancel} disabled={cancelling} accessibilityRole="button" accessibilityLabel="Cancel trade at no cost">
-        <Text style={[textStyle(type.detailBody), { color: color.urgent, fontFamily: "PublicSans-SemiBold" }]}>
+        <Text style={ms.limitCancel}>
           {cancelling ? "Cancelling…" : "Cancel trade at no cost"}
         </Text>
       </Tappable>
