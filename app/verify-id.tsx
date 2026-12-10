@@ -16,6 +16,7 @@ import { showDialog } from "../src/components/dialog";
 import {
   fetchIdVerification,
   formatSubmittedAt,
+  ID_NUMBER_UNREADABLE,
   submitIdVerification,
   type IdVerificationPayload,
   type IdVerificationState,
@@ -204,6 +205,10 @@ function SubmitForm({
 }) {
   const [idType, setIdType] = useState<string | null>(null);
   const [idNumber, setIdNumber] = useState("");
+  // The number is read off the photo when the server can (10 Dec 2026), so the
+  // box is hidden until the person asks for it or the server could not read it.
+  const numberFromPhoto = payload.numberFromPhoto === true;
+  const [typeNumber, setTypeNumber] = useState(!numberFromPhoto);
   const [image, setImage] = useState<{ uri: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -229,6 +234,9 @@ function SubmitForm({
         e instanceof ApiError
           ? e.message
           : "We could not send that just now. Try again in a moment.";
+      // The number could not be read off the photo: open the box, so a retake
+      // or typing it are both one step away. No attempt was spent.
+      if (e instanceof ApiError && e.meta?.rule === ID_NUMBER_UNREADABLE) setTypeNumber(true);
       // Inline AND a popup: the inline line sits above the button and is easy
       // to miss after the keyboard closes; the popup cannot be missed.
       setError(message);
@@ -268,10 +276,16 @@ function SubmitForm({
     setImage({ uri: asset.uri });
   }
 
-  const ready = !!idType && idNumber.trim().length >= payload.limits.minIdNumberLength && !!image;
+  const typedLength = idNumber.trim().length;
+  const numberTyped = typedLength >= payload.limits.minIdNumberLength;
+  // Left empty is fine when the server reads it off the photo.
+  const numberOk = numberTyped || (numberFromPhoto && typedLength === 0);
+  const ready = !!idType && numberOk && !!image;
 
   const done1 = !!idType;
-  const done2 = idNumber.trim().length >= payload.limits.minIdNumberLength;
+  const done2 = numberTyped;
+  // The photo is step 2 when there is no number box.
+  const photoStep = typeNumber ? 3 : 2;
 
   return (
     <>
@@ -312,9 +326,15 @@ function SubmitForm({
         </View>
       </PaperCard>
 
-      {/* ── 2. number ── */}
+      {/* ── 2. number ── only when it is to be typed. */}
+      {typeNumber ? (
       <PaperCard style={v.card}>
-        <Step n={2} done={done2} title="ID number" hint="As printed. Spaces and dashes don't matter." />
+        <Step
+          n={2}
+          done={done2}
+          title={numberFromPhoto ? "ID number (optional)" : "ID number"}
+          hint={numberFromPhoto ? "We read it from the photo. Type it only if we could not, as printed." : "As printed. Spaces and dashes don't matter."}
+        />
         <TextInput
           value={idNumber}
           onChangeText={setIdNumber}
@@ -326,11 +346,17 @@ function SubmitForm({
           style={v.input}
         />
       </PaperCard>
+      ) : null}
 
       {/* ── 3. photo ── the empty frame is ID-card shaped, so it says what
           goes in it before the hint is read. */}
       <PaperCard style={v.card}>
-        <Step n={3} done={!!image} title="Photo of the ID" hint="Flat, in good light, all four corners in frame." />
+        <Step
+          n={photoStep}
+          done={!!image}
+          title="Photo of the ID"
+          hint={typeNumber ? "Flat, in good light, all four corners in frame." : "Flat, in good light, all four corners in frame and the ID number sharp. We read the number from it."}
+        />
         {image ? (
           <View style={{ marginTop: 12 }}>
             <Image source={{ uri: image.uri }} style={v.photo} resizeMode="cover" />
@@ -372,6 +398,12 @@ function SubmitForm({
           </View>
         )}
       </PaperCard>
+
+      {!typeNumber ? (
+        <Tappable onPress={() => setTypeNumber(true)} accessibilityRole="button" style={v.retake}>
+          <Text style={v.link}>Type the ID number instead</Text>
+        </Tappable>
+      ) : null}
 
       {error ? (
         <View style={[v.warn, { marginTop: 14 }]}>
