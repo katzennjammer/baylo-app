@@ -36,11 +36,17 @@ export function previewDescription(input: {
   valueLeaves: number | null;
   included: readonly string[];
   wanted: string;
+  /**
+   * The description is still the one the photo detection wrote (10 Dec
+   * 2026). It describes the item, not the swap, so the condition, "comes
+   * with" and wants sentences follow it instead of being dropped.
+   */
+  fromPhoto?: boolean;
 }): string {
   const own = input.description.trim();
-  if (own.length >= SHORT_DESCRIPTION) return own;
+  if (own.length >= SHORT_DESCRIPTION && !(input.fromPhoto && own)) return own;
   const title = input.title.trim() || "Your listing";
-  const lines = [own ? `${sentence(title)} ${sentence(own)}` : sentence(title)];
+  const lines = [input.fromPhoto && own ? sentence(own) : own ? `${sentence(title)} ${sentence(own)}` : sentence(title)];
   const cond = CONDITION_LINE[input.condition];
   if (cond) lines.push(cond);
   // Plain sentences, as the server writes them (3 Dec 2026): no category

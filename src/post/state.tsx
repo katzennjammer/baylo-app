@@ -203,6 +203,12 @@ export interface PostState {
   relistOf?: string;
   /** The listing's own words. Optional; the title stands in when empty. */
   description: string;
+  /**
+   * The description the last photo detection wrote (10 Dec 2026), while the
+   * box still holds exactly that. A new photo's answer replaces it; a typed
+   * description is the person's and stays. Absent in older drafts.
+   */
+  descriptionFromPhoto?: string;
   /** "Comes with" (1 Dec 2026): what the owner will bring. Labels, at most 8. */
   included: string[];
 
@@ -469,6 +475,11 @@ export function reduce(s: PostState, a: PostAction): PostState {
  * Drafts saved before the titleEdited flag existed have it undefined, and for
  * those any title is treated as typed, as before.
  */
+/** The description box still holds exactly what the last photo detection wrote. */
+export function photoWroteDescription(s: Pick<PostState, "description" | "descriptionFromPhoto">): boolean {
+  return !!s.descriptionFromPhoto && s.description === s.descriptionFromPhoto;
+}
+
 function keepsTitle(s: PostState): boolean {
   if (s.titleEdited === undefined) return s.title.trim().length > 0;
   return s.titleEdited;
@@ -535,6 +546,7 @@ function step(s: PostState, a: PostAction): PostState {
         ...s,
         detection: { phase: "idle", original: null, slow: false },
         title: keepsTitle(s) ? s.title : "",
+        ...(photoWroteDescription(s) ? { description: "", descriptionFromPhoto: undefined } : {}),
         conditionPrefilled: false,
       };
 
@@ -566,6 +578,14 @@ function step(s: PostState, a: PostAction): PostState {
         // photo: pick a Jollibee meal, remove it, pick a bag, and the name is
         // the bag's. A typed title is the person's and stays.
         title: keepsTitle(s) ? s.title : sentenceCase(a.result.name),
+        // The server's description of the photo (10 Dec 2026), into an empty
+        // box or over the one the last photo wrote; never over typed words.
+        ...(s.description.trim() === "" || photoWroteDescription(s)
+          ? (() => {
+              const d = (a.result.description ?? "").trim().slice(0, DESCRIPTION_MAX);
+              return { description: d, descriptionFromPhoto: d || undefined };
+            })()
+          : {}),
         condition,
         conditionPrefilled: true,
         // Perishable is preselected from the photo, with the amount it could

@@ -5,7 +5,7 @@ import { CATEGORY_LABELS, conditionLabel } from "../../api/post";
 import type { ActingOrg } from "../../api/organizations";
 import { useProfileMe } from "../../api/profile";
 import { bracketLabel, bracketOf } from "../../lib/brackets";
-import { effectiveValue, photoProblem, unitLabel, usePost } from "../../post/state";
+import { effectiveValue, photoProblem, photoWroteDescription, unitLabel, usePost } from "../../post/state";
 import { previewDescription } from "../../post/auto-description";
 import { rd, rf } from "../../theme/redesign";
 import { shortPlace } from "../profile/profile-data";
@@ -50,6 +50,7 @@ export function RdStepReview({ actingShop }: { actingShop?: ActingOrg }) {
         valueLeaves: value,
         included: state.included ?? [],
         wanted: state.wanted,
+        fromPhoto: photoWroteDescription(state),
       });
 
   const previewItem: Item = {

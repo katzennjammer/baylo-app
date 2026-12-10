@@ -50,6 +50,7 @@ import { rd, rf } from "../src/theme/redesign";
 import { PhotoPipelineProvider, usePhotos } from "../src/post/photos";
 import { useValuation } from "../src/post/valuation";
 import { mergeLookingFor } from "../src/post/wanted-keywords";
+import { previewDescription } from "../src/post/auto-description";
 import {
   canAdvance,
   effectiveValue,
@@ -61,6 +62,7 @@ import {
   parseQuantity,
   photoProblem,
   photosReady,
+  photoWroteDescription,
   PostStateProvider,
   usePost,
   valuationTicket,
@@ -569,7 +571,22 @@ function Wizard({ actingShop, ownedShop, onSwitch }: { actingShop?: ActingOrg; o
         // the condition, category, value, "comes with" and wants. Sending the
         // title in its place used to stop that: a title of 20+ characters was
         // saved as the whole description.
-        description: (state.description ?? "").trim(),
+        // A description the photo wrote and the person left as it is (10 Dec
+        // 2026) is sent with the condition, "comes with" and wants sentences
+        // after it, exactly as the review step showed: at 20+ characters the
+        // server keeps a description as sent and would not add them.
+        description: !state.isPerishable && photoWroteDescription(state)
+          ? previewDescription({
+              title: state.title,
+              description: state.description,
+              category: state.category,
+              condition: state.condition,
+              valueLeaves: value,
+              included: state.included ?? [],
+              wanted: state.wanted,
+              fromPhoto: true,
+            })
+          : (state.description ?? "").trim(),
         category: state.category as Category,
         condition: state.condition as Condition,
         valueLeaves: value,

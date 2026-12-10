@@ -339,6 +339,16 @@ export interface IdentifyResult {
   categoryConfidence?: number;
   /** The model's three best categories with their confidence, best first. */
   categoryTop3?: { category: Category; confidence: number }[];
+  /**
+   * A short description of what the photo shows (10 Dec 2026), written by
+   * Claude on the server. Null or absent when it was not written; the box
+   * then stays as it was.
+   */
+  description?: string | null;
+  /** Who wrote `name` and `description`: "claude" or "baylo-model". Absent on older servers. */
+  textBy?: "claude" | "baylo-model";
+  /** Who chose `category`: "baylo-model", or "claude" only when the server's fallback is on. */
+  categoryBy?: "claude" | "baylo-model";
 }
 
 /**
