@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -206,13 +206,17 @@ function SubmitForm({
   const [idType, setIdType] = useState<string | null>(null);
   const [idNumber, setIdNumber] = useState("");
   // The number is read off the photo when the server can (10 Dec 2026), so the
-  // box is hidden until the person asks for it or the server could not read it.
+  // box is hidden until the server says it could not read it. There is no
+  // "type it instead" link up front (10 Dec 2026): offered before any photo,
+  // it read as a way around the photo, which it never is (the photo is always
+  // required and still checked for the name and birth date).
   const numberFromPhoto = payload.numberFromPhoto === true;
   // Derived, not stored: the box follows the LATEST server answer. Seeding a
   // state from it once kept the box open when the screen first rendered from a
   // cached answer of an older server and the fresh one said otherwise.
-  const [askedToType, setAskedToType] = useState(false);
-  const typeNumber = !numberFromPhoto || askedToType;
+  const [couldNotRead, setCouldNotRead] = useState(false);
+  const typeNumber = !numberFromPhoto || couldNotRead;
+  const numberInput = useRef<TextInput>(null);
   const [image, setImage] = useState<{ uri: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -238,12 +242,24 @@ function SubmitForm({
         e instanceof ApiError
           ? e.message
           : "We could not send that just now. Try again in a moment.";
-      // The number could not be read off the photo: open the box, so a retake
-      // or typing it are both one step away. No attempt was spent.
-      if (e instanceof ApiError && e.meta?.rule === ID_NUMBER_UNREADABLE) setAskedToType(true);
       // Inline AND a popup: the inline line sits above the button and is easy
       // to miss after the keyboard closes; the popup cannot be missed.
       setError(message);
+      // The number could not be read off the photo: open the box, and the
+      // popup offers both ways on, a retake or typing it. No attempt was spent.
+      if (e instanceof ApiError && e.meta?.rule === ID_NUMBER_UNREADABLE) {
+        setCouldNotRead(true);
+        showDialog(
+          "We could not read the ID number",
+          "No attempt was used. Retake the photo with the whole card in frame and the number sharp, or type the number as printed. Your photo is still checked either way.",
+          [
+            { text: "Retake", onPress: () => void pick("camera") },
+            { text: "Type it", onPress: () => setTimeout(() => numberInput.current?.focus(), 50) },
+          ],
+          { pose: "worry" },
+        );
+        return;
+      }
       showDialog("Your ID was not sent", message, [{ text: "Got it" }], { pose: "worry" });
     },
   });
@@ -336,10 +352,11 @@ function SubmitForm({
         <Step
           n={2}
           done={done2}
-          title={numberFromPhoto ? "ID number (optional)" : "ID number"}
-          hint={numberFromPhoto ? "We read it from the photo. Type it only if we could not, as printed." : "As printed. Spaces and dashes don't matter."}
+          title="ID number"
+          hint={numberFromPhoto ? "We could not read it on your photo. Type it as printed, or retake the photo and leave this empty." : "As printed. Spaces and dashes don't matter."}
         />
         <TextInput
+          ref={numberInput}
           value={idNumber}
           onChangeText={setIdNumber}
           autoCapitalize="characters"
@@ -402,12 +419,6 @@ function SubmitForm({
           </View>
         )}
       </PaperCard>
-
-      {!typeNumber ? (
-        <Tappable onPress={() => setAskedToType(true)} accessibilityRole="button" style={v.retake}>
-          <Text style={v.link}>Type the ID number instead</Text>
-        </Tappable>
-      ) : null}
 
       {error ? (
         <View style={[v.warn, { marginTop: 14 }]}>
