@@ -141,8 +141,11 @@ export default function EditProfileScreen() {
         // An empty string REMOVES the photo: the server stores it as null.
         // `coverUrl` the same way: only when set, or "" to remove one. Left out
         // when the server never sent the field (an older server).
+        // `name` only when it changed. The server refuses a NEW name once an
+        // ID is sent (see `nameLocked`), and leaving an unchanged one out keeps
+        // a bio or photo save from tripping over a name rule it never touched.
         body: JSON.stringify({
-          name,
+          ...(name.trim() !== data.user.name ? { name } : {}),
           bio,
           location,
           ...(avatar ? { avatar } : data?.user.avatar ? { avatar: "" } : {}),
@@ -174,6 +177,12 @@ export default function EditProfileScreen() {
 
   const disabled = !data || saving || uploadingAvatar || uploadingCover || !name.trim();
   const idVerified = data?.idVerification.verified ?? false;
+  // The name is the one the ID is checked against, so once an ID is sent
+  // (under review) or approved it is locked, here and on the server
+  // (PATCH /api/user answers NAME_LOCKED_BY_ID). A rejected ID does not lock
+  // it: fixing the name is how a name mismatch is put right.
+  const idStatus = data?.idVerification.latest?.status;
+  const nameLocked = idStatus === "PENDING" || idStatus === "APPROVED";
   const steps = [!!avatar, !!bio.trim(), !!city.trim()];
   const done = steps.filter(Boolean).length;
   const reward = data?.tasks?.items.find((t) => /PROFILE/i.test(t.task))?.reward ?? null;
@@ -262,7 +271,13 @@ export default function EditProfileScreen() {
       <View style={s.section}>
         <Text style={s.sectionTitle}>About you</Text>
         <View style={s.card}>
-          <Field label="Name" value={name} onChangeText={setName} />
+          <Field
+            label="Name"
+            value={name}
+            onChangeText={setName}
+            locked={nameLocked}
+            hint={nameLocked ? `Locked because you ${idStatus === "PENDING" ? "sent" : "verified"} your ID, so it always matches it. Your date of birth is locked too. Contact support to correct either.` : undefined}
+          />
           <Field label="Bio" value={bio} onChangeText={setBio} multiline maxLength={MAX_BIO} />
           <Field label="City" value={city} onChangeText={setCity} />
           <Field label="Barangay" value={barangay} onChangeText={setBarangay} last />
@@ -298,24 +313,28 @@ const MAX_BIO = 1000;
  * One line of "About you": its label, then the value in a dashed paper
  * field, typed in place. Tapping anywhere on the row starts typing.
  */
-function Field({ label, value, onChangeText, multiline = false, maxLength, last = false }: { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; maxLength?: number; last?: boolean }) {
+function Field({ label, value, onChangeText, multiline = false, maxLength, last = false, locked = false, hint }: { label: string; value: string; onChangeText: (value: string) => void; multiline?: boolean; maxLength?: number; last?: boolean; locked?: boolean; hint?: string }) {
   const ref = useRef<TextInput>(null);
   return (
-    <Tappable onPress={() => ref.current?.focus()} accessibilityRole="none" style={[s.field, !last && s.fieldLine]}>
-      <Text style={s.label}>{label}</Text>
-      <View style={s.fieldBox}>
+    <Tappable onPress={() => { if (!locked) ref.current?.focus(); }} accessibilityRole="none" style={[s.field, !last && s.fieldLine]}>
+      <Text style={s.label}>{locked ? `${label} · locked` : label}</Text>
+      <View style={[s.fieldBox, locked && s.fieldBoxLocked]}>
         <TextInput
           ref={ref}
           value={value}
           onChangeText={onChangeText}
+          editable={!locked}
           multiline={multiline}
           maxLength={maxLength}
-          style={s.input}
+          style={[s.input, locked && s.inputLocked]}
           placeholder={`Add your ${label.toLowerCase()}`}
           placeholderTextColor={rd.muted}
           accessibilityLabel={label}
+          accessibilityHint={hint}
+          accessibilityState={{ disabled: locked }}
         />
       </View>
+      {hint ? <Text style={s.hint}>{hint}</Text> : null}
     </Tappable>
   );
 }
@@ -363,6 +382,9 @@ const s = StyleSheet.create({
   label: { fontFamily: rf.bold, fontSize: 10.5, letterSpacing: 1, textTransform: "uppercase", color: "#8a8f85" },
   fieldBox: { marginTop: 4, borderWidth: 1.5, borderStyle: "dashed", borderColor: DASH, borderRadius: 8, backgroundColor: FIELD, paddingHorizontal: 10, paddingVertical: 7 },
   input: { fontFamily: rf.regular, fontSize: 15, color: rd.ink, padding: 0, textAlignVertical: "top" },
+  fieldBoxLocked: { borderStyle: "solid", borderColor: rd.lineSoft, backgroundColor: rd.lineSoft },
+  inputLocked: { color: rd.muted },
+  hint: { marginTop: 5, fontFamily: rf.regular, fontSize: 12, lineHeight: 16, color: rd.muted },
   idRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
   idIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: rd.lineSoft, alignItems: "center", justifyContent: "center" },
   idIconOn: { borderRadius: 17, backgroundColor: "#e3eefc" },
