@@ -208,7 +208,11 @@ function SubmitForm({
   // The number is read off the photo when the server can (10 Dec 2026), so the
   // box is hidden until the person asks for it or the server could not read it.
   const numberFromPhoto = payload.numberFromPhoto === true;
-  const [typeNumber, setTypeNumber] = useState(!numberFromPhoto);
+  // Derived, not stored: the box follows the LATEST server answer. Seeding a
+  // state from it once kept the box open when the screen first rendered from a
+  // cached answer of an older server and the fresh one said otherwise.
+  const [askedToType, setAskedToType] = useState(false);
+  const typeNumber = !numberFromPhoto || askedToType;
   const [image, setImage] = useState<{ uri: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -236,7 +240,7 @@ function SubmitForm({
           : "We could not send that just now. Try again in a moment.";
       // The number could not be read off the photo: open the box, so a retake
       // or typing it are both one step away. No attempt was spent.
-      if (e instanceof ApiError && e.meta?.rule === ID_NUMBER_UNREADABLE) setTypeNumber(true);
+      if (e instanceof ApiError && e.meta?.rule === ID_NUMBER_UNREADABLE) setAskedToType(true);
       // Inline AND a popup: the inline line sits above the button and is easy
       // to miss after the keyboard closes; the popup cannot be missed.
       setError(message);
@@ -400,7 +404,7 @@ function SubmitForm({
       </PaperCard>
 
       {!typeNumber ? (
-        <Tappable onPress={() => setTypeNumber(true)} accessibilityRole="button" style={v.retake}>
+        <Tappable onPress={() => setAskedToType(true)} accessibilityRole="button" style={v.retake}>
           <Text style={v.link}>Type the ID number instead</Text>
         </Tappable>
       ) : null}
