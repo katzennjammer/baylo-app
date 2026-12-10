@@ -772,11 +772,19 @@ export interface CreatedItem {
  * short (see src/post/auto-description.ts for the preview of it).
  */
 export async function createItem(input: CreateItemInput): Promise<CreatedItem> {
-  const res = await request("/api/items", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(input),
-  });
+  // 60 s, not the 30 s default (10 Dec 2026): on a slow connection the post
+  // went through while the app had already given up and said "try again",
+  // and the retry made a second listing. The server now also answers a repeat
+  // of the same post (same first photo, 15 minutes) with the listing it made.
+  const res = await request(
+    "/api/items",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    },
+    { timeoutMs: 60_000 },
+  );
   if (!res.ok) return legacyFailure(res, "We could not post this just now.");
   return readJson<CreatedItem>(res, "/api/items");
 }
