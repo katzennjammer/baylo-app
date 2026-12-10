@@ -73,6 +73,12 @@ export interface IdVerificationPayload extends IdVerificationState {
    */
   idTypes: IdTypeOption[];
   rejectionReasons: IdTypeOption[];
+  /**
+   * True when the server reads the ID number off the photo, so the person only
+   * picks the type and sends the photo (10 Dec 2026). Absent from an older
+   * server, and false while its automatic check is off: then it must be typed.
+   */
+  numberFromPhoto?: boolean;
   limits: {
     maxAttempts: number;
     maxImageBytes: number;
@@ -105,6 +111,7 @@ export async function fetchIdVerification(): Promise<IdVerificationPayload> {
 
 export interface SubmitIdInput {
   idType: string;
+  /** Empty: left out, and the server reads it off the photo (`numberFromPhoto`). */
   idNumber: string;
   /** A local file URI from the camera or the picker. */
   imageUri: string;
@@ -141,7 +148,7 @@ export async function submitIdVerification(input: SubmitIdInput): Promise<IdVeri
   const image = await prepareImage(input.imageUri, "document");
   const form = new FormData();
   form.append("idType", input.idType);
-  form.append("idNumber", input.idNumber);
+  if (input.idNumber) form.append("idNumber", input.idNumber);
   form.append("file", {
     uri: image.uri,
     name: "id.jpg",
@@ -153,6 +160,7 @@ export async function submitIdVerification(input: SubmitIdInput): Promise<IdVeri
   const body = (await res.json().catch(() => null)) as {
     data: IdVerificationState | null;
     error: { code: string; message: string } | null;
+    meta?: Record<string, unknown>;
   } | null;
 
   if (!res.ok || !body?.data) {
@@ -164,6 +172,9 @@ export async function submitIdVerification(input: SubmitIdInput): Promise<IdVeri
       body?.error?.message ?? "We could not send that just now.",
       [],
       retryAfter !== null && Number.isFinite(retryAfter) ? retryAfter : null,
+      // `meta.rule` says which refusal it was; the form reads
+      // ID_NUMBER_UNREADABLE off it to ask for the number to be typed.
+      body?.meta ?? {},
     );
   }
   return body.data;
@@ -187,6 +198,9 @@ export async function submitIdVerification(input: SubmitIdInput): Promise<IdVeri
  * send the person to /verify-id rather than showing a generic error.
  */
 export const ID_VERIFICATION_REQUIRED = "ID_VERIFICATION_REQUIRED";
+
+/** The server could not read the ID number off the photo: retake, or type it. */
+export const ID_NUMBER_UNREADABLE = "ID_NUMBER_UNREADABLE";
 
 export function isIdGateError(e: unknown): boolean {
   if (!(e instanceof ApiError) || e.status !== 403) return false;
