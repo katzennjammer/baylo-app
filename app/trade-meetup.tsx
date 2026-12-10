@@ -183,7 +183,10 @@ export default function TradeMeetupScreen() {
   const fair = options.data?.fairHub ?? null;
   const room = isCounter ? suggestRoom(counterInfo, standingNow) : "any";
   const limitReached = room !== "any";
-  const allUsed = room === "none";
+  // No fair hub can be worked out (neither listing has a hub or an area): the
+  // server takes no suggestion then, so the screen offers Agree and cancel
+  // instead of a Send that is always refused (10 Dec 2026).
+  const allUsed = room === "none" || (room === "fairOnly" && !!options.data && !fair);
   const effectiveHubId = limitReached && fair ? fair.hub.id : (chosenHubId ?? defaultHubId);
   const chosenHub = hubs.find((h) => h.id === effectiveHubId) ?? null;
 
@@ -251,7 +254,8 @@ export default function TradeMeetupScreen() {
     if (e instanceof ApiError) {
       const rule = (e.meta as { rule?: string } | undefined)?.rule;
       setFailure(rule === "SAFEZONE_HUB_CLOSED" ? copy.meetup.hubClosed : e.message);
-      if (rule) setHubId(null);
+      // Too soon to change your own suggestion again: the choice stays as it is.
+      if (rule && rule !== "MEETUP_CHANGE_TOO_SOON") setHubId(null);
       if (rule === "SAFEZONE_HUB_INVALID" || rule === "MEETUP_COUNTER_LIMIT") void options.refetch();
       return;
     }
@@ -400,7 +404,7 @@ export default function TradeMeetupScreen() {
           </View>
         ) : null}
         {limitReached ? (
-          <CounterLimitCard partner={partner} max={maxSuggestions} fair={allUsed ? null : fair} allUsed={allUsed} cancelling={cancel.isPending} onCancel={confirmCancel} />
+          <CounterLimitCard partner={partner} max={maxSuggestions} fair={allUsed ? null : fair} allUsed={room === "none"} cancelling={cancel.isPending} onCancel={confirmCancel} />
         ) : null}
         {allUsed && standingNow && id ? (
           standingNow.agreedAt ? (
@@ -457,7 +461,7 @@ export default function TradeMeetupScreen() {
         {isCounter && counterInfo && !limitReached ? (
           <Text style={ms.small}>
             {counterInfo.yoursLeft === 1
-              ? "This is your last chance to suggest another place; after it, Baylo picks the fairest hub for you both."
+              ? "This is your last free choice of place. After it you get one more suggestion, at the fairest hub for you both, and then you can only agree or cancel."
               : `You can suggest another place ${counterInfo.yoursLeft} more times.`}
           </Text>
         ) : null}

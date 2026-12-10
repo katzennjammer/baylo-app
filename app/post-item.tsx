@@ -708,7 +708,10 @@ function Wizard({ actingShop, ownedShop, onSwitch }: { actingShop?: ActingOrg; o
         type: "post/fail",
         message:
           e instanceof ApiError && e.status === 0
-            ? "No connection. We saved your draft — try again once you are back online."
+            ? // The post may have gone through before the connection gave
+              // out (10 Dec 2026). Posting again is safe: the server answers a
+              // repeat of the same post with the listing it already made.
+              "The connection is slow, so we could not tell if it posted. Your draft is safe. Tap Post again: if it already went through, you will not get a second copy."
             : // A 4xx is the server refusing THIS listing for a stated reason
               // ("Choose how long you can trade this within"). "Try again in a
               // moment" would send them to repeat the same refusal; the
