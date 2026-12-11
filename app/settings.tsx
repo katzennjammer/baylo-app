@@ -349,7 +349,7 @@ function idStatusLine(status: IdVerificationStatus | undefined, verified: boolea
     case "rejected":
       return "Not approved. Tap to see why and try again";
     case "exhausted":
-      return "Not approved. Contact support";
+      return "Not approved. Try again in a few days";
     default:
       return "Needed to post items";
   }

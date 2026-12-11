@@ -22,6 +22,7 @@ import {
   fetchIdVerification,
   formatSubmittedAt,
   isIdGateError,
+  nextTryText,
   type IdVerificationPayload,
 } from "../src/api/id-verification";
 import { isValuationTicketInvalid, useCreateItem, type Category, type Condition, type CreatedItem } from "../src/api/post";
@@ -380,7 +381,7 @@ function IdGatePrompt({ state }: { state: IdVerificationPayload }) {
       : state.status === "exhausted"
         ? {
             title: "No attempts left",
-            body: `Your ID was not approved after ${state.maxAttempts} attempts. To go further you will need to talk to a person — email support and mention this account.`,
+            body: `Your ID was not approved after ${state.maxAttempts} attempts. ${nextTryText(state.nextAttemptAt)} A different type of ID, or a sharper photo in good light, usually works.`,
             cta: "See the details",
           }
         : state.status === "rejected"
