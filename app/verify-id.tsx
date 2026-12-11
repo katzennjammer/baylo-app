@@ -130,16 +130,10 @@ export default function VerifyIdScreen() {
               setJustApproved(true);
               // Straight to "You are verified", without waiting for the refetch.
               qc.setQueryData<IdVerificationPayload>(["id-verification"], (old) => (old ? { ...old, ...result } : old));
-            } else if (result.status === "rejected" || result.status === "exhausted") {
-              // Stay on this screen: the form redraws in its "try again"
-              // state with the fix written under it.
-              showDialog(
-                "We couldn't approve this ID",
-                result.latest?.rejectionFix ?? "Check the photo and the number, then try again.",
-                [{ text: "Got it" }],
-                { pose: "worry" },
-              );
             }
+            // Refused: the form shows its own popup with the reason and a way
+            // to fix it (see showRejection below), since only the form can
+            // reopen the camera or clear the ID type.
             // Pending (the last attempt, or the check could not run): the
             // query refetch above redraws this screen as the "being
             // reviewed" duck, so the person sees where it went.
@@ -195,6 +189,48 @@ function Exhausted({ payload }: { payload: IdVerificationPayload }) {
   );
 }
 
+/* ─────────────────────────── the refusal popup ──────────────────────── */
+
+/**
+ * What the automatic check found, per reason (11 Dec 2026): a title that names
+ * the cause, the server's own sentence on how to fix it, the tries left, and a
+ * button that starts the fix. It used to be one "We couldn't approve this ID"
+ * for every reason.
+ */
+const REJECTION_TITLE: Record<string, string> = {
+  blurry_photo: "We couldn't read your ID",
+  name_mismatch: "This ID doesn't match your account",
+  expired_id: "This ID has expired",
+  wrong_document_type: "We don't accept this kind of ID",
+  not_government_id: "This isn't a government ID",
+  number_mismatch: "The ID number doesn't match",
+  underage: "Baylo is for 18 and over",
+};
+
+function showRejection(
+  result: IdVerificationState,
+  act: { retake: () => void; otherId: () => void; editName: () => void },
+) {
+  const reason = result.latest?.rejectionReason ?? "";
+  const title = REJECTION_TITLE[reason] ?? "We couldn't approve this ID";
+  const fix = result.latest?.rejectionFix ?? "Check the photo, then try again.";
+  if (result.status === "exhausted") {
+    showDialog(title, `${fix}\n\nThat was your last try for now. ${nextTryText(result.nextAttemptAt)}`, [{ text: "Got it" }], { pose: "worry" });
+    return;
+  }
+  const left = result.attemptsRemaining;
+  const tries = `${left} of ${result.maxAttempts} ${left === 1 ? "try" : "tries"} left this week.`;
+  const fixButton =
+    reason === "blurry_photo" || reason === "number_mismatch"
+      ? { text: "Retake photo", onPress: act.retake }
+      : reason === "name_mismatch"
+        ? { text: "Check my name", onPress: act.editName }
+        : reason === "expired_id" || reason === "wrong_document_type" || reason === "not_government_id"
+          ? { text: "Use another ID", onPress: act.otherId }
+          : null;
+  showDialog(title, `${fix}\n\n${tries}`, fixButton ? [fixButton, { text: "Close" }] : [{ text: "Got it" }], { pose: "worry" });
+}
+
 /* ────────────────────────────── the form ────────────────────────────── */
 
 function SubmitForm({
@@ -220,6 +256,7 @@ function SubmitForm({
   const numberInput = useRef<TextInput>(null);
   const [image, setImage] = useState<{ uri: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
 
   const rejected = payload.status === "rejected";
 
@@ -233,6 +270,17 @@ function SubmitForm({
     onSuccess: (result) => {
       setError(null);
       onSubmitted(result);
+      if (result.status === "rejected" || result.status === "exhausted") {
+        showRejection(result, {
+          retake: () => void pick("camera"),
+          otherId: () => {
+            setIdType(null);
+            setImage(null);
+            setIdNumber("");
+          },
+          editName: () => router.push("/edit-profile"),
+        });
+      }
     },
     onError: (e) => {
       // The server's message is shown verbatim. It is the one that knows
