@@ -198,11 +198,12 @@ function Exhausted({ payload }: { payload: IdVerificationPayload }) {
  * for every reason.
  */
 const REJECTION_TITLE: Record<string, string> = {
+  // Also a screenshot, a photo of a screen or a typed page (11 Dec 2026).
   blurry_photo: "We couldn't read your ID",
   name_mismatch: "This ID doesn't match your account",
   expired_id: "This ID has expired",
   wrong_document_type: "We don't accept this kind of ID",
-  not_government_id: "This isn't a government ID",
+  not_government_id: "We need a photo of your real ID",
   number_mismatch: "The ID number doesn't match",
   underage: "Baylo is for 18 and over",
 };
@@ -225,9 +226,11 @@ function showRejection(
       ? { text: "Retake photo", onPress: act.retake }
       : reason === "name_mismatch"
         ? { text: "Check my name", onPress: act.editName }
-        : reason === "expired_id" || reason === "wrong_document_type" || reason === "not_government_id"
-          ? { text: "Use another ID", onPress: act.otherId }
-          : null;
+        : reason === "not_government_id"
+          ? { text: "Take a new photo", onPress: act.retake }
+          : reason === "expired_id" || reason === "wrong_document_type"
+            ? { text: "Use another ID", onPress: act.otherId }
+            : null;
   showDialog(title, `${fix}\n\n${tries}`, fixButton ? [fixButton, { text: "Close" }] : [{ text: "Got it" }], { pose: "worry" });
 }
 
@@ -313,29 +316,19 @@ function SubmitForm({
     },
   });
 
-  async function pick(from: "camera" | "library") {
+  // CAMERA ONLY (11 Dec 2026). The gallery let a file made on a computer (a
+  // typed "ID", a screenshot, an edited image) be sent as if photographed; an
+  // audit showed typed fakes passing the text checks. A live photo of the
+  // card is also what the server's physical-card check expects.
+  async function pick(_from: "camera") {
     setError(null);
-    const perm =
-      from === "camera"
-        ? await ImagePicker.requestCameraPermissionsAsync()
-        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
     if (!perm.granted) {
-      setError(
-        from === "camera"
-          ? "Baylo needs camera access to take a photo of your ID. Turn it on in Settings."
-          : "Baylo needs photo access to attach an ID. Turn it on in Settings.",
-      );
+      setError("Baylo needs camera access to take a photo of your ID. Turn it on in Settings.");
       return;
     }
 
-    const result =
-      from === "camera"
-        ? await ImagePicker.launchCameraAsync({ quality: 0.85, exif: false })
-        : await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ["images"],
-            quality: 0.85,
-            exif: false,
-          });
+    const result = await ImagePicker.launchCameraAsync({ quality: 0.85, exif: false });
 
     if (result.canceled || !result.assets?.[0]) return;
     const asset = result.assets[0];
@@ -452,15 +445,6 @@ function SubmitForm({
                 cutFrom={FIELD}
                 icon={<RdCamera size={18} color={rd.white} />}
                 onPress={() => pick("camera")}
-                style={{ flex: 1 }}
-                textStyle={{ fontSize: 15 }}
-              />
-              <Ticket
-                label="From gallery"
-                tone="white"
-                height={48}
-                cutFrom={FIELD}
-                onPress={() => pick("library")}
                 style={{ flex: 1 }}
                 textStyle={{ fontSize: 15 }}
               />
