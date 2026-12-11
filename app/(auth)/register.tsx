@@ -814,9 +814,9 @@ function CheckYourEmail({ state, shop }: { state: PendingSignup; shop: boolean }
 
         {shop ? (
           <View style={{ flexDirection: "row", gap: 10, alignItems: "center", backgroundColor: "#fff", borderRadius: 12, padding: 12, borderWidth: 2, borderStyle: "dashed", borderColor: "#e0c9f5" }}>
-            <Stamp label="UNDER REVIEW" color={PURPLE} />
+            <Stamp label="NEXT STEP" color={PURPLE} />
             <Text style={{ flex: 1, fontFamily: rf.regular, fontSize: 12.5, lineHeight: 17, color: rd.ink }}>
-              Your shop shows &ldquo;Under review&rdquo; until Baylo checks your DTI or permit.
+              To post as your shop, verify your ID, then register the shop from Settings with your DTI or SEC certificate.
             </Text>
           </View>
         ) : null}

@@ -91,6 +91,14 @@ export interface BusinessCategoryOption {
 export interface OrganizationsPayload {
   organizations: ActingOrg[];
   businessCategories: BusinessCategoryOption[];
+  /**
+   * Whether this person's own ID is verified (11 Dec 2026). A shop is
+   * checked against its owner's verified ID, so the form asks for that first.
+   * Absent from an older server.
+   */
+  ownerIdVerified?: boolean;
+  /** The certificate is checked automatically when sent. False: an admin reviews it. */
+  autoCheck?: boolean;
   limits: { maxNameLength: number; maxImageBytes: number; maxDtiLength?: number };
 }
 
@@ -158,8 +166,10 @@ export interface CreatedOrganization {
   name: string;
   verificationStatus: OrgVerificationStatus;
   verified: boolean;
-  /** The server's own sentence about what PENDING means. Shown verbatim. */
+  /** The server's own sentence about the shop's state. Shown verbatim. */
   notice: string;
+  /** Welcome points paid to the shop when it was verified on the spot. */
+  welcomeLeaves?: number;
 }
 
 /**

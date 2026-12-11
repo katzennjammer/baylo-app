@@ -260,6 +260,7 @@ export default function PostItemRoute() {
  * a verified ID there is no way out to offer, and `onPostAsMyself` is null.
  */
 function OrgGatePrompt({ shop, message, onPostAsMyself }: { shop: ActingOrg; message: string; onPostAsMyself: (() => void) | null }) {
+  const router = useRouter();
   const pending = shop.postingRefusal?.code === "ORG_VERIFICATION_PENDING";
   return (
     <GateFrame title={pending ? "Your business is under review" : `${shop.name} was not approved`} body={message}>
@@ -271,6 +272,8 @@ function OrgGatePrompt({ shop, message, onPostAsMyself }: { shop: ActingOrg; mes
       ) : (
         <GateNote>Everything else stays open: browsing, searching, messaging, and accepting a trade someone offers you.</GateNote>
       )}
+      {/* 11 Dec 2026: sending the certificate again re-checks this shop at once. */}
+      <TextButton label="Send my certificate again" onPress={() => router.push("/register-shop")} style={{ marginTop: 12 }} />
     </GateFrame>
   );
 }
@@ -302,7 +305,7 @@ function FinishBusinessPrompt() {
   return (
     <GateFrame
       title="Finish your business verification"
-      body="Your account was set up for an Organization / MSME. Businesses verify with their DTI registration number and a business document, not a personal ID. Add them to post as your shop; a person reviews them, usually within a day."
+      body="Your account was set up for an Organization / MSME. To post as your shop, verify your own ID, then send a photo of your DTI or SEC certificate. Both are checked automatically, in about a minute."
     >
       <GateNote>Everything else stays open: browsing, searching, messaging, and accepting a trade someone offers you.</GateNote>
       <PrimaryButton label="Add business details" onPress={() => router.push("/register-shop")} style={{ marginTop: 28 }} />
@@ -417,19 +420,8 @@ function IdGatePrompt({ state }: { state: IdVerificationPayload }) {
         body={copy.body}
         // Being reviewed: nothing to do but wait, so the button just closes.
         cta={{ label: copy.cta, onPress: () => (state.status === "pending" ? router.back() : router.push("/verify-id")) }}
-        secondary={
-          // An MSME verifies with business documents, never this screen. The
-          // phone may not know this account signed up as one (a reinstall, a
-          // second phone; see src/auth/signup-kind.ts), so the door is here
-          // too -- only before any personal ID has been sent.
-          state.status === "unverified" && !state.latest ? (
-            <TextButton
-              label="Posting for a business? Register it instead"
-              onPress={() => router.push("/register-shop")}
-              style={{ marginTop: 8 }}
-            />
-          ) : null
-        }
+        // No "register a business instead" door here any more (11 Dec 2026):
+        // a shop's owner verifies this same personal ID first.
       />
     </IdPaperScreen>
   );
