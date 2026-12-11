@@ -220,7 +220,7 @@ function showRejection(
     return;
   }
   const left = result.attemptsRemaining;
-  const tries = `${left} of ${result.maxAttempts} ${left === 1 ? "try" : "tries"} left this week.`;
+  const tries = `${left} of ${result.maxAttempts} tries left this week.`;
   const fixButton =
     reason === "blurry_photo" || reason === "number_mismatch"
       ? { text: "Retake photo", onPress: act.retake }
