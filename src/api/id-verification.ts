@@ -54,7 +54,25 @@ export interface IdVerificationState {
   attemptsUsed: number;
   attemptsRemaining: number;
   maxAttempts: number;
+  /**
+   * 11 Dec 2026: the three attempts are per 7 days, and nothing goes to a
+   * person, so "exhausted" means "wait until this date". Absent on an older
+   * server.
+   */
+  nextAttemptAt?: string | null;
   latest: IdVerificationLatest | null;
+}
+
+/**
+ * "You can try again on 18 Dec 2026." In Manila time, built by hand so it reads
+ * the same as the server's sentence on every phone.
+ */
+export function nextTryText(at: string | null | undefined): string {
+  if (!at) return "You can try again in a few days.";
+  const m = new Date(new Date(at).getTime() + 8 * 60 * 60 * 1000);
+  if (Number.isNaN(m.getTime())) return "You can try again in a few days.";
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `You can try again on ${m.getUTCDate()} ${MONTHS[m.getUTCMonth()]} ${m.getUTCFullYear()}.`;
 }
 
 export interface IdTypeOption {

@@ -17,6 +17,7 @@ import {
   fetchIdVerification,
   formatSubmittedAt,
   ID_NUMBER_UNREADABLE,
+  nextTryText,
   submitIdVerification,
   type IdVerificationPayload,
   type IdVerificationState,
@@ -189,7 +190,7 @@ function Exhausted({ payload }: { payload: IdVerificationPayload }) {
       pose="worry"
       stamp={{ label: "NOT APPROVED", tone: "red" }}
       title="No attempts left"
-      body={`${payload.latest?.rejectionFix ?? "Your last submission was not approved."} That was attempt ${payload.maxAttempts} of ${payload.maxAttempts}; to go further, email support and mention this account.`}
+      body={`${payload.latest?.rejectionFix ?? "Your last submission was not approved."} You have used all ${payload.maxAttempts} attempts for now. ${nextTryText(payload.nextAttemptAt)} A different type of ID, or a sharper photo in good light, usually works.`}
     />
   );
 }
