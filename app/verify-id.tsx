@@ -418,7 +418,7 @@ function SubmitForm({
           n={photoStep}
           done={!!image}
           title="Photo of the ID"
-          hint={typeNumber ? "Flat, in good light, all four corners in frame." : "Flat, in good light, all four corners in frame and the ID number sharp. We read the number from it."}
+          hint="Make sure the text and your photo on the ID are completely readable, without any glare or shadows blocking the details. Keep all four corners in frame."
         />
         {image ? (
           <View style={{ marginTop: 12 }}>
