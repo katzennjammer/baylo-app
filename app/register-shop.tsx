@@ -30,9 +30,11 @@ import { showDialog } from "../src/components/dialog";
  *
  * `useCreateOrganization()` switches this device to act as the new shop, the
  * same as signup. Every cached list was fetched as the person, so the whole
- * cache is dropped — the rule selectShop() in (app)/profile.tsx states for any switch. The shop
- * starts PENDING: it cannot post until an admin has checked the document, and
- * the dialog says so rather than leaving the first refused post to explain it.
+ * cache is dropped — the rule selectShop() in (app)/profile.tsx states for any switch. Since
+ * 11 Dec 2026 the certificate is checked automatically when sent, so the shop
+ * is normally verified by the time the dialog shows; the dialog shows the
+ * server's own sentence either way. An owner with an older PENDING or
+ * REJECTED shop sends the certificate again here and that shop is re-checked.
  */
 export default function RegisterShopScreen() {
   const router = useRouter();
@@ -43,12 +45,13 @@ export default function RegisterShopScreen() {
       inApp
       accessToken={null}
       onSkip={() => goBack(router)}
-      onDone={() => {
+      onDone={(created) => {
         void qc.invalidateQueries();
         goBack(router);
         showDialog(
-          "Shop registered",
-          "We will check your business document, usually within a day. Until it is approved the shop cannot post; everything else stays open.",
+          created?.verified ? "Shop verified" : "Shop registered",
+          created?.notice ??
+            "Until your shop is verified it cannot post; everything else stays open.",
         );
       }}
     />

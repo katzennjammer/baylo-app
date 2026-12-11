@@ -1,4 +1,5 @@
 import * as ImagePicker from "expo-image-picker";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Image, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,6 +9,7 @@ import {
   useCreateOrganization,
   useOrganizations,
   type BusinessCategoryOption,
+  type CreatedOrganization,
 } from "../api/organizations";
 import { Tappable } from "./Tappable";
 import { MASCOT } from "../media/mascots";
@@ -94,8 +96,12 @@ export function OrgDetailsStep({
    * from inside the app later, where a session IS installed.
    */
   accessToken: string | null;
-  /** Called once the organisation exists. Continues to "check your email". */
-  onDone: () => void;
+  /**
+   * Called once the organisation exists, with what the server said about it
+   * (verified on the spot, or waiting for a review). Continues to "check your
+   * email".
+   */
+  onDone: (created?: CreatedOrganization) => void;
   /** "Do this later" — continues as an ordinary account. Nothing is created. */
   onSkip: () => void;
   /**
@@ -113,6 +119,10 @@ export function OrgDetailsStep({
   // category picker is permanently empty.
   const { data } = useOrganizations(true, accessToken);
   const create = useCreateOrganization();
+  const router = useRouter();
+  // 11 Dec 2026: a shop is checked against its owner's verified ID, so the
+  // owner verifies first. During signup that is never done yet.
+  const needsOwnerId = data?.data.autoCheck !== false && data?.data.ownerIdVerified === false;
 
   const insets = useSafeAreaInsets();
   const [name, setName] = useState("");
@@ -155,12 +165,12 @@ export function OrgDetailsStep({
     if (trimmed.length < 2) next.name = "Enter your business name.";
     else if (trimmed.length > MAX_NAME) next.name = `That name is too long (${MAX_NAME} max).`;
     const dtiValue = dti.trim().replace(/\s+/g, " ");
-    if (dtiValue.length < 3) next.dti = "Enter the registration number on your DTI certificate.";
+    if (dtiValue.length < 3) next.dti = "Enter the registration number on your DTI or SEC certificate.";
     else if (dtiValue.length > MAX_DTI || !DTI_PATTERN.test(dtiValue)) {
       next.dti = "Use only letters, digits, spaces, \"-\", \"/\" or \".\".";
     }
     if (!category) next.category = "Pick the closest one.";
-    if (!documentUri) next.document = "Attach your registration or permit.";
+    if (!documentUri) next.document = "Attach a photo of your DTI or SEC certificate.";
 
     if (Object.values(next).some(Boolean)) {
       setErrors(next);
@@ -171,14 +181,14 @@ export function OrgDetailsStep({
     setBanner(null);
 
     try {
-      await create.mutateAsync({
+      const created = await create.mutateAsync({
         name: trimmed,
         businessCategory: category!.value,
         dtiRegistrationNumber: dtiValue,
         documentUri: documentUri!,
         ...(accessToken ? { accessToken } : {}),
       });
-      onDone();
+      onDone(created);
     } catch (err) {
       // Nothing was lost: the account exists, and the form still holds
       // everything that was typed. The banner says the first half, because the
@@ -191,7 +201,28 @@ export function OrgDetailsStep({
     }
   }
 
-  const form = (
+  const form = needsOwnerId ? (
+    <View style={{ gap: BOARD_SHEET.gap }}>
+      <BoardCard>
+        <View style={{ paddingHorizontal: 14, paddingVertical: 14, gap: 6 }}>
+          <Text style={{ fontFamily: rf.bold, fontSize: 16, color: rd.ink }}>First, verify your own ID</Text>
+          <Text style={{ fontFamily: rf.regular, fontSize: 14, lineHeight: 20, color: rd.ink }}>
+            Your shop is checked against its owner&rsquo;s verified ID: the owner named on your DTI
+            certificate must be you. Verify your ID, then register the shop
+            {inApp ? " here" : " from Settings"}. Both are checked automatically.
+          </Text>
+        </View>
+      </BoardCard>
+      {inApp ? (
+        <>
+          <BoardPrimary label="Verify my ID" onPress={() => router.push("/verify-id")} />
+          <BoardLink label="Cancel" onPress={onSkip} />
+        </>
+      ) : (
+        <BoardPrimary label="Continue" onPress={onSkip} />
+      )}
+    </View>
+  ) : (
     <View style={{ gap: BOARD_SHEET.gap }}>
       <BoardCard>
         <BoardInput
@@ -216,7 +247,7 @@ export function OrgDetailsStep({
           onPress={() => setPickerOpen(true)}
         />
         <BoardInput
-          label="DTI or permit number"
+          label="DTI or SEC registration number"
           value={dti}
           onChangeText={(v) => {
             setDti(v);
@@ -224,17 +255,17 @@ export function OrgDetailsStep({
           }}
           error={errors.dti}
           hint="Checked before your shop goes live"
-          placeholder="DTI-07-2024-000000"
+          placeholder="As printed on the certificate"
           maxLength={MAX_DTI}
           autoCapitalize="characters"
           autoCorrect={false}
           editable={!busy}
         />
         <BoardPickRow
-          label="Photo of your DTI or permit"
+          label="Photo of your DTI or SEC certificate"
           value={documentUri ? "Photo added. Tap to change" : null}
           placeholder="Add a photo"
-          hint="DTI or SEC registration, or a barangay permit. Deleted once checked."
+          hint="DTI or SEC certificate only. Read once, never stored."
           error={errors.document}
           disabled={busy}
           onPress={() => void pickDocument()}
@@ -259,8 +290,9 @@ export function OrgDetailsStep({
       </BoardCard>
 
       <BoardNote>
-        You stay the owner and log in as yourself. Your shop shows &ldquo;Under review&rdquo; until
-        it&rsquo;s verified.
+        You stay the owner and log in as yourself. Your certificate is checked automatically in about a
+        minute and is not kept: the business name and number must match it, and on a DTI certificate the
+        owner must be you. Barangay and mayor&rsquo;s permits cannot be checked.
       </BoardNote>
 
       {banner ? <BoardBanner message={banner} /> : null}
