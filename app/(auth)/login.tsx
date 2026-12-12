@@ -52,6 +52,7 @@ import {
   gap,
 } from "../../src/components/auth-sheet";
 import { isAdult, isoDate, type DateParts } from "../../src/lib/dob";
+import { confirmDateOfBirth } from "../../src/auth/confirm-dob";
 
 /**
  * Sign in, and the three screens that hang off it.
@@ -510,7 +511,9 @@ function GoogleDateOfBirth({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function onSubmit() {
+  // `confirmed` is true only when the date-of-birth prompt below calls back
+  // (`=== true`, because the button passes its press event as the argument).
+  async function onSubmit(confirmed?: boolean) {
     if (busy) return;
     if (!dob) {
       setError("Pick your date of birth to continue.");
@@ -522,6 +525,12 @@ function GoogleDateOfBirth({
     // gate anybody can skip by calling the endpoint directly.
     if (!isAdult(dob)) {
       onRejected(dob);
+      return;
+    }
+
+    // The date can't be changed once saved, so ask before it is.
+    if (confirmed !== true) {
+      confirmDateOfBirth(dob, () => void onSubmit(true));
       return;
     }
 
@@ -581,7 +590,7 @@ function GoogleDateOfBirth({
 
       <View style={{ height: gap.inputsToDeclarationGoogleDob }} />
       <Declaration>
-        You must be 18 or older to trade on Baylo. We check this against the date you enter.
+        You must be 18 or older to trade on Baylo. We check this against the date you enter, and you can't change it later.
       </Declaration>
 
       {error ? (
