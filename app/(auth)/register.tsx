@@ -23,6 +23,7 @@ import {
   useKeyboardState,
 } from "../../src/components/auth-sheet";
 import { MIN_AGE, formatLongDate, isAdult, isoDate, type DateParts } from "../../src/lib/dob";
+import { confirmDateOfBirth } from "../../src/auth/confirm-dob";
 import { requestGoogleFromRegister } from "../../src/auth/google-handoff";
 import {
   BOARD_SHEET,
@@ -377,7 +378,10 @@ function RegisterForm({
     };
   }
 
-  async function onSubmit() {
+  // `confirmed` is true only when the date-of-birth prompt below calls back.
+  // It is compared with `=== true` because the button hands this function its
+  // press event as the first argument.
+  async function onSubmit(confirmed?: boolean) {
     if (busy) return;
 
     const errors = validate(form, copy);
@@ -393,6 +397,12 @@ function RegisterForm({
     // half-made account is left behind by it.
     if (form.dob && !isAdult(form.dob)) {
       onRejected(form.dob);
+      return;
+    }
+
+    // The date can't be changed once saved, so ask before the account exists.
+    if (confirmed !== true) {
+      confirmDateOfBirth(form.dob!, () => void onSubmit(true));
       return;
     }
 
@@ -569,7 +579,7 @@ function RegisterForm({
             label={copy.dob}
             value={form.dob ? formatLongDate(form.dob) : null}
             placeholder="Pick a date"
-            hint={`You must be ${MIN_AGE} or older`}
+            hint={`You must be ${MIN_AGE} or older. You can't change this later.`}
             error={fieldErrors.dateOfBirth}
             disabled={busy}
             onPress={open}
